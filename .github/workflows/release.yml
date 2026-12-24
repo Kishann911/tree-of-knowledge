@@ -1,0 +1,43 @@
+name: Release
+
+# Push a tag such as v0.2.0 to publish a release. Gemini CLI installs an extension from a
+# repository's latest release, and uses the release's only asset when there is exactly one, so
+# the release carries the Gemini extension and nothing else. The other tools install from git.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:plugins
+      - run: pnpm test
+      - name: Check that the tag matches the version
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          test "v$version" = "$GITHUB_REF_NAME" || { echo "Tag $GITHUB_REF_NAME does not match version $version"; exit 1; }
+      - name: Package the Gemini CLI extension
+        run: tar -czf "$RUNNER_TEMP/tree-gemini-extension.tar.gz" -C plugins/gemini .
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="$(awk -v v="## ${GITHUB_REF_NAME#v}" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md)"
+          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/tree-gemini-extension.tar.gz" \
+            --title "Tree of Knowledge $GITHUB_REF_NAME" --notes "${notes:-See CHANGELOG.md}"

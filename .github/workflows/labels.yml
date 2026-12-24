@@ -1,0 +1,28 @@
+name: Labels
+
+# The issue forms name these labels, and GitHub skips a form's label that the repository does not
+# have. This creates them, and can be run by hand from the Actions tab.
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/labels.yml]
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  labels:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          label() { gh label create "$1" --color "$2" --description "$3" --force; }
+          label card efa91f "A card shared by a user"
+          label card-request 5f7ff2 "An error that needs a card"
+          label card-problem e8542b "A card that is wrong or out of date"
+          label needs-review 14258c "Waiting for a maintainer"
+          label safety-check-passed 2da44e "The automatic card check found nothing to fix"
+          label safety-check-failed cf222e "The automatic card check found something to fix"

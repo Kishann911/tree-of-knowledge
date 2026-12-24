@@ -1,0 +1,69 @@
+name: Check shared card
+
+# Checks every card shared through the "Share a card" form before a maintainer reads it, and
+# says what to fix in a comment. It reads the issue as text and never runs anything from it.
+on:
+  issues:
+    types: [opened, edited]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: check-shared-card-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    # Recognized by the form's own headings. GitHub leaves out a form's labels when the repository
+    # does not have them, so a label could not be relied on.
+    if: contains(github.event.issue.body, '### What fixed it') && contains(github.event.issue.body, '### Error output')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @tree/sanitizer build
+      - name: Check the card
+        env:
+          # Passed as data, never pasted into the script.
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: node scripts/check-shared-card.mjs "$RUNNER_TEMP/card-check.json"
+      - name: Post the result
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const fs = require("node:fs");
+            const { ok, comment } = JSON.parse(
+              fs.readFileSync(`${process.env.RUNNER_TEMP}/card-check.json`, "utf8"),
+            );
+            const issue = { owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number };
+            const comments = await github.paginate(github.rest.issues.listComments, issue);
+            const mine = comments.find(
+              (c) => c.user?.type === "Bot" && c.body?.startsWith("<!-- tree-card-check -->"),
+            );
+            if (mine) {
+              await github.rest.issues.updateComment({ ...issue, comment_id: mine.id, body: comment });
+            } else {
+              await github.rest.issues.createComment({ ...issue, body: comment });
+            }
+            const [add, drop] = ok
+              ? ["safety-check-passed", "safety-check-failed"]
+              : ["safety-check-failed", "safety-check-passed"];
+            // A missing label must not stop the check, so make sure each one exists first.
+            const { owner, repo } = context.repo;
+            for (const [name, color] of [["card", "efa91f"], ["safety-check-passed", "2da44e"], ["safety-check-failed", "cf222e"]]) {
+              await github.rest.issues.createLabel({ owner, repo, name, color }).catch(() => {});
+            }
+            await github.rest.issues.addLabels({ ...issue, labels: ["card", add] });
+            await github.rest.issues.removeLabel({ ...issue, name: drop }).catch(() => {});

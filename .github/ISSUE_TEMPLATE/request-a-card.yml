@@ -1,0 +1,24 @@
+name: Request a card
+description: An error Tree of Knowledge does not help with yet. Someone who knows the fix can turn it into a card.
+title: "[request] "
+labels: ["card-request"]
+body:
+  - type: input
+    id: command
+    attributes:
+      label: Command that failed
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: Error output
+      description: Paste the real error text. Remove secrets and personal data.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      placeholder: python 3.12, pip 24.2, Ubuntu 24.04

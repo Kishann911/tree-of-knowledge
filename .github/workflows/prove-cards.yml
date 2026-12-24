@@ -1,0 +1,35 @@
+name: Prove cards
+
+# Runs the proofs in evals/proofs every week, with the newest packages the proofs allow: the
+# error really happens, Tree of Knowledge finds the card for it, and the card's fix works. A failure here means
+# a tool changed and a card needs an update.
+
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "evals/proofs/**"
+      - "scripts/prove-cards.mjs"
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  prove:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pipx install uv
+      - run: node scripts/prove-cards.mjs --check

@@ -1,0 +1,58 @@
+name: Share a card
+description: Share an error you hit and how you fixed it, so every Tree of Knowledge user's agent knows the fix.
+title: "[card] "
+labels: ["card", "needs-review"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for sharing. Cards are shown to other people's AI agents, so an automatic check comments on this issue within a minute, and a maintainer reviews every card before it ships.
+        If Tree of Knowledge opened this form for you, every field is already filled in. **Check that nothing below is a secret, a token, an email, an internal hostname or a private project name, then press Submit.**
+  - type: input
+    id: command
+    attributes:
+      label: Command that failed
+      placeholder: npm run build
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: Error output
+      description: Paste the real error text. Keep the lines with the error code and message.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: fix
+    attributes:
+      label: What fixed it
+      description: The steps, and why it happened if you know.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Tool, runtime and package versions where this happened.
+      placeholder: node 22.11, npm 10.9, macOS 15
+  - type: input
+    id: area
+    attributes:
+      label: Area
+      description: Where the card belongs, for example "Git, GitHub and CI (seeds/git.yaml)". Tree of Knowledge suggests one; leave it empty if you are not sure.
+  - type: textarea
+    id: card
+    attributes:
+      label: Card (optional)
+      description: Tree of Knowledge fills this in with the card in the seed format, ready to add to the file named above.
+      render: yaml
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I removed secrets, personal data and private project names.
+          required: true
+        - label: The fix worked for me.
+          required: true

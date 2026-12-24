@@ -1,0 +1,34 @@
+name: Report a card
+description: A card was wrong, out of date, or shown for an error it does not fit.
+title: "[card problem] "
+labels: ["card-problem"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If Tree of Knowledge opened this form for you, the fields are already filled in. **Check that nothing below is a secret or a private name, then press Submit.**
+        For a card that could harm someone's machine or leak data, please [report it privately](https://github.com/Kishann911/tree-of-knowledge/security/advisories/new) instead.
+  - type: input
+    id: card
+    attributes:
+      label: Card
+      description: The card's title, and its ID if you have it.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What was wrong
+      description: The error you had, what the card told the agent to do, and what happened.
+    validations:
+      required: true
+  - type: textarea
+    id: right
+    attributes:
+      label: What fixed it instead
+      description: Leave this empty if you don't know yet.
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      placeholder: node 22.11, npm 10.9, macOS 15
