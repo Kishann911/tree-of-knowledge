@@ -1,0 +1,7 @@
+{
+  "id": "java-main-class-not-found",
+  "command": "java Missing",
+  "exit_code": 1,
+  "output": "Error: Could not find or load main class Missing\nCaused by: java.lang.ClassNotFoundException: Missing",
+  "card": "jvm-dotnet/java-could-not-find-main-class"
+}

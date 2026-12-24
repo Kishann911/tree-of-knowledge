@@ -1,0 +1,8 @@
+{
+  "id": "node-spawn-enoent",
+  "command": "node -e \"require('child_process').spawn('frobctl', ['build'])\"",
+  "exit_code": 1,
+  "output": "node:events:485\n      throw er; // Unhandled 'error' event\n      ^\n\nError: spawn frobctl ENOENT\n    at ChildProcess._handle.onexit (node:internal/child_process:286:19)\n    at onErrorNT (node:internal/child_process:484:16)\n    at process.processTicksAndRejections (node:internal/process/task_queues:90:21)\nEmitted 'error' event on ChildProcess instance at:\n    at ChildProcess._handle.onexit (node:internal/child_process:292:12)\n    at onErrorNT (node:internal/child_process:484:16)\n    at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {\n  errno: -2,\n  code: 'ENOENT',\n  syscall: 'spawn frobctl',\n  path: 'frobctl',\n  spawnargs: [ 'build' ]\n}\n\nNode.js v24.4.1",
+  "card": "node/node-spawn-enoent",
+  "held_out": true
+}

@@ -1,0 +1,9 @@
+{
+  "id": "git-stash-pop-empty",
+  "command": "git stash pop",
+  "exit_code": 1,
+  "output": "No stash entries found.",
+  "card": null,
+  "why": "Nothing to fix: there is no stash.",
+  "held_out": true
+}

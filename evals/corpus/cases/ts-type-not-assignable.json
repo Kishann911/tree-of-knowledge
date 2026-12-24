@@ -1,0 +1,7 @@
+{
+  "id": "ts-type-not-assignable",
+  "command": "npx tsc --noEmit --pretty false a.ts",
+  "exit_code": 2,
+  "output": "a.ts(1,7): error TS2322: Type 'string' is not assignable to type 'number'.",
+  "card": "typescript/ts2322-not-assignable"
+}

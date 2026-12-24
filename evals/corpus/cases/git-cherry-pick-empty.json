@@ -1,0 +1,7 @@
+{
+  "id": "git-cherry-pick-empty",
+  "command": "git cherry-pick other",
+  "exit_code": 1,
+  "output": "The previous cherry-pick is now empty, possibly due to conflict resolution.\nIf you wish to commit it anyway, use:\n\n    git commit --allow-empty\n\nOtherwise, please use 'git cherry-pick --skip'\nOn branch main\nYou are currently cherry-picking commit 3a505f4.\n  (all conflicts fixed: run \"git cherry-pick --continue\")\n  (use \"git cherry-pick --skip\" to skip this patch)\n  (use \"git cherry-pick --abort\" to cancel the cherry-pick operation)\n\nnothing to commit, working tree clean",
+  "card": "git/git-cherry-pick-empty"
+}

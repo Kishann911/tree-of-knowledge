@@ -1,0 +1,7 @@
+{
+  "id": "git-src-refspec",
+  "command": "git push -u origin main",
+  "exit_code": 1,
+  "output": "error: src refspec main does not match any\nerror: failed to push some refs to '../remote.git'",
+  "card": "git/git-src-refspec-no-match"
+}

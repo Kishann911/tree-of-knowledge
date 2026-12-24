@@ -1,0 +1,7 @@
+{
+  "id": "node-json-import-attribute",
+  "command": "node a.mjs",
+  "exit_code": 1,
+  "output": "node:internal/modules/esm/assert:88\n        throw new ERR_IMPORT_ATTRIBUTE_MISSING(url, 'type', validType);\n              ^\n\nTypeError [ERR_IMPORT_ATTRIBUTE_MISSING]: Module \"file:///home/dev/app/d.json\" needs an import attribute of \"type: json\"\n    at validateAttributes (node:internal/modules/esm/assert:88:15)\n    at defaultLoad (node:internal/modules/esm/load:104:3)\n    at ModuleLoader.load (node:internal/modules/esm/loader:821:12)\n    at ModuleLoader.loadAndTranslate (node:internal/modules/esm/loader:592:43)\n    at #createModuleJob (node:internal/modules/esm/loader:617:36)\n    at #getJobFromResolveResult (node:internal/modules/esm/loader:345:34)\n    at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:310:41) {\n  code: 'ERR_IMPORT_ATTRIBUTE_MISSING'\n}\n\nNode.js v24.4.1",
+  "card": "node/node-json-import-attribute"
+}

@@ -1,0 +1,7 @@
+{
+  "id": "git-no-upstream-branch",
+  "command": "git push",
+  "exit_code": 128,
+  "output": "fatal: The current branch feature has no upstream branch.\nTo push the current branch and set the remote as upstream, use\n\n    git push --set-upstream origin feature\n\nTo have this happen automatically for branches without a tracking\nupstream, see 'push.autoSetupRemote' in 'git help config'.",
+  "card": "git/git-no-upstream"
+}

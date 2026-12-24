@@ -1,0 +1,9 @@
+{
+  "id": "sqlite-syntax-error",
+  "command": "sqlite3 app.db 'selec * from users;'",
+  "exit_code": 1,
+  "output": "Parse error in 2nd command line argument: near \"selec\": syntax error\n  selec * from users;\n  ^--- error here",
+  "card": null,
+  "why": "A typo in the user's own SQL.",
+  "held_out": true
+}

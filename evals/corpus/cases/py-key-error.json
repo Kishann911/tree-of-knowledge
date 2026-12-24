@@ -1,0 +1,7 @@
+{
+  "id": "py-key-error",
+  "command": "python3 a.py",
+  "exit_code": 1,
+  "output": "Traceback (most recent call last):\n  File \"/home/dev/app/a.py\", line 2, in <module>\n    print(config['token'])\n          ~~~~~~^^^^^^^^^\nKeyError: 'token'",
+  "card": "python/py-keyerror"
+}

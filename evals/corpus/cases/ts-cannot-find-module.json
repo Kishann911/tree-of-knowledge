@@ -1,0 +1,7 @@
+{
+  "id": "ts-cannot-find-module",
+  "command": "npx tsc --noEmit --pretty false a.ts",
+  "exit_code": 2,
+  "output": "a.ts(1,15): error TS2307: Cannot find module 'nope' or its corresponding type declarations.",
+  "card": "typescript/ts2307-cannot-find-module"
+}

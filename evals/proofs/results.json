@@ -1,0 +1,390 @@
+{
+	"bash-unbound-variable": {
+		"fix": 1,
+		"env": "bash 3.2.57, macOS"
+	},
+	"c-header-not-found": {
+		"fix": 1,
+		"env": "C compiler 17.0.0, macOS"
+	},
+	"git-author-identity-unknown": {
+		"fix": 1,
+		"env": "git 2.47.0, macOS"
+	},
+	"git-branch-used-by-worktree": {
+		"fix": 1,
+		"env": "git 2.47.0, macOS"
+	},
+	"git-cherry-pick-empty": {
+		"fix": 1,
+		"env": "git 2.47.0, macOS"
+	},
+	"git-divergent-branches": {
+		"fix": 1,
+		"env": "git 2.47.0, macOS"
+	},
+	"git-index-lock": {
+		"fix": 1,
+		"env": "git 2.47.0, macOS"
+	},
+	"git-local-changes-overwritten": {
+		"fix": 1,
+		"env": "git 2.47.0, macOS"
+	},
+	"git-merge-conflict": {
+		"fix": 1,
+		"env": "git 2.47.0, macOS"
+	},
+	"git-no-push-destination": {
+		"fix": 1,
+		"env": "git 2.47.0, macOS"
+	},
+	"git-no-upstream": {
+		"fix": 1,
+		"env": "git 2.47.0, macOS"
+	},
+	"git-not-a-repository": {
+		"fix": 1,
+		"env": "git 2.47.0, macOS"
+	},
+	"git-pathspec-not-match": {
+		"fix": 1,
+		"env": "git 2.47.0, macOS"
+	},
+	"git-push-rejected-fetch-first": {
+		"fix": 1,
+		"env": "git 2.47.0, macOS"
+	},
+	"git-remote-already-exists": {
+		"fix": 1,
+		"env": "git 2.47.0, macOS"
+	},
+	"git-shallow-clone-history": {
+		"fix": 1,
+		"env": "git 2.47.0, macOS"
+	},
+	"git-src-refspec-no-match": {
+		"fix": 1,
+		"env": "git 2.47.0, macOS"
+	},
+	"git-tag-already-exists": {
+		"fix": 1,
+		"env": "git 2.47.0, macOS"
+	},
+	"git-unrelated-histories": {
+		"fix": 1,
+		"env": "git 2.47.0, macOS"
+	},
+	"gotcha-django4-removed-imports": {
+		"fix": 1,
+		"env": "django 6.1.4, Python 3.13.5, macOS"
+	},
+	"gotcha-eslint9-eslintrc": {
+		"fix": 1,
+		"env": "eslint 9.39.5, @eslint/js 9.39.5, npm 11.5.1, macOS"
+	},
+	"gotcha-express5-removed-methods": {
+		"fix": 1,
+		"env": "express 5.3.0, npm 11.5.1, macOS"
+	},
+	"gotcha-express5-req-query-assign": {
+		"fix": 1,
+		"env": "express 5.3.0, npm 11.5.1, macOS"
+	},
+	"gotcha-express5-wildcard": {
+		"fix": 1,
+		"env": "express 5.3.0, npm 11.5.1, macOS"
+	},
+	"gotcha-flask23-before-first-request": {
+		"fix": 1,
+		"env": "flask 3.1.3, Python 3.13.5, macOS"
+	},
+	"gotcha-httpx028-proxies": {
+		"fix": 1,
+		"env": "httpx 0.29.0, Python 3.13.5, macOS"
+	},
+	"gotcha-jest30-matcher-aliases": {
+		"fix": 1,
+		"env": "jest 30.5.2, npm 11.5.1, macOS"
+	},
+	"gotcha-matplotlib39-get-cmap": {
+		"fix": 1,
+		"env": "matplotlib 3.11.2, Python 3.13.5, macOS"
+	},
+	"gotcha-mongoose7-callbacks": {
+		"fix": 1,
+		"env": "mongoose 8.24.15, npm 11.5.1, macOS"
+	},
+	"gotcha-node22-import-assert": {
+		"fix": 1,
+		"env": "Node.js 24.4.1, macOS"
+	},
+	"gotcha-numpy124-type-aliases": {
+		"fix": 1,
+		"env": "numpy 2.5.5, Python 3.13.5, macOS"
+	},
+	"gotcha-numpy2-removed-names": {
+		"fix": 1,
+		"env": "numpy 2.5.5, Python 3.13.5, macOS"
+	},
+	"gotcha-openai-node4-configuration": {
+		"fix": 1,
+		"env": "openai 5.23.2, npm 11.5.1, macOS"
+	},
+	"gotcha-openai1-chatcompletion": {
+		"fix": 1,
+		"env": "openai 3.76.1, Python 3.13.5, macOS"
+	},
+	"gotcha-pandas2-append": {
+		"fix": 1,
+		"env": "pandas 2.3.3, Python 3.13.5, macOS"
+	},
+	"gotcha-pandas2-iteritems": {
+		"fix": 1,
+		"env": "pandas 2.3.3, Python 3.13.5, macOS"
+	},
+	"gotcha-pydantic2-basesettings": {
+		"fix": 1,
+		"env": "pydantic 2.14.4, pydantic-settings 2.16.4, Python 3.13.5, macOS"
+	},
+	"gotcha-pydantic2-field-regex": {
+		"fix": 1,
+		"env": "pydantic 2.14.4, Python 3.13.5, macOS"
+	},
+	"gotcha-pydantic2-orm-mode": {
+		"fix": 1,
+		"env": "pydantic 2.14.4, Python 3.13.5, macOS"
+	},
+	"gotcha-pytest8-nose-setup": {
+		"fix": 1,
+		"env": "pytest 9.2.0, Python 3.13.5, macOS"
+	},
+	"gotcha-react-router6-switch": {
+		"fix": 1,
+		"env": "react 18.3.1, react-dom 18.3.1, react-router-dom 6.30.6, npm 11.5.1, macOS"
+	},
+	"gotcha-react19-dom-render": {
+		"fix": 1,
+		"env": "react 19.3.1, react-dom 19.3.1, npm 11.5.1, macOS"
+	},
+	"gotcha-react19-finddomnode": {
+		"fix": 1,
+		"env": "react 19.3.1, react-dom 19.3.1, npm 11.5.1, macOS"
+	},
+	"gotcha-react19-function-defaultprops": {
+		"fix": 1,
+		"env": "react 19.3.1, react-dom 19.3.1, npm 11.5.1, macOS"
+	},
+	"gotcha-rtk2-extrareducers-object": {
+		"fix": 1,
+		"env": "@reduxjs/toolkit 2.17.0, npm 11.5.1, macOS"
+	},
+	"gotcha-scipy114-simps": {
+		"fix": 1,
+		"env": "scipy 1.18.1, Python 3.13.5, macOS"
+	},
+	"gotcha-sklearn12-removed": {
+		"fix": 1,
+		"env": "scikit-learn 1.10.0, Python 3.13.5, macOS"
+	},
+	"gotcha-sqlalchemy2-engine-execute": {
+		"fix": 1,
+		"env": "sqlalchemy 2.1.10, Python 3.13.5, macOS"
+	},
+	"gotcha-sqlalchemy2-raw-sql": {
+		"fix": 1,
+		"env": "sqlalchemy 2.1.10, Python 3.13.5, macOS"
+	},
+	"gotcha-tailwind4-directives": {
+		"fix": 1,
+		"env": "tailwindcss 4.3.5, @tailwindcss/postcss 4.3.5, postcss 8.5.35, npm 11.5.1, macOS"
+	},
+	"gotcha-tailwind4-postcss-plugin": {
+		"fix": 1,
+		"env": "tailwindcss 4.3.5, @tailwindcss/postcss 4.3.5, postcss 8.5.35, npm 11.5.1, macOS"
+	},
+	"gotcha-tanstack-query5-cachetime": {
+		"fix": 1,
+		"env": "react 19.3.1, @tanstack/react-query 5.108.9, npm 11.5.1, macOS"
+	},
+	"gotcha-tanstack-query5-object-form": {
+		"fix": 1,
+		"env": "react 19.3.1, react-dom 19.3.1, @tanstack/react-query 5.108.9, npm 11.5.1, macOS"
+	},
+	"gotcha-vue3-global-api": {
+		"fix": 1,
+		"env": "vue 3.5.48, npm 11.5.1, macOS"
+	},
+	"gotcha-zod4-error-options": {
+		"fix": 1,
+		"env": "zod 4.6.7, npm 11.5.1, macOS"
+	},
+	"java-could-not-find-main-class": {
+		"fix": 1,
+		"env": "Java 17.0.12, macOS"
+	},
+	"javac-public-class-file-name": {
+		"fix": 1,
+		"env": "Java 17.0.12, macOS"
+	},
+	"macos-date-illegal-option": {
+		"fix": 1,
+		"env": "bash 3.2.57, macOS"
+	},
+	"macos-grep-no-p": {
+		"fix": 1,
+		"env": "bash 3.2.57, macOS"
+	},
+	"macos-sed-in-place": {
+		"fix": 1,
+		"env": "bash 3.2.57, macOS"
+	},
+	"make-missing-separator": {
+		"fix": 1,
+		"env": "make 3.81, macOS"
+	},
+	"node-await-outside-module": {
+		"fix": 1,
+		"env": "Node.js 24.4.1, macOS"
+	},
+	"node-cjs-cannot-find-module": {
+		"fix": 1,
+		"env": "Node.js 24.4.1, macOS"
+	},
+	"node-dirname-not-defined-esm": {
+		"fix": 1,
+		"env": "Node.js 24.4.1, macOS"
+	},
+	"node-eaddrinuse": {
+		"fix": 2,
+		"env": "Node.js 24.4.1, macOS"
+	},
+	"node-econnrefused": {
+		"fix": 1,
+		"env": "Node.js 24.4.1, macOS"
+	},
+	"node-enoent-open": {
+		"fix": 1,
+		"env": "Node.js 24.4.1, macOS"
+	},
+	"node-esm-module-not-found": {
+		"fix": 1,
+		"env": "Node.js 24.4.1, macOS"
+	},
+	"node-heap-out-of-memory": {
+		"fix": 1,
+		"env": "Node.js 24.4.1, macOS"
+	},
+	"node-invalid-url": {
+		"fix": 1,
+		"env": "Node.js 24.4.1, macOS"
+	},
+	"node-json-import-attribute": {
+		"fix": 1,
+		"env": "Node.js 24.4.1, macOS"
+	},
+	"node-require-not-defined-esm": {
+		"fix": 1,
+		"env": "Node.js 24.4.1, macOS"
+	},
+	"node-unknown-file-extension-ts": {
+		"fix": 2,
+		"env": "Node.js 24.4.1, macOS"
+	},
+	"npm-ci-no-lockfile": {
+		"fix": 1,
+		"env": "npm 11.5.1, macOS"
+	},
+	"npm-ci-out-of-sync": {
+		"fix": 1,
+		"env": "npm 11.5.1, macOS"
+	},
+	"npm-ejsonparse": {
+		"fix": 1,
+		"env": "npm 11.5.1, macOS"
+	},
+	"npm-enoent-package-json": {
+		"fix": 1,
+		"env": "npm 11.5.1, macOS"
+	},
+	"npm-eresolve": {
+		"fix": 1,
+		"env": "npm 11.5.1, macOS"
+	},
+	"npm-etarget": {
+		"fix": 1,
+		"env": "npm 11.5.1, macOS"
+	},
+	"npm-missing-script": {
+		"fix": 1,
+		"env": "npm 11.5.1, macOS"
+	},
+	"pip-externally-managed": {
+		"fix": 1,
+		"env": "Python 3.13.5, macOS"
+	},
+	"pnpm-outdated-lockfile": {
+		"fix": 1,
+		"env": "pnpm 12.26.0, macOS"
+	},
+	"py-circular-import": {
+		"fix": 1,
+		"env": "Python 3.13.5, macOS"
+	},
+	"py-collections-abc-moved": {
+		"fix": 1,
+		"env": "Python 3.13.5, macOS"
+	},
+	"py-module-not-found": {
+		"fix": 1,
+		"env": "Python 3.13.5, macOS"
+	},
+	"py-relative-import-no-parent": {
+		"fix": 1,
+		"env": "Python 3.13.5, macOS"
+	},
+	"py-unicode-decode-error": {
+		"fix": 1,
+		"env": "Python 3.13.5, macOS"
+	},
+	"ruby-cannot-load-such-file": {
+		"fix": 1,
+		"env": "Ruby 2.6.10, macOS"
+	},
+	"shell-bad-interpreter-crlf": {
+		"fix": 1,
+		"env": "bash 3.2.57, macOS"
+	},
+	"shell-command-not-found": {
+		"fix": 1,
+		"env": "semver 7.8.6, npm 11.5.1, macOS"
+	},
+	"shell-permission-denied-exec": {
+		"fix": 1,
+		"env": "bash 3.2.57, macOS"
+	},
+	"sqlite-no-such-table": {
+		"fix": 1,
+		"env": "SQLite 3.54.0, macOS"
+	},
+	"sqlite-unique-constraint": {
+		"fix": 1,
+		"env": "SQLite 3.54.0, macOS"
+	},
+	"ts2307-cannot-find-module": {
+		"fix": 1,
+		"env": "npm 11.5.1, macOS"
+	},
+	"ts2580-node-types-missing": {
+		"fix": 1,
+		"env": "Node.js 24.4.1, macOS"
+	},
+	"ts7016-no-declaration-file": {
+		"fix": 2,
+		"env": "Node.js 24.4.1, macOS"
+	},
+	"uv-no-pyproject": {
+		"fix": 1,
+		"env": "uv 0.12.1, macOS"
+	}
+}

@@ -1,0 +1,8 @@
+{
+  "id": "git-merge-unmerged-files",
+  "command": "git merge other",
+  "exit_code": 128,
+  "output": "error: Merging is not possible because you have unmerged files.\nhint: Fix them up in the work tree, and then use 'git add/rm <file>'\nhint: as appropriate to mark resolution and make a commit.\nfatal: Exiting because of an unresolved conflict.",
+  "card": "git/git-merge-conflict",
+  "held_out": true
+}

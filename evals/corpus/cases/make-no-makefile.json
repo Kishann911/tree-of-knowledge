@@ -1,0 +1,9 @@
+{
+  "id": "make-no-makefile",
+  "command": "make",
+  "exit_code": 2,
+  "output": "make: *** No targets specified and no makefile found.  Stop.",
+  "card": null,
+  "why": "No card yet.",
+  "held_out": true
+}

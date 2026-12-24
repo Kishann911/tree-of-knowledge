@@ -1,0 +1,7 @@
+{
+  "id": "npm-missing-script",
+  "command": "npm run build",
+  "exit_code": 1,
+  "output": "npm error Missing script: \"build\"\nnpm error\nnpm error To see a list of scripts, run:\nnpm error   npm run\nnpm error A complete log of this run can be found in: /home/dev/.npm/_logs/2026-12-22T18_56_08_583Z-debug-0.log",
+  "card": "package-managers/npm-missing-script"
+}

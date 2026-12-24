@@ -1,0 +1,7 @@
+{
+  "id": "py-relative-import",
+  "command": "python3 pkg/a.py",
+  "exit_code": 1,
+  "output": "Traceback (most recent call last):\n  File \"/home/dev/app/pkg/a.py\", line 1, in <module>\n    from .b import x\nImportError: attempted relative import with no known parent package",
+  "card": "python/py-relative-import-no-parent"
+}

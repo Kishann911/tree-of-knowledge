@@ -1,0 +1,7 @@
+{
+  "id": "sh-bsd-sed-in-place",
+  "command": "sed -i 's/a/b/' f.txt",
+  "exit_code": 1,
+  "output": "sed: 1: \"f.txt\n\": invalid command code f",
+  "card": "shell-os/macos-sed-in-place"
+}

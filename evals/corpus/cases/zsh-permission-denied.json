@@ -1,0 +1,7 @@
+{
+  "id": "zsh-permission-denied",
+  "command": "zsh -c ./deploy.sh",
+  "exit_code": 126,
+  "output": "zsh:1: permission denied: ./deploy.sh",
+  "card": "system/shell-permission-denied-exec"
+}

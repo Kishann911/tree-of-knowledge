@@ -1,0 +1,7 @@
+{
+  "id": "node-econnrefused",
+  "command": "node -e \"require('http').get('http://127.0.0.1:41299', () => {})\"",
+  "exit_code": 1,
+  "output": "node:events:485\n      throw er; // Unhandled 'error' event\n      ^\n\nError: connect ECONNREFUSED 127.0.0.1:41299\n    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)\nEmitted 'error' event on ClientRequest instance at:\n    at emitErrorEvent (node:_http_client:104:11)\n    at Socket.socketErrorListener (node:_http_client:518:5)\n    at Socket.emit (node:events:507:28)\n    at emitErrorNT (node:internal/streams/destroy:170:8)\n    at emitErrorCloseNT (node:internal/streams/destroy:129:3)\n    at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {\n  errno: -61,\n  code: 'ECONNREFUSED',\n  syscall: 'connect',\n  address: '127.0.0.1',\n  port: 41299\n}\n\nNode.js v24.4.1",
+  "card": "node/node-econnrefused"
+}

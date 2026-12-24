@@ -1,0 +1,7 @@
+{
+  "id": "git-remote-exists",
+  "command": "git remote add origin ../y.git",
+  "exit_code": 3,
+  "output": "error: remote origin already exists.",
+  "card": "git/git-remote-already-exists"
+}

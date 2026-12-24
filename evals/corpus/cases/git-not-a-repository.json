@@ -1,0 +1,7 @@
+{
+  "id": "git-not-a-repository",
+  "command": "git status",
+  "exit_code": 128,
+  "output": "fatal: not a git repository (or any of the parent directories): .git",
+  "card": "git/git-not-a-repository"
+}

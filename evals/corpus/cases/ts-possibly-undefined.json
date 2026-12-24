@@ -1,0 +1,7 @@
+{
+  "id": "ts-possibly-undefined",
+  "command": "npx tsc --noEmit --pretty false --strict a.ts",
+  "exit_code": 2,
+  "output": "a.ts(1,33): error TS18048: 's' is possibly 'undefined'.",
+  "card": "typescript/ts18048-possibly-undefined"
+}

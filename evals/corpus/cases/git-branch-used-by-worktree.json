@@ -1,0 +1,7 @@
+{
+  "id": "git-branch-used-by-worktree",
+  "command": "git checkout topic",
+  "exit_code": 128,
+  "output": "fatal: 'topic' is already used by worktree at '/home/dev/wt'",
+  "card": "git/git-branch-used-by-worktree"
+}

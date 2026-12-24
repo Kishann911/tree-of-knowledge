@@ -1,0 +1,7 @@
+{
+  "id": "ts-property-does-not-exist",
+  "command": "npx tsc --noEmit --pretty false a.ts",
+  "exit_code": 2,
+  "output": "a.ts(2,18): error TS2339: Property 'email' does not exist on type '{ name: string; }'.",
+  "card": "typescript/ts2339-property-does-not-exist"
+}

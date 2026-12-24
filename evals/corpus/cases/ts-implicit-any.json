@@ -1,0 +1,7 @@
+{
+  "id": "ts-implicit-any",
+  "command": "npx tsc --noEmit --pretty false --strict a.ts",
+  "exit_code": 2,
+  "output": "a.ts(1,14): error TS7006: Parameter 'a' implicitly has an 'any' type.\na.ts(1,17): error TS7006: Parameter 'b' implicitly has an 'any' type.",
+  "card": "typescript/ts7006-implicit-any-parameter"
+}

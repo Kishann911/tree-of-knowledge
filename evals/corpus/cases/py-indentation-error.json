@@ -1,0 +1,7 @@
+{
+  "id": "py-indentation-error",
+  "command": "python3 a.py",
+  "exit_code": 1,
+  "output": "  File \"/home/dev/app/a.py\", line 2\n    return 1\n    ^^^^^^\nIndentationError: expected an indented block after function definition on line 1",
+  "card": "python/py-indentation-error"
+}

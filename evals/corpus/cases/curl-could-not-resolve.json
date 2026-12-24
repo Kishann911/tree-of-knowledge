@@ -1,0 +1,7 @@
+{
+  "id": "curl-could-not-resolve",
+  "command": "curl -sS http://tree-corpus.invalid/",
+  "exit_code": 6,
+  "output": "curl: (6) Could not resolve host: tree-corpus.invalid",
+  "card": "system/dns-could-not-resolve-host"
+}

@@ -1,0 +1,7 @@
+{
+  "id": "sh-bsd-grep-p",
+  "command": "grep -P '\\d' f.txt",
+  "exit_code": 2,
+  "output": "grep: invalid option -- P\nusage: grep [-abcdDEFGHhIiJLlMmnOopqRSsUVvwXxZz] [-A num] [-B num] [-C[num]]\n\t[-e pattern] [-f file] [--binary-files=value] [--color=when]\n\t[--context[=num]] [--directories=action] [--label] [--line-buffered]\n\t[--null] [pattern] [file ...]",
+  "card": "shell-os/macos-grep-no-p"
+}

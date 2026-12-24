@@ -1,0 +1,8 @@
+{
+  "id": "node-esm-no-export",
+  "command": "node a.mjs",
+  "exit_code": 1,
+  "output": "file:///home/dev/app/a.mjs:1\nimport { load } from './b.mjs';\n         ^^^^\nSyntaxError: The requested module './b.mjs' does not provide an export named 'load'\n    at #_instantiate (node:internal/modules/esm/module_job:254:21)\n    at async ModuleJob.run (node:internal/modules/esm/module_job:362:5)\n    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:665:26)\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:99:5)\n\nNode.js v24.4.1",
+  "card": "frontend/esm-no-export-named",
+  "held_out": true
+}

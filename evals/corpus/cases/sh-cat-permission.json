@@ -1,0 +1,9 @@
+{
+  "id": "sh-cat-permission",
+  "command": "cat secret.txt",
+  "exit_code": 1,
+  "output": "cat: secret.txt: Permission denied",
+  "card": null,
+  "why": "No card for reading a protected file from the shell yet.",
+  "held_out": true
+}

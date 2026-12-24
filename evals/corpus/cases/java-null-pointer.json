@@ -1,0 +1,7 @@
+{
+  "id": "java-null-pointer",
+  "command": "java Main.java",
+  "exit_code": 1,
+  "output": "Exception in thread \"main\" java.lang.NullPointerException: Cannot invoke \"String.length()\" because \"<local1>\" is null\n\tat Main.main(Main.java:4)",
+  "card": "jvm-dotnet/java-npe-cannot-invoke"
+}

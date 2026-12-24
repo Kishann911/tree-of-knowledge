@@ -1,0 +1,572 @@
+[
+  {
+    "kind": "problem",
+    "prompt": "I keep getting blocked by CORS policy when my React app calls the API",
+    "card": "frontend/browser-cors-blocked"
+  },
+  {
+    "kind": "problem",
+    "prompt": "npm ci fails because package-lock.json is out of sync with package.json",
+    "card": "package-managers/npm-ci-out-of-sync"
+  },
+  {
+    "kind": "problem",
+    "prompt": "my lockfile is out of date and npm ci fails",
+    "card": "package-managers/npm-ci-out-of-sync"
+  },
+  {
+    "kind": "problem",
+    "prompt": "pnpm install --frozen-lockfile fails in CI saying the lockfile is out of date",
+    "card": "package-managers/pnpm-outdated-lockfile"
+  },
+  {
+    "kind": "problem",
+    "prompt": "redis is running out of memory and rejects writes",
+    "card": "data-stores/redis-oom-maxmemory",
+    "known_miss": "Only redis and memory match the card's tags; a memory tag shared with other cards is too weak to show a card on."
+  },
+  {
+    "kind": "problem",
+    "prompt": "Next.js says hydration failed because the server HTML didn't match the client",
+    "card": "frontend/react-hydration-mismatch"
+  },
+  {
+    "kind": "problem",
+    "prompt": "docker says it cannot connect to the docker daemon",
+    "card": "containers/docker-daemon-not-running"
+  },
+  {
+    "kind": "problem",
+    "prompt": "my kubernetes pod is stuck in CrashLoopBackOff",
+    "card": "containers/k8s-crashloopbackoff"
+  },
+  {
+    "kind": "problem",
+    "prompt": "docker build fails with no space left on device",
+    "card": "containers/docker-no-space-left"
+  },
+  {
+    "kind": "problem",
+    "prompt": "postgres password authentication failed for user postgres in docker compose",
+    "card": "databases/pg-password-auth-failed"
+  },
+  {
+    "kind": "problem",
+    "prompt": "I get Prisma Client did not initialize yet after deploying",
+    "card": "databases/prisma-client-not-generated"
+  },
+  {
+    "kind": "problem",
+    "prompt": "React says too many re-renders and the page crashes",
+    "card": "frontend/react-too-many-rerenders"
+  },
+  {
+    "kind": "problem",
+    "prompt": "I get an invalid hook call error after adding a component library",
+    "card": "frontend/react-invalid-hook-call"
+  },
+  {
+    "kind": "problem",
+    "prompt": "git push fails because GitHub removed password authentication",
+    "card": "git/git-https-password-removed"
+  },
+  {
+    "kind": "problem",
+    "prompt": "jest encountered an unexpected token when importing an ESM package",
+    "card": "js-tooling/jest-unexpected-token"
+  },
+  {
+    "kind": "problem",
+    "prompt": "the GitHub Actions workflow fails with Resource not accessible by integration",
+    "card": "git/gh-actions-resource-not-accessible"
+  },
+  {
+    "kind": "problem",
+    "prompt": "the build crashes with JavaScript heap out of memory",
+    "card": "node/node-heap-out-of-memory"
+  },
+  {
+    "kind": "problem",
+    "prompt": "npm install fails with self signed certificate in certificate chain behind the corporate proxy",
+    "card": "node/node-self-signed-cert"
+  },
+  {
+    "kind": "problem",
+    "prompt": "EMFILE too many open files when the dev server starts watching",
+    "card": "node/node-emfile"
+  },
+  {
+    "kind": "problem",
+    "prompt": "Cannot use import statement outside a module when I run my script with node",
+    "card": "node/node-import-outside-module"
+  },
+  {
+    "kind": "problem",
+    "prompt": "the container keeps exiting with code 137",
+    "card": "containers/docker-container-exited-oom-137"
+  },
+  {
+    "kind": "problem",
+    "prompt": "my pod got OOMKilled again",
+    "card": "devops/k8s-oomkilled"
+  },
+  {
+    "kind": "problem",
+    "prompt": "port 3000 is already in use when I start the server",
+    "card": "node/node-eaddrinuse"
+  },
+  {
+    "kind": "problem",
+    "prompt": "pip install says externally-managed-environment on my mac",
+    "card": "python/pip-externally-managed"
+  },
+  {
+    "kind": "problem",
+    "prompt": "terraform says the dependency lock file is inconsistent and I need to run init",
+    "card": "cloud/terraform-init-required"
+  },
+  {
+    "kind": "problem",
+    "prompt": "docker pull in CI fails with toomanyrequests from Docker Hub",
+    "card": "containers/docker-toomanyrequests"
+  },
+  {
+    "kind": "problem",
+    "prompt": "document is not defined when I run my component tests with jest",
+    "card": "js-tooling/dom-globals-not-defined"
+  },
+  {
+    "kind": "problem",
+    "prompt": "flask throws working outside of application context in my script",
+    "card": "python-frameworks/flask-working-outside-context"
+  },
+  {
+    "kind": "problem",
+    "prompt": "prisma can't reach database server at localhost:5432",
+    "card": "databases/prisma-cant-reach-db"
+  },
+  {
+    "kind": "problem",
+    "prompt": "kubectl says the connection to the server localhost:8080 was refused",
+    "card": "containers/kubectl-connection-refused"
+  },
+  {
+    "kind": "problem",
+    "prompt": "I'm in detached HEAD state after checking out a commit, how do I get back to my branch",
+    "card": "git/git-detached-head",
+    "known_miss": "No word in it says something is wrong, and keyword matches need one so ordinary requests stay quiet."
+  },
+  {
+    "kind": "problem",
+    "prompt": "python: command not found on my mac but python3 works",
+    "card": "python/python-command-not-found"
+  },
+  {
+    "kind": "problem",
+    "prompt": "my app (Next.js 14) crashes with a hydration error (server and client differ) when I use Date.now()",
+    "card": "frontend/react-hydration-mismatch"
+  },
+  {
+    "kind": "problem",
+    "prompt": "`import.meta.env.VITE_API_URL` is `undefined` in my vite app",
+    "card": "frontend-frameworks/vite-env-not-defined"
+  },
+  {
+    "kind": "problem",
+    "prompt": "my `npm install` fails with `ERESOLVE` (peer dependency conflict) in a react 18 project",
+    "card": "package-managers/npm-eresolve"
+  },
+  {
+    "kind": "problem",
+    "prompt": "my fastapi endpoint returns 422 (unprocessable entity) when I post json from fetch()",
+    "card": "python-frameworks/fastapi-422-unprocessable"
+  },
+  {
+    "kind": "problem",
+    "prompt": "`useEffect` runs twice in development (react 18 strict mode), why?",
+    "card": "frontend-frameworks/react-strict-mode-double-effect"
+  },
+  {
+    "kind": "problem",
+    "prompt": "`git push` is rejected (non-fast-forward) after my teammate pushed",
+    "card": "git/git-push-rejected-fetch-first"
+  },
+  {
+    "kind": "problem",
+    "prompt": "my docker container (node 20) exits with code 137 during `npm run build`",
+    "card": "containers/docker-container-exited-oom-137"
+  },
+  {
+    "kind": "problem",
+    "prompt": "git push keeps asking for my username and password and then says authentication failed",
+    "card": "git/git-https-password-removed",
+    "held_out": true,
+    "known_miss": "Only git, password and authentication match the card's tags, and no word of its title is in the prompt. Pasted git output is found by the card's patterns."
+  },
+  {
+    "kind": "problem",
+    "prompt": "Permission denied (publickey) when I git push",
+    "card": "git/git-permission-denied-publickey",
+    "held_out": true
+  },
+  {
+    "kind": "problem",
+    "prompt": "npm install fails with EACCES permission denied when installing globally",
+    "card": "package-managers/npm-global-eacces",
+    "held_out": true
+  },
+  {
+    "kind": "problem",
+    "prompt": "the docker build can't find the file I COPY",
+    "card": "containers/docker-copy-file-not-found",
+    "held_out": true
+  },
+  {
+    "kind": "problem",
+    "prompt": "pytest says fixture not found",
+    "card": "python-frameworks/pytest-fixture-not-found",
+    "held_out": true
+  },
+  {
+    "kind": "problem",
+    "prompt": "my Java app crashes with OutOfMemoryError Java heap space",
+    "card": "jvm-dotnet/java-heap-space",
+    "held_out": true
+  },
+  {
+    "kind": "problem",
+    "prompt": "IndexError list index out of range in my loop",
+    "card": "python/py-index-out-of-range",
+    "held_out": true
+  },
+  {
+    "kind": "problem",
+    "prompt": "UnboundLocalError when I change a global variable inside a function",
+    "card": "python/py-unbound-local",
+    "held_out": true
+  },
+  {
+    "kind": "problem",
+    "prompt": "the webgl context was lost and the three.js canvas went black",
+    "card": "frontend-frameworks/three-webgl-context-lost",
+    "held_out": true
+  },
+  {
+    "kind": "problem",
+    "prompt": "kubectl apply says no matches for kind Ingress in version extensions/v1beta1",
+    "card": "devops/k8s-no-matches-for-kind",
+    "held_out": true
+  },
+  {
+    "kind": "problem",
+    "prompt": "pandas keeps showing SettingWithCopyWarning",
+    "card": "python-frameworks/pandas-setting-with-copy",
+    "held_out": true
+  },
+  {
+    "kind": "problem",
+    "prompt": "the Firebase app says Missing or insufficient permissions when reading from Firestore",
+    "card": "cloud/firebase-permission-denied",
+    "held_out": true
+  },
+  {
+    "kind": "problem",
+    "prompt": "Prisma P2002 unique constraint failed on the email field",
+    "card": "databases/prisma-unique-constraint",
+    "held_out": true
+  },
+  {
+    "kind": "problem",
+    "prompt": "nginx returns 403 forbidden for my static files",
+    "card": "devops/nginx-permission-denied-static",
+    "held_out": true
+  },
+  {
+    "kind": "pasted",
+    "prompt": "getting this when I start the app:\nError: listen EADDRINUSE: address already in use :::3000",
+    "card": "node/node-eaddrinuse"
+  },
+  {
+    "kind": "pasted",
+    "prompt": "why does this happen?\nnpm error code ERESOLVE\nnpm error ERESOLVE unable to resolve dependency tree",
+    "card": "package-managers/npm-eresolve"
+  },
+  {
+    "kind": "pasted",
+    "prompt": "fix this: fatal: refusing to merge unrelated histories",
+    "card": "git/git-unrelated-histories"
+  },
+  {
+    "kind": "pasted",
+    "prompt": "src/app.ts(3,20): error TS2307: Cannot find module './config' or its corresponding type declarations.",
+    "card": "typescript/ts2307-cannot-find-module"
+  },
+  {
+    "kind": "pasted",
+    "prompt": "zsh: command not found: python",
+    "card": "python/python-command-not-found"
+  },
+  {
+    "kind": "pasted",
+    "prompt": "the tests fail with\nTraceback (most recent call last):\n  File \"app.py\", line 1, in <module>\n    import requests\nModuleNotFoundError: No module named 'requests'",
+    "card": "python/py-module-not-found"
+  },
+  {
+    "kind": "pasted",
+    "prompt": "add a fallback for this error:\nError: listen EADDRINUSE: address already in use :::3000",
+    "card": "node/node-eaddrinuse"
+  },
+  {
+    "kind": "pasted",
+    "prompt": "useNavigate() may be used only in the context of a <Router> component.",
+    "card": "frontend-frameworks/react-router-usenavigate-outside-router",
+    "held_out": true
+  },
+  {
+    "kind": "pasted",
+    "prompt": "help:\nTypeError: Cannot read properties of undefined (reading 'map')",
+    "card": "node/node-cannot-read-undefined",
+    "held_out": true
+  },
+  {
+    "kind": "pasted",
+    "prompt": "got this from python:\nTypeError: 'NoneType' object is not subscriptable",
+    "card": "python/py-nonetype-attribute",
+    "held_out": true
+  },
+  {
+    "kind": "pasted",
+    "prompt": "Error: spawn rg ENOENT",
+    "card": "system/agent-ripgrep-missing",
+    "held_out": true
+  },
+  {
+    "kind": "writing",
+    "prompt": "write a test that asserts the function throws ECONNREFUSED when the server is down",
+    "card": null
+  },
+  {
+    "kind": "writing",
+    "prompt": "add error handling for ENOENT when the config file is missing",
+    "card": null
+  },
+  {
+    "kind": "writing",
+    "prompt": "return a 404 when the user is not found",
+    "card": null
+  },
+  {
+    "kind": "writing",
+    "prompt": "add a retry with exponential backoff when the API request times out",
+    "card": null
+  },
+  {
+    "kind": "writing",
+    "prompt": "document what a 401 unauthorized response means in the README",
+    "card": null
+  },
+  {
+    "kind": "writing",
+    "prompt": "make the CLI print command not found for unknown subcommands",
+    "card": null
+  },
+  {
+    "kind": "writing",
+    "prompt": "write a function that parses npm error output and pulls out codes like ERESOLVE",
+    "card": null
+  },
+  {
+    "kind": "writing",
+    "prompt": "handle the case where git push is rejected in our deploy script",
+    "card": null
+  },
+  {
+    "kind": "writing",
+    "prompt": "create a custom ValidationError class that extends Error",
+    "card": null
+  },
+  {
+    "kind": "writing",
+    "prompt": "add a unit test that simulates a timeout from the payment API",
+    "card": null
+  },
+  {
+    "kind": "writing",
+    "prompt": "log a warning when the redis connection is refused and retry",
+    "card": null
+  },
+  {
+    "kind": "writing",
+    "prompt": "explain the difference between a 401 and a 403 error",
+    "card": null
+  },
+  {
+    "kind": "writing",
+    "prompt": "throw a TypeError when the input is not a string",
+    "card": null
+  },
+  {
+    "kind": "writing",
+    "prompt": "add handling for EADDRINUSE so the server tries the next port",
+    "card": null
+  },
+  {
+    "kind": "writing",
+    "prompt": "write a test that checks we print fatal: not a git repository outside a repo",
+    "card": null
+  },
+  {
+    "kind": "writing",
+    "prompt": "show a friendly message when the user's session token has expired",
+    "card": null
+  },
+  {
+    "kind": "writing",
+    "prompt": "Here is the regex from PEP 263 for the coding line. Write a function read_file(path) that opens the file with encoding utf-8 and errors ignore, then reads the first 512 bytes to find the encoding declaration.",
+    "card": null
+  },
+  {
+    "kind": "writing",
+    "prompt": "write a retry wrapper that catches ETIMEDOUT and tries again",
+    "card": null,
+    "held_out": true
+  },
+  {
+    "kind": "writing",
+    "prompt": "add a test for the IndexError when the list is empty",
+    "card": null,
+    "held_out": true
+  },
+  {
+    "kind": "writing",
+    "prompt": "create an error boundary component that shows a fallback when rendering fails",
+    "card": null,
+    "held_out": true
+  },
+  {
+    "kind": "writing",
+    "prompt": "implement a 403 page for users without permission",
+    "card": null,
+    "held_out": true
+  },
+  {
+    "kind": "ordinary",
+    "prompt": "refactor the user service to use async/await",
+    "card": null
+  },
+  {
+    "kind": "ordinary",
+    "prompt": "add a dark mode toggle to the settings page",
+    "card": null
+  },
+  {
+    "kind": "ordinary",
+    "prompt": "write a Dockerfile for this Node app",
+    "card": null
+  },
+  {
+    "kind": "ordinary",
+    "prompt": "set up GitHub Actions to run the tests on every push",
+    "card": null
+  },
+  {
+    "kind": "ordinary",
+    "prompt": "rename the email column to email_address in the users table",
+    "card": null
+  },
+  {
+    "kind": "ordinary",
+    "prompt": "create a React component for the login form",
+    "card": null
+  },
+  {
+    "kind": "ordinary",
+    "prompt": "add pagination to the /api/posts endpoint",
+    "card": null
+  },
+  {
+    "kind": "ordinary",
+    "prompt": "upgrade next to the latest version",
+    "card": null
+  },
+  {
+    "kind": "ordinary",
+    "prompt": "write a migration that adds a created_at column",
+    "card": null
+  },
+  {
+    "kind": "ordinary",
+    "prompt": "configure prettier and eslint for the project",
+    "card": null
+  },
+  {
+    "kind": "ordinary",
+    "prompt": "deploy the app to Vercel",
+    "card": null
+  },
+  {
+    "kind": "ordinary",
+    "prompt": "add type annotations to utils.ts",
+    "card": null
+  },
+  {
+    "kind": "ordinary",
+    "prompt": "make the docker build faster with layer caching",
+    "card": null
+  },
+  {
+    "kind": "ordinary",
+    "prompt": "set up a python virtual environment for this project",
+    "card": null
+  },
+  {
+    "kind": "ordinary",
+    "prompt": "add redis caching to the product lookup",
+    "card": null
+  },
+  {
+    "kind": "ordinary",
+    "prompt": "write a kubernetes deployment manifest with 3 replicas",
+    "card": null
+  },
+  {
+    "kind": "ordinary",
+    "prompt": "install tailwind and set up the config",
+    "card": null
+  },
+  {
+    "kind": "ordinary",
+    "prompt": "commit these changes and push to a new branch",
+    "card": null
+  },
+  {
+    "kind": "ordinary",
+    "prompt": "add a health check endpoint to the express server",
+    "card": null,
+    "held_out": true
+  },
+  {
+    "kind": "ordinary",
+    "prompt": "move the database config into environment variables",
+    "card": null,
+    "held_out": true
+  },
+  {
+    "kind": "ordinary",
+    "prompt": "the login page looks fine but please make the button blue",
+    "card": null,
+    "held_out": true
+  },
+  {
+    "kind": "ordinary",
+    "prompt": "why is my docker image so large",
+    "card": null,
+    "held_out": true
+  },
+  {
+    "kind": "ordinary",
+    "prompt": "can you explain how git rebase works",
+    "card": null,
+    "held_out": true
+  }
+]

@@ -1,0 +1,7 @@
+{
+  "id": "git-identity-unknown",
+  "command": "git commit -m first",
+  "exit_code": 128,
+  "output": "Author identity unknown\n\n*** Please tell me who you are.\n\nRun\n\n  git config --global user.email \"you@example.com\"\n  git config --global user.name \"Your Name\"\n\nto set your account's default identity.\nOmit --global to set the identity only in this repository.\n\nfatal: no email was given and auto-detection is disabled",
+  "card": "git/git-author-identity-unknown"
+}

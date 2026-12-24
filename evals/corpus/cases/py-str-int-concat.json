@@ -1,0 +1,7 @@
+{
+  "id": "py-str-int-concat",
+  "command": "python3 a.py",
+  "exit_code": 1,
+  "output": "Traceback (most recent call last):\n  File \"/home/dev/app/a.py\", line 2, in <module>\n    print('age: ' + age)\n          ~~~~~~~~^~~~~\nTypeError: can only concatenate str (not \"int\") to str",
+  "card": "python/py-str-int-concat"
+}

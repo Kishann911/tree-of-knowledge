@@ -1,0 +1,7 @@
+{
+  "id": "zsh-command-not-found",
+  "command": "zsh -c 'frobnicate --all'",
+  "exit_code": 127,
+  "output": "zsh:1: command not found: frobnicate",
+  "card": "system/shell-command-not-found"
+}

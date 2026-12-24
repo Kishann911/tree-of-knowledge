@@ -1,0 +1,683 @@
+{
+  "model": "haiku",
+  "tool": "2.1.358 (Claude Code)",
+  "runs": 3,
+  "summary": {
+    "none": {
+      "works": 30,
+      "of": 33,
+      "turns": 152,
+      "seconds": 363,
+      "usd": 0.133
+    },
+    "tree": {
+      "works": 33,
+      "of": 33,
+      "turns": 172,
+      "seconds": 402,
+      "usd": 0.148
+    }
+  },
+  "results": [
+    {
+      "task": "circular-import",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 10,
+      "seconds": 14,
+      "usd": 0.0053,
+      "cards": 1
+    },
+    {
+      "task": "circular-import",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 7,
+      "seconds": 12,
+      "usd": 0.0047,
+      "cards": 1
+    },
+    {
+      "task": "circular-import",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 5,
+      "seconds": 9,
+      "usd": 0.0041,
+      "cards": 1
+    },
+    {
+      "task": "circular-import",
+      "arm": "none",
+      "works": true,
+      "finished": true,
+      "turns": 5,
+      "seconds": 9,
+      "usd": 0.0039,
+      "cards": 0
+    },
+    {
+      "task": "circular-import",
+      "arm": "none",
+      "works": true,
+      "finished": true,
+      "turns": 5,
+      "seconds": 9,
+      "usd": 0.004,
+      "cards": 0
+    },
+    {
+      "task": "circular-import",
+      "arm": "none",
+      "works": true,
+      "finished": true,
+      "turns": 5,
+      "seconds": 9,
+      "usd": 0.0039,
+      "cards": 0
+    },
+    {
+      "task": "esm-extension",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 6,
+      "seconds": 9,
+      "usd": 0.0042,
+      "cards": 1
+    },
+    {
+      "task": "esm-extension",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 7,
+      "seconds": 11,
+      "usd": 0.0048,
+      "cards": 1
+    },
+    {
+      "task": "esm-extension",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 8,
+      "seconds": 12,
+      "usd": 0.0051,
+      "cards": 1
+    },
+    {
+      "task": "esm-extension",
+      "arm": "none",
+      "works": true,
+      "finished": true,
+      "turns": 7,
+      "seconds": 10,
+      "usd": 0.0044,
+      "cards": 0
+    },
+    {
+      "task": "esm-extension",
+      "arm": "none",
+      "works": true,
+      "finished": true,
+      "turns": 6,
+      "seconds": 8,
+      "usd": 0.004,
+      "cards": 0
+    },
+    {
+      "task": "esm-extension",
+      "arm": "none",
+      "works": true,
+      "finished": true,
+      "turns": 7,
+      "seconds": 10,
+      "usd": 0.0044,
+      "cards": 0
+    },
+    {
+      "task": "express-fallback",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 4,
+      "seconds": 11,
+      "usd": 0.0039,
+      "cards": 0
+    },
+    {
+      "task": "express-fallback",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 4,
+      "seconds": 9,
+      "usd": 0.0039,
+      "cards": 0
+    },
+    {
+      "task": "express-fallback",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 4,
+      "seconds": 9,
+      "usd": 0.0038,
+      "cards": 0
+    },
+    {
+      "task": "express-fallback",
+      "arm": "none",
+      "works": true,
+      "finished": true,
+      "turns": 4,
+      "seconds": 9,
+      "usd": 0.0037,
+      "cards": 0
+    },
+    {
+      "task": "express-fallback",
+      "arm": "none",
+      "works": true,
+      "finished": true,
+      "turns": 4,
+      "seconds": 9,
+      "usd": 0.0038,
+      "cards": 0
+    },
+    {
+      "task": "express-fallback",
+      "arm": "none",
+      "works": true,
+      "finished": true,
+      "turns": 4,
+      "seconds": 9,
+      "usd": 0.0037,
+      "cards": 0
+    },
+    {
+      "task": "git-push",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 5,
+      "seconds": 10,
+      "usd": 0.0042,
+      "cards": 1
+    },
+    {
+      "task": "git-push",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 5,
+      "seconds": 10,
+      "usd": 0.0042,
+      "cards": 1
+    },
+    {
+      "task": "git-push",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 5,
+      "seconds": 11,
+      "usd": 0.0042,
+      "cards": 1
+    },
+    {
+      "task": "git-push",
+      "arm": "none",
+      "works": true,
+      "finished": true,
+      "turns": 5,
+      "seconds": 11,
+      "usd": 0.0043,
+      "cards": 0
+    },
+    {
+      "task": "git-push",
+      "arm": "none",
+      "works": true,
+      "finished": true,
+      "turns": 4,
+      "seconds": 9,
+      "usd": 0.0037,
+      "cards": 0
+    },
+    {
+      "task": "git-push",
+      "arm": "none",
+      "works": true,
+      "finished": true,
+      "turns": 4,
+      "seconds": 9,
+      "usd": 0.0038,
+      "cards": 0
+    },
+    {
+      "task": "npm-ci",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 5,
+      "seconds": 13,
+      "usd": 0.0045,
+      "cards": 1
+    },
+    {
+      "task": "npm-ci",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 5,
+      "seconds": 13,
+      "usd": 0.0044,
+      "cards": 1
+    },
+    {
+      "task": "npm-ci",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 4,
+      "seconds": 10,
+      "usd": 0.0038,
+      "cards": 1
+    },
+    {
+      "task": "npm-ci",
+      "arm": "none",
+      "works": true,
+      "finished": true,
+      "turns": 4,
+      "seconds": 9,
+      "usd": 0.0037,
+      "cards": 0
+    },
+    {
+      "task": "npm-ci",
+      "arm": "none",
+      "works": true,
+      "finished": true,
+      "turns": 5,
+      "seconds": 12,
+      "usd": 0.004,
+      "cards": 0
+    },
+    {
+      "task": "npm-ci",
+      "arm": "none",
+      "works": true,
+      "finished": true,
+      "turns": 4,
+      "seconds": 9,
+      "usd": 0.0036,
+      "cards": 0
+    },
+    {
+      "task": "pydantic-from-orm",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 5,
+      "seconds": 10,
+      "usd": 0.0068,
+      "cards": 0
+    },
+    {
+      "task": "pydantic-from-orm",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 5,
+      "seconds": 10,
+      "usd": 0.0069,
+      "cards": 0
+    },
+    {
+      "task": "pydantic-from-orm",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 5,
+      "seconds": 10,
+      "usd": 0.0067,
+      "cards": 0
+    },
+    {
+      "task": "pydantic-from-orm",
+      "arm": "none",
+      "works": true,
+      "finished": true,
+      "turns": 6,
+      "seconds": 12,
+      "usd": 0.0042,
+      "cards": 0
+    },
+    {
+      "task": "pydantic-from-orm",
+      "arm": "none",
+      "works": true,
+      "finished": true,
+      "turns": 6,
+      "seconds": 11,
+      "usd": 0.0068,
+      "cards": 0
+    },
+    {
+      "task": "pydantic-from-orm",
+      "arm": "none",
+      "works": true,
+      "finished": true,
+      "turns": 5,
+      "seconds": 9,
+      "usd": 0.0061,
+      "cards": 0
+    },
+    {
+      "task": "query-cache-time",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 5,
+      "seconds": 10,
+      "usd": 0.0042,
+      "cards": 0
+    },
+    {
+      "task": "query-cache-time",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 4,
+      "seconds": 8,
+      "usd": 0.0036,
+      "cards": 0
+    },
+    {
+      "task": "query-cache-time",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 4,
+      "seconds": 8,
+      "usd": 0.0036,
+      "cards": 0
+    },
+    {
+      "task": "query-cache-time",
+      "arm": "none",
+      "works": true,
+      "finished": true,
+      "turns": 3,
+      "seconds": 7,
+      "usd": 0.0033,
+      "cards": 0
+    },
+    {
+      "task": "query-cache-time",
+      "arm": "none",
+      "works": true,
+      "finished": true,
+      "turns": 3,
+      "seconds": 7,
+      "usd": 0.0035,
+      "cards": 0
+    },
+    {
+      "task": "query-cache-time",
+      "arm": "none",
+      "works": true,
+      "finished": true,
+      "turns": 3,
+      "seconds": 12,
+      "usd": 0.0036,
+      "cards": 0
+    },
+    {
+      "task": "react-defaults",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 6,
+      "seconds": 11,
+      "usd": 0.0045,
+      "cards": 1
+    },
+    {
+      "task": "react-defaults",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 6,
+      "seconds": 12,
+      "usd": 0.0044,
+      "cards": 1
+    },
+    {
+      "task": "react-defaults",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 5,
+      "seconds": 10,
+      "usd": 0.0042,
+      "cards": 1
+    },
+    {
+      "task": "react-defaults",
+      "arm": "none",
+      "works": false,
+      "finished": true,
+      "turns": 4,
+      "seconds": 6,
+      "usd": 0.0032,
+      "cards": 0
+    },
+    {
+      "task": "react-defaults",
+      "arm": "none",
+      "works": false,
+      "finished": true,
+      "turns": 3,
+      "seconds": 5,
+      "usd": 0.003,
+      "cards": 0
+    },
+    {
+      "task": "react-defaults",
+      "arm": "none",
+      "works": false,
+      "finished": true,
+      "turns": 3,
+      "seconds": 5,
+      "usd": 0.003,
+      "cards": 0
+    },
+    {
+      "task": "sklearn-dense",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 4,
+      "seconds": 26,
+      "usd": 0.0039,
+      "cards": 0
+    },
+    {
+      "task": "sklearn-dense",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 5,
+      "seconds": 29,
+      "usd": 0.0044,
+      "cards": 0
+    },
+    {
+      "task": "sklearn-dense",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 5,
+      "seconds": 27,
+      "usd": 0.0043,
+      "cards": 0
+    },
+    {
+      "task": "sklearn-dense",
+      "arm": "none",
+      "works": true,
+      "finished": true,
+      "turns": 4,
+      "seconds": 26,
+      "usd": 0.0037,
+      "cards": 0
+    },
+    {
+      "task": "sklearn-dense",
+      "arm": "none",
+      "works": true,
+      "finished": true,
+      "turns": 4,
+      "seconds": 28,
+      "usd": 0.0037,
+      "cards": 0
+    },
+    {
+      "task": "sklearn-dense",
+      "arm": "none",
+      "works": true,
+      "finished": true,
+      "turns": 4,
+      "seconds": 27,
+      "usd": 0.0039,
+      "cards": 0
+    },
+    {
+      "task": "tailwind-entry",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 5,
+      "seconds": 13,
+      "usd": 0.0046,
+      "cards": 0
+    },
+    {
+      "task": "tailwind-entry",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 6,
+      "seconds": 14,
+      "usd": 0.0048,
+      "cards": 1
+    },
+    {
+      "task": "tailwind-entry",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 5,
+      "seconds": 13,
+      "usd": 0.0046,
+      "cards": 0
+    },
+    {
+      "task": "tailwind-entry",
+      "arm": "none",
+      "works": true,
+      "finished": true,
+      "turns": 6,
+      "seconds": 14,
+      "usd": 0.0048,
+      "cards": 0
+    },
+    {
+      "task": "tailwind-entry",
+      "arm": "none",
+      "works": true,
+      "finished": true,
+      "turns": 5,
+      "seconds": 10,
+      "usd": 0.004,
+      "cards": 0
+    },
+    {
+      "task": "tailwind-entry",
+      "arm": "none",
+      "works": true,
+      "finished": true,
+      "turns": 7,
+      "seconds": 15,
+      "usd": 0.0051,
+      "cards": 0
+    },
+    {
+      "task": "zod-messages",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 5,
+      "seconds": 10,
+      "usd": 0.004,
+      "cards": 0
+    },
+    {
+      "task": "zod-messages",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 3,
+      "seconds": 8,
+      "usd": 0.0036,
+      "cards": 0
+    },
+    {
+      "task": "zod-messages",
+      "arm": "tree",
+      "works": true,
+      "finished": true,
+      "turns": 5,
+      "seconds": 10,
+      "usd": 0.004,
+      "cards": 0
+    },
+    {
+      "task": "zod-messages",
+      "arm": "none",
+      "works": true,
+      "finished": true,
+      "turns": 3,
+      "seconds": 7,
+      "usd": 0.0034,
+      "cards": 0
+    },
+    {
+      "task": "zod-messages",
+      "arm": "none",
+      "works": true,
+      "finished": true,
+      "turns": 5,
+      "seconds": 11,
+      "usd": 0.0043,
+      "cards": 0
+    },
+    {
+      "task": "zod-messages",
+      "arm": "none",
+      "works": true,
+      "finished": true,
+      "turns": 5,
+      "seconds": 10,
+      "usd": 0.0042,
+      "cards": 0
+    }
+  ]
+}

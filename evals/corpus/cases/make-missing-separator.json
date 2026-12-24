@@ -1,0 +1,7 @@
+{
+  "id": "make-missing-separator",
+  "command": "make build",
+  "exit_code": 2,
+  "output": "Makefile:2: *** missing separator.  Stop.",
+  "card": "systems-languages/make-missing-separator"
+}

@@ -1,0 +1,7 @@
+{
+  "id": "javac-public-class-file-name",
+  "command": "javac App.java",
+  "exit_code": 1,
+  "output": "App.java:1: error: class Main is public, should be declared in a file named Main.java\npublic class Main {}\n       ^\n1 error",
+  "card": "jvm-dotnet/javac-public-class-file-name"
+}

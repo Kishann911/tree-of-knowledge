@@ -1,0 +1,8 @@
+{
+  "id": "ts-argument-not-assignable",
+  "command": "npx tsc --noEmit --pretty false a.ts",
+  "exit_code": 2,
+  "output": "a.ts(2,20): error TS2345: Argument of type 'string' is not assignable to parameter of type 'number'.",
+  "card": "typescript/ts2345-argument-not-assignable",
+  "held_out": true
+}

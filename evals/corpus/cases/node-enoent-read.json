@@ -1,0 +1,8 @@
+{
+  "id": "node-enoent-read",
+  "command": "node -e \"require('fs').readFileSync('config.json')\"",
+  "exit_code": 1,
+  "output": "node:fs:555\n  return binding.open(\n                 ^\n\nError: ENOENT: no such file or directory, open 'config.json'\n    at Object.openSync (node:fs:555:18)\n    at Object.readFileSync (node:fs:439:35)\n    at [eval]:1:15\n    at runScriptInThisContext (node:internal/vm:218:10)\n    at node:internal/process/execution:451:12\n    at [eval]-wrapper:6:24\n    at runScriptInContext (node:internal/process/execution:449:60)\n    at evalFunction (node:internal/process/execution:283:30)\n    at evalTypeScript (node:internal/process/execution:295:3)\n    at node:internal/main/eval_string:71:3 {\n  errno: -2,\n  code: 'ENOENT',\n  syscall: 'open',\n  path: 'config.json'\n}\n\nNode.js v24.4.1",
+  "card": "node/node-enoent-open",
+  "held_out": true
+}

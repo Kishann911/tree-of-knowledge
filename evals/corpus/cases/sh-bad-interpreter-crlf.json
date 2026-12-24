@@ -1,0 +1,7 @@
+{
+  "id": "sh-bad-interpreter-crlf",
+  "command": "./run.sh",
+  "exit_code": 126,
+  "output": "bash: ./run.sh: /bin/bash^M: bad interpreter: No such file or directory",
+  "card": "system/shell-bad-interpreter-crlf"
+}

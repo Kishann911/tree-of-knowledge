@@ -1,0 +1,9 @@
+{
+  "id": "sh-cd-missing",
+  "command": "cd ./build/output",
+  "exit_code": 1,
+  "output": "bash: line 1: cd: ./build/output: No such file or directory",
+  "card": null,
+  "why": "The folder does not exist; no general fix.",
+  "held_out": true
+}

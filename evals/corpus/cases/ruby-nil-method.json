@@ -1,0 +1,8 @@
+{
+  "id": "ruby-nil-method",
+  "command": "ruby -e 'name = nil; puts name.upcase'",
+  "exit_code": 1,
+  "output": "-e:1:in `<main>': undefined method `upcase' for nil:NilClass (NoMethodError)\nDid you mean?  case",
+  "card": "scripting-languages/ruby-undefined-method-nil",
+  "held_out": true
+}

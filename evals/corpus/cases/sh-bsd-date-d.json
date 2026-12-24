@@ -1,0 +1,7 @@
+{
+  "id": "sh-bsd-date-d",
+  "command": "date -d yesterday",
+  "exit_code": 1,
+  "output": "date: illegal option -- d\nusage: date [-jnRu] [-I[date|hours|minutes|seconds|ns]] [-f input_fmt]\n            [ -z output_zone ] [-r filename|seconds] [-v[+|-]val[y|m|w|d|H|M|S]]\n            [[[[mm]dd]HH]MM[[cc]yy][.SS] | new_date] [+output_fmt]",
+  "card": "shell-os/macos-date-illegal-option"
+}

@@ -1,0 +1,7 @@
+{
+  "id": "uv-no-pyproject",
+  "command": "uv add requests --offline",
+  "exit_code": 2,
+  "output": "error: No `pyproject.toml` found in current directory or any parent directory",
+  "card": "python/uv-no-pyproject"
+}

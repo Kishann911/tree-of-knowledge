@@ -1,0 +1,7 @@
+{
+  "id": "bundler-no-gemfile",
+  "command": "bundle install",
+  "exit_code": 10,
+  "output": "Could not locate Gemfile",
+  "card": "scripting-languages/bundler-could-not-locate-gemfile"
+}

@@ -1,0 +1,7 @@
+{
+  "id": "node-fetch-failed",
+  "command": "node --input-type=module -e \"await fetch('http://127.0.0.1:41299')\"",
+  "exit_code": 1,
+  "output": "node:internal/deps/undici/undici:15422\n      Error.captureStackTrace(err);\n            ^\n\nTypeError: fetch failed\n    at node:internal/deps/undici/undici:15422:13\n    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)\n    at async file:///home/dev/app/[eval1]:1:1 {\n  [cause]: Error: connect ECONNREFUSED 127.0.0.1:41299\n      at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16) {\n    errno: -61,\n    code: 'ECONNREFUSED',\n    syscall: 'connect',\n    address: '127.0.0.1',\n    port: 41299\n  }\n}\n\nNode.js v24.4.1",
+  "card": "node/node-fetch-failed"
+}

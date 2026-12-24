@@ -1,0 +1,8 @@
+{
+  "id": "node-json-empty",
+  "command": "node -e \"JSON.parse('')\"",
+  "exit_code": 1,
+  "output": "<anonymous_script>:1\n\n\nSyntaxError: Unexpected end of JSON input\n    at JSON.parse (<anonymous>)\n    at [eval]:1:6\n    at runScriptInThisContext (node:internal/vm:218:10)\n    at node:internal/process/execution:451:12\n    at [eval]-wrapper:6:24\n    at runScriptInContext (node:internal/process/execution:449:60)\n    at evalFunction (node:internal/process/execution:283:30)\n    at evalTypeScript (node:internal/process/execution:295:3)\n    at node:internal/main/eval_string:71:3\n\nNode.js v24.4.1",
+  "card": "node/node-json-unexpected-end",
+  "held_out": true
+}

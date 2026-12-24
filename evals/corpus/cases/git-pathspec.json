@@ -1,0 +1,8 @@
+{
+  "id": "git-pathspec",
+  "command": "git checkout feature/login",
+  "exit_code": 1,
+  "output": "error: pathspec 'feature/login' did not match any file(s) known to git",
+  "card": "git/git-pathspec-not-match",
+  "held_out": true
+}

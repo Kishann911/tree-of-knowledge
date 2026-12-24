@@ -1,0 +1,9 @@
+{
+  "id": "ts-redeclare-block-scoped",
+  "command": "npx tsc --noEmit --pretty false a.ts",
+  "exit_code": 2,
+  "output": "a.ts(1,5): error TS2451: Cannot redeclare block-scoped variable 'total'.\na.ts(2,5): error TS2451: Cannot redeclare block-scoped variable 'total'.",
+  "card": null,
+  "why": "No card yet.",
+  "held_out": true
+}

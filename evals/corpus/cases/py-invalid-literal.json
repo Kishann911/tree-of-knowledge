@@ -1,0 +1,8 @@
+{
+  "id": "py-invalid-literal",
+  "command": "python3 -c \"int('abc')\"",
+  "exit_code": 1,
+  "output": "Traceback (most recent call last):\n  File \"<string>\", line 1, in <module>\n    int('abc')\n    ~~~^^^^^^^\nValueError: invalid literal for int() with base 10: 'abc'",
+  "card": "python/py-invalid-literal-int",
+  "held_out": true
+}

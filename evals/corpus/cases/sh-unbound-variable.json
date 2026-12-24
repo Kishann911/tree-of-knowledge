@@ -1,0 +1,7 @@
+{
+  "id": "sh-unbound-variable",
+  "command": "bash deploy.sh",
+  "exit_code": 1,
+  "output": "deploy.sh: line 3: API_TOKEN: unbound variable",
+  "card": "shell-os/bash-unbound-variable"
+}

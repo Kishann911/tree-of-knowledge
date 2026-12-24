@@ -1,0 +1,8 @@
+{
+  "id": "py-chained-exception",
+  "command": "python3 a.py",
+  "exit_code": 1,
+  "output": "Traceback (most recent call last):\n  File \"/home/dev/app/a.py\", line 2, in <module>\n    {}['k']\n    ~~^^^^^\nKeyError: 'k'\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"/home/dev/app/a.py\", line 4, in <module>\n    raise RuntimeError('config missing')\nRuntimeError: config missing",
+  "card": "python/py-keyerror",
+  "why": "The KeyError is the cause; the RuntimeError is the program's own message."
+}

@@ -1,0 +1,8 @@
+{
+  "id": "git-unknown-revision",
+  "command": "git log HEAD~5",
+  "exit_code": 128,
+  "output": "fatal: ambiguous argument 'HEAD~5': unknown revision or path not in the working tree.\nUse '--' to separate paths from revisions, like this:\n'git <command> [<revision>...] -- [<file>...]'",
+  "card": "git/git-shallow-clone-history",
+  "why": "Not a shallow clone here; the card's second fix covers a branch with fewer commits."
+}

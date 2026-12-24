@@ -1,0 +1,7 @@
+{
+  "id": "sqlite-unique-constraint",
+  "command": "sqlite3 app.db 'insert into t values (1);'",
+  "exit_code": 1,
+  "output": "Error in 2nd command line argument: UNIQUE constraint failed: t.id",
+  "card": "data-stores/sqlite-unique-constraint"
+}

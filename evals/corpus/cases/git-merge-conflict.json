@@ -1,0 +1,7 @@
+{
+  "id": "git-merge-conflict",
+  "command": "git merge other",
+  "exit_code": 1,
+  "output": "Auto-merging f.txt\nCONFLICT (content): Merge conflict in f.txt\nAutomatic merge failed; fix conflicts and then commit the result.",
+  "card": "git/git-merge-conflict"
+}

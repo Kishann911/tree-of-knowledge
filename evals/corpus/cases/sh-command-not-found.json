@@ -1,0 +1,7 @@
+{
+  "id": "sh-command-not-found",
+  "command": "frobnicate --all",
+  "exit_code": 127,
+  "output": "bash: line 1: frobnicate: command not found",
+  "card": "system/shell-command-not-found"
+}

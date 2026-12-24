@@ -1,0 +1,7 @@
+{
+  "id": "node-unknown-file-extension",
+  "command": "node --no-experimental-strip-types a.ts",
+  "exit_code": 1,
+  "output": "node:internal/modules/esm/get_format:183\n  throw new ERR_UNKNOWN_FILE_EXTENSION(ext, filepath);\n        ^\n\nTypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension \".ts\" for /home/dev/app/a.ts\n    at Object.getFileProtocolModuleFormat [as file:] (node:internal/modules/esm/get_format:183:9)\n    at defaultGetFormat (node:internal/modules/esm/get_format:209:36)\n    at defaultLoad (node:internal/modules/esm/load:94:16)\n    at ModuleLoader.load (node:internal/modules/esm/loader:821:12)\n    at ModuleLoader.loadAndTranslate (node:internal/modules/esm/loader:592:43)\n    at #createModuleJob (node:internal/modules/esm/loader:617:36)\n    at #getJobFromResolveResult (node:internal/modules/esm/loader:345:34)\n    at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:310:41)\n    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:659:25) {\n  code: 'ERR_UNKNOWN_FILE_EXTENSION'\n}\n\nNode.js v24.4.1",
+  "card": "node/node-unknown-file-extension-ts"
+}

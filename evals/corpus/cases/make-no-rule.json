@@ -1,0 +1,7 @@
+{
+  "id": "make-no-rule",
+  "command": "make deploy",
+  "exit_code": 2,
+  "output": "make: *** No rule to make target `deploy'.  Stop.",
+  "card": "systems-languages/make-no-rule-to-make-target"
+}

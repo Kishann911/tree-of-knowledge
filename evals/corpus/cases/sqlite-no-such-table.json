@@ -1,0 +1,7 @@
+{
+  "id": "sqlite-no-such-table",
+  "command": "sqlite3 app.db 'select * from users;'",
+  "exit_code": 1,
+  "output": "Parse error in 2nd command line argument: no such table: users",
+  "card": "data-stores/sqlite-no-such-table"
+}

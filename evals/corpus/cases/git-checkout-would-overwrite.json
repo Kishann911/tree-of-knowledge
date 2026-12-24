@@ -1,0 +1,7 @@
+{
+  "id": "git-checkout-would-overwrite",
+  "command": "git checkout other",
+  "exit_code": 1,
+  "output": "error: Your local changes to the following files would be overwritten by checkout:\n\tf.txt\nPlease commit your changes or stash them before you switch branches.\nAborting",
+  "card": "git/git-local-changes-overwritten"
+}

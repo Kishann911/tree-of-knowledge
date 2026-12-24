@@ -1,0 +1,7 @@
+{
+  "id": "clang-undefined-symbol",
+  "command": "cc a.c",
+  "exit_code": 1,
+  "output": "Undefined symbols for architecture arm64:\n  \"_helper\", referenced from:\n      _main in a-70cf95.o\nld: symbol(s) not found for architecture arm64\nclang: error: linker command failed with exit code 1 (use -v to see invocation)",
+  "card": "systems-languages/c-undefined-symbols-macos"
+}

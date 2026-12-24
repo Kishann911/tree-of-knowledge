@@ -1,0 +1,7 @@
+{
+  "id": "sh-permission-denied",
+  "command": "./deploy.sh",
+  "exit_code": 126,
+  "output": "bash: line 1: ./deploy.sh: Permission denied",
+  "card": "system/shell-permission-denied-exec"
+}

@@ -1,0 +1,8 @@
+{
+  "id": "node-require-relative-missing",
+  "command": "node a.js",
+  "exit_code": 1,
+  "output": "node:internal/modules/cjs/loader:1372\n  throw err;\n  ^\n\nError: Cannot find module './lib/helpers'\nRequire stack:\n- /home/dev/app/a.js\n    at Module._resolveFilename (node:internal/modules/cjs/loader:1369:15)\n    at defaultResolveImpl (node:internal/modules/cjs/loader:1025:19)\n    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1030:22)\n    at Module._load (node:internal/modules/cjs/loader:1179:37)\n    at TracingChannel.traceSync (node:diagnostics_channel:322:14)\n    at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)\n    at Module.require (node:internal/modules/cjs/loader:1449:12)\n    at require (node:internal/modules/helpers:135:16)\n    at Object.<anonymous> (/home/dev/app/a.js:1:1)\n    at Module._compile (node:internal/modules/cjs/loader:1692:14) {\n  code: 'MODULE_NOT_FOUND',\n  requireStack: [\n    '/home/dev/app/a.js'\n  ]\n}\n\nNode.js v24.4.1",
+  "card": "node/node-cjs-cannot-find-module",
+  "held_out": true
+}

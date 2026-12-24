@@ -1,0 +1,8 @@
+{
+  "id": "py-collections-mapping",
+  "command": "python3 -c 'from collections import Mapping'",
+  "exit_code": 1,
+  "output": "Traceback (most recent call last):\n  File \"<string>\", line 1, in <module>\n    from collections import Mapping\nImportError: cannot import name 'Mapping' from 'collections' (/opt/homebrew/Cellar/python@3.13/3.13.5/Frameworks/Python.framework/Versions/3.13/lib/python3.13/collections/__init__.py)",
+  "card": "python/py-collections-abc-moved",
+  "held_out": true
+}

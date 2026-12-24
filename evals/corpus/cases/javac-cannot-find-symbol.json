@@ -1,0 +1,7 @@
+{
+  "id": "javac-cannot-find-symbol",
+  "command": "javac Main.java",
+  "exit_code": 1,
+  "output": "Main.java:3: error: cannot find symbol\n    System.out.println(count);\n                       ^\n  symbol:   variable count\n  location: class Main\n1 error",
+  "card": "jvm-dotnet/javac-cannot-find-symbol"
+}

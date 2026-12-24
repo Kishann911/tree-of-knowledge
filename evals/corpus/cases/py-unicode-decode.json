@@ -1,0 +1,7 @@
+{
+  "id": "py-unicode-decode",
+  "command": "python3 a.py",
+  "exit_code": 1,
+  "output": "Traceback (most recent call last):\n  File \"/home/dev/app/a.py\", line 1, in <module>\n    print(open('latin1.txt', encoding='utf-8').read())\n          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"<frozen codecs>\", line 325, in decode\nUnicodeDecodeError: 'utf-8' codec can't decode byte 0xe9 in position 3: invalid continuation byte",
+  "card": "python/py-unicode-decode-error"
+}

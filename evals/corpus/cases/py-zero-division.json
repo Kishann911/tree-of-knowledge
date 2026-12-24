@@ -1,0 +1,8 @@
+{
+  "id": "py-zero-division",
+  "command": "python3 calc.py",
+  "exit_code": 1,
+  "output": "Traceback (most recent call last):\n  File \"/home/dev/app/calc.py\", line 1, in <module>\n    print(1 / 0)\n          ~~^~~\nZeroDivisionError: division by zero",
+  "card": null,
+  "why": "A bug in the user's own code; no card can know the right value."
+}

@@ -1,0 +1,7 @@
+{
+  "id": "mysql-cannot-connect",
+  "command": "mysql -h 127.0.0.1 -P 41306 -u root -e 'select 1'",
+  "exit_code": 1,
+  "output": "ERROR 2003 (HY000): Can't connect to MySQL server on '127.0.0.1:41306' (61)",
+  "card": "databases/mysql-cannot-connect-tcp"
+}

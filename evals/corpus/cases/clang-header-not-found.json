@@ -1,0 +1,7 @@
+{
+  "id": "clang-header-not-found",
+  "command": "cc a.c",
+  "exit_code": 1,
+  "output": "a.c:1:10: fatal error: 'config.h' file not found\n    1 | #include \"config.h\"\n      |          ^~~~~~~~~~\n1 error generated.",
+  "card": "systems-languages/c-header-not-found"
+}

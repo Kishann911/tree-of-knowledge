@@ -1,0 +1,7 @@
+{
+  "id": "git-tag-exists",
+  "command": "git tag v1.0.0",
+  "exit_code": 128,
+  "output": "fatal: tag 'v1.0.0' already exists",
+  "card": "git/git-tag-already-exists"
+}

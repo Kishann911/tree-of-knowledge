@@ -1,0 +1,7 @@
+{
+  "id": "curl-connection-refused",
+  "command": "curl -sS http://127.0.0.1:41299/health",
+  "exit_code": 7,
+  "output": "curl: (7) Failed to connect to 127.0.0.1 port 41299 after 0 ms: Could not connect to server",
+  "card": "shell-os/curl-failed-to-connect"
+}

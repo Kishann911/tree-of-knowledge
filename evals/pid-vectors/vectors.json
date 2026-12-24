@@ -1,0 +1,160 @@
+{
+  "version": 1,
+  "description": "PID spec test vectors — deterministic inputs → expected PIDs",
+  "vectors": [
+    {
+      "id": "v001",
+      "description": "Postgres ON CONFLICT / 42P10",
+      "input": {
+        "command": "psql seed.sql",
+        "output": "ERROR:  there is no unique or exclusion constraint matching the ON CONFLICT specification",
+        "envVersions": { "postgres": "16" }
+      },
+      "expected": {
+        "pid": "tree:db/postgres@16/42P10/52a38050",
+        "ns": "db",
+        "name": "postgres",
+        "code": "42P10",
+        "version": "16"
+      }
+    },
+    {
+      "id": "v002",
+      "description": "Node ERR_REQUIRE_ESM",
+      "input": {
+        "command": "node src/cli.js",
+        "output": "Error [ERR_REQUIRE_ESM]: require() of ES Module /Users/me/app/node_modules/chalk/source/index.js from /Users/me/app/src/cli.js not supported.",
+        "envVersions": { "node": "20" }
+      },
+      "expected": {
+        "pid": "tree:rt/node@20/ERR_REQUIRE_ESM/759b7e2c",
+        "ns": "rt",
+        "name": "node",
+        "code": "ERR_REQUIRE_ESM",
+        "version": "20"
+      }
+    },
+    {
+      "id": "v003",
+      "description": "Django ImproperlyConfigured",
+      "input": {
+        "command": "python manage.py runserver",
+        "output": "Traceback (most recent call last):\n  File \"/usr/lib/python3.12/site-packages/django/conf/__init__.py\", line 83, in _setup\n    raise ImproperlyConfigured(...)\n  File \"/usr/lib/python3.12/site-packages/django/conf/__init__.py\", line 70, in __getattr__\n    self._setup(name)\ndjango.core.exceptions.ImproperlyConfigured: Requested setting INSTALLED_APPS, but settings are not configured. You must either define the environment variable DJANGO_SETTINGS_MODULE or call settings.configure() before accessing settings.",
+        "envVersions": { "django": "5" }
+      },
+      "expected": {
+        "pid": "tree:pypi/django@5/ImproperlyConfigured/6f97c593",
+        "ns": "pypi",
+        "name": "django",
+        "code": "ImproperlyConfigured",
+        "version": "5"
+      }
+    },
+    {
+      "id": "v004",
+      "description": "npm ERESOLVE",
+      "input": {
+        "command": "npm install",
+        "output": "npm ERR! code ERESOLVE\nnpm ERR! ERESOLVE unable to resolve dependency tree",
+        "envVersions": { "npm": "10" }
+      },
+      "expected": {
+        "pid": "tree:tool/npm@10/ERESOLVE/f1ee8c56",
+        "ns": "tool",
+        "name": "npm",
+        "code": "ERESOLVE",
+        "version": "10"
+      }
+    },
+    {
+      "id": "v005",
+      "description": "TypeScript TS2345",
+      "input": {
+        "command": "npx tsc --noEmit",
+        "output": "src/index.ts(10,5): error TS2345: Argument of type 'string' is not assignable to parameter of type 'number'.",
+        "envVersions": { "typescript": "5.7" }
+      },
+      "expected": {
+        "ns": "npm",
+        "name": "typescript",
+        "code": "TS2345",
+        "version": "5.7"
+      }
+    },
+    {
+      "id": "v006",
+      "description": "Postgres duplicate key 23505",
+      "input": {
+        "command": "psql -f migrate.sql",
+        "output": "psql:migrate.sql:12: ERROR:  duplicate key value violates unique constraint \"users_pkey\"\nSQLSTATE: 23505",
+        "envVersions": { "postgres": "15" }
+      },
+      "expected": {
+        "ns": "db",
+        "name": "postgres",
+        "code": "23505",
+        "version": "15"
+      }
+    },
+    {
+      "id": "v007",
+      "description": "Node ECONNREFUSED",
+      "input": {
+        "command": "node server.js",
+        "output": "Error: connect ECONNREFUSED 127.0.0.1:5432",
+        "envVersions": { "node": "22" }
+      },
+      "expected": {
+        "ns": "rt",
+        "name": "node",
+        "code": "ECONNREFUSED",
+        "version": "22"
+      }
+    },
+    {
+      "id": "v008",
+      "description": "Python pydantic error",
+      "input": {
+        "command": "python app.py",
+        "output": "pydantic.errors.PydanticUserError: Field 'name' defined on a base class was overridden",
+        "envVersions": { "pydantic": "2.5" }
+      },
+      "expected": {
+        "ns": "pypi",
+        "name": "pydantic",
+        "code": "PydanticUserError",
+        "version": "2.5"
+      }
+    },
+    {
+      "id": "v009",
+      "description": "npm E404",
+      "input": {
+        "command": "npm install nonexistent-pkg",
+        "output": "npm ERR! code E404\nnpm ERR! 404 Not Found - GET https://registry.npmjs.org/nonexistent-pkg",
+        "envVersions": { "npm": "10" }
+      },
+      "expected": {
+        "ns": "tool",
+        "name": "npm",
+        "code": "E404",
+        "version": "10"
+      }
+    },
+    {
+      "id": "v010",
+      "description": "Postgres too many clients 53300",
+      "input": {
+        "command": "psql -c 'SELECT 1'",
+        "output": "psql: error: connection to server on socket \"/var/run/postgresql/.s.PGSQL.5432\" failed: FATAL:  sorry, too many clients already",
+        "envVersions": { "postgres": "16" }
+      },
+      "expected": {
+        "ns": "db",
+        "name": "postgres",
+        "code": "53300",
+        "version": "16"
+      }
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "id": "ruby-load-error",
+  "command": "ruby -e 'require \"nokogiri_tree_missing\"'",
+  "exit_code": 1,
+  "output": "/System/Library/Frameworks/Ruby.framework/Versions/2.6/usr/lib/ruby/2.6.0/rubygems/core_ext/kernel_require.rb:54:in `require': cannot load such file -- nokogiri_tree_missing (LoadError)\n\tfrom /System/Library/Frameworks/Ruby.framework/Versions/2.6/usr/lib/ruby/2.6.0/rubygems/core_ext/kernel_require.rb:54:in `require'\n\tfrom -e:1:in `<main>'",
+  "card": "scripting-languages/ruby-cannot-load-such-file"
+}

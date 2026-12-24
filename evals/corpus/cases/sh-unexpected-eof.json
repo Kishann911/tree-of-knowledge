@@ -1,0 +1,7 @@
+{
+  "id": "sh-unexpected-eof",
+  "command": "bash a.sh",
+  "exit_code": 2,
+  "output": "a.sh: line 3: syntax error: unexpected end of file",
+  "card": "shell-os/bash-unexpected-eof"
+}

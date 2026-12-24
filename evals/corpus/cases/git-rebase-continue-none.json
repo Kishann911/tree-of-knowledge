@@ -1,0 +1,9 @@
+{
+  "id": "git-rebase-continue-none",
+  "command": "git rebase --continue",
+  "exit_code": 128,
+  "output": "fatal: no rebase in progress",
+  "card": null,
+  "why": "Nothing to fix: no rebase is running.",
+  "held_out": true
+}

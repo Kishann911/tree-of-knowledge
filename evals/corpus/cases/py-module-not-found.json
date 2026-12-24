@@ -1,0 +1,7 @@
+{
+  "id": "py-module-not-found",
+  "command": "python3 -c 'import requests_tree_missing'",
+  "exit_code": 1,
+  "output": "Traceback (most recent call last):\n  File \"<string>\", line 1, in <module>\n    import requests_tree_missing\nModuleNotFoundError: No module named 'requests_tree_missing'",
+  "card": "python/py-module-not-found"
+}

@@ -1,0 +1,7 @@
+{
+  "id": "git-unrelated-histories",
+  "command": "git merge other/main",
+  "exit_code": 128,
+  "output": "fatal: refusing to merge unrelated histories",
+  "card": "git/git-unrelated-histories"
+}

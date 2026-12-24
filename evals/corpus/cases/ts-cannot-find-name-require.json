@@ -1,0 +1,7 @@
+{
+  "id": "ts-cannot-find-name-require",
+  "command": "npx tsc --noEmit --pretty false a.ts",
+  "exit_code": 2,
+  "output": "a.ts(1,12): error TS2580: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node`.",
+  "card": "typescript/ts2580-node-types-missing"
+}
