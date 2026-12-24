@@ -1,0 +1,1034 @@
+namespace: npm/frontend
+area: Frontend and mobile
+cards:
+  - slug: react-hydration-mismatch
+    title: React hydration failed (server and client HTML differ)
+    summary: The HTML rendered on the server did not match the first render in the browser.
+    match:
+      - 'Hydration failed because the (initial UI|server rendered (HTML|text)) (does not|didn''t) match'
+      - 'Text content does not match server-rendered HTML'
+      - 'A tree hydrated but some attributes of the server rendered HTML didn''t match'
+    example: |
+      Error: Hydration failed because the server rendered HTML didn't match the client. As a result this tree will be regenerated on the client.
+    cause: Render output depends on something that differs between server and browser (Date.now, Math.random, window, localStorage, locale formatting), invalid HTML nesting such as a div inside a p, or a browser extension changing the page.
+    fixes:
+      - title: Make the first render identical
+        steps:
+          - Move browser-only values into useEffect, so they apply after hydration
+          - Fix invalid nesting such as div inside p or a inside a
+          - Render dates and numbers with a fixed locale and time zone
+        limits: None.
+      - title: Render that part only on the client
+        steps:
+          - "In Next.js, load the component with dynamic(() => import('./X'), { ssr: false }) inside a Client Component"
+          - For a single harmless difference (like a timestamp), add suppressHydrationWarning to that element
+        limits: Client-only parts are missing from the server HTML.
+    tags: [react, hydration, ssr, nextjs, mismatch]
+
+  - slug: react-too-many-rerenders
+    title: Too many re-renders
+    summary: A component sets state during render, which triggers another render forever.
+    match:
+      - 'Too many re-renders'
+    example: |
+      Error: Too many re-renders. React limits the number of renders to prevent an infinite loop.
+    cause: A state setter is called directly in the render body, or an event handler is called instead of passed, for example onClick={setOpen(true)}.
+    fixes:
+      - title: Call setters from events or effects only
+        steps:
+          - Pass a function to handlers, for example onClick={() => setOpen(true)}
+          - Move state updates that depend on props into useEffect, or compute the value during render without state
+        limits: None.
+    tags: [react, render, state, loop]
+
+  - slug: react-invalid-hook-call
+    title: Invalid hook call
+    summary: A React hook ran outside a function component, or two copies of React are loaded.
+    match:
+      - 'Invalid hook call\. Hooks can only be called inside of the body of a function component'
+    example: |
+      Error: Invalid hook call. Hooks can only be called inside of the body of a function component. This could happen for one of the following reasons:
+      1. You might have mismatching versions of React and the renderer (such as React DOM)
+    cause: A hook is called in a normal function, a class, a condition or a loop, or a library brings its own copy of React (common with npm link and monorepos).
+    fixes:
+      - title: Call hooks at the top of components and custom hooks
+        steps:
+          - Move the hook to the top level of a function component or a function whose name starts with use
+        limits: None.
+      - title: Make sure only one React is installed
+        steps:
+          - Run npm ls react
+          - Dedupe it, or make linked libraries use the app's React (peerDependencies, bundler alias)
+        limits: None.
+    tags: [react, hooks, duplicate, invalid]
+
+  - slug: react-rendered-more-hooks
+    title: Rendered more or fewer hooks than during the previous render
+    summary: The number of hook calls changed between renders, because a hook is called conditionally.
+    match:
+      - 'Rendered (more|fewer) hooks than (during the previous render|expected)'
+    example: |
+      Error: Rendered more hooks than during the previous render.
+    cause: A hook sits after an early return, inside an if, or inside a loop, so it runs on some renders and not others.
+    fixes:
+      - title: Keep hook calls unconditional
+        steps:
+          - Move every hook above any early return
+          - Put the condition inside the hook (for example inside useEffect) instead of around it
+        limits: None.
+    tags: [react, hooks, conditional, rules-of-hooks]
+
+  - slug: react-objects-not-valid-child
+    title: Objects are not valid as a React child
+    summary: JSX tried to render a plain object, Date or Promise as text.
+    match:
+      - 'Objects are not valid as a React child'
+    example: |
+      Error: Objects are not valid as a React child (found: object with keys {id, name}). If you meant to render a collection of children, use an array instead.
+    cause: A whole object is placed in JSX instead of one of its fields, a Date is rendered directly, or an async component or promise is rendered in a client component.
+    fixes:
+      - title: Render a field or a string
+        steps:
+          - Render item.name instead of item
+          - Format dates with toLocaleDateString()
+          - For lists, map to elements with keys
+        limits: None.
+    tags: [react, jsx, child, object]
+
+  - slug: react-unique-key-prop
+    title: Each child in a list should have a unique key prop
+    summary: Elements created in a loop have no key or duplicate keys.
+    match:
+      - 'Each child in a list should have a unique "key" prop'
+      - 'Encountered two children with the same key'
+    example: |
+      Warning: Each child in a list should have a unique "key" prop.
+      Check the render method of `TodoList`.
+    cause: map() returns elements without key, or keys repeat (for example two items with the same name).
+    fixes:
+      - title: Use a stable unique key
+        steps:
+          - Add key={item.id} to the outermost element returned by map
+          - Avoid the array index for lists that reorder or change
+        limits: None.
+    tags: [react, key, list, map]
+
+  - slug: react-maximum-update-depth
+    title: Maximum update depth exceeded
+    summary: A component updates state in useEffect or componentDidUpdate on every render.
+    match:
+      - 'Maximum update depth exceeded'
+    example: |
+      Error: Maximum update depth exceeded. This can happen when a component calls setState inside useEffect, but useEffect either doesn't have a dependency array, or one of the dependencies changes on every render.
+    cause: An effect sets state and depends on a value that changes each render (a new object, array or function), or has no dependency array.
+    fixes:
+      - title: Stabilise the dependencies
+        steps:
+          - Add a dependency array to the effect
+          - Wrap objects and functions in useMemo or useCallback, or move them outside the component
+          - Only set state when the value actually changed
+        limits: None.
+    tags: [react, useeffect, loop, state]
+
+  - slug: react-update-while-rendering
+    title: Cannot update a component while rendering a different component
+    summary: One component sets another component's state during its own render.
+    match:
+      - 'Cannot update a component \(`[^`]+`\) while rendering a different component'
+    example: |
+      Warning: Cannot update a component (`App`) while rendering a different component (`Child`). To locate the bad setState() call inside `Child`, follow the stack trace as described in https://react.dev/link/setstate-in-render
+    cause: A child calls a parent's setter (or a store update) in its render body.
+    fixes:
+      - title: Move the update out of render
+        steps:
+          - Call the setter in an event handler or useEffect
+          - Or derive the value in the parent instead of pushing it up
+        limits: None.
+    tags: [react, render, setstate, parent]
+
+  - slug: react-uncontrolled-to-controlled
+    title: Input changing from uncontrolled to controlled
+    summary: An input's value prop switched between undefined and a defined value.
+    match:
+      - 'is changing an uncontrolled input to be controlled'
+      - 'is changing a controlled input to be uncontrolled'
+    example: |
+      Warning: A component is changing an uncontrolled input to be controlled. This is likely caused by the value changing from undefined to a defined value, which should not happen.
+    cause: The state starts as undefined (or data loads later), so value is undefined on the first render.
+    fixes:
+      - title: Start with a defined value
+        steps:
+          - Initialise state with an empty string, for example useState('')
+          - Or write value={name ?? ''}
+        limits: None.
+    tags: [react, input, controlled, form]
+
+  - slug: react-element-type-invalid
+    title: Element type is invalid, got undefined
+    summary: JSX referenced a component that is undefined, almost always because of a wrong import.
+    match:
+      - 'Element type is invalid: expected a string \(for built-in components\) or a class/function'
+    example: |
+      Error: Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+    cause: Default and named imports are mixed up, the component is not exported, or a circular import leaves it undefined at load time.
+    fixes:
+      - title: Match the import to the export
+        steps:
+          - Check the file uses export default or export const for the component
+          - Use import X from or import { X } from to match
+          - Break circular imports between components
+        limits: None.
+    tags: [react, import, export, undefined, component]
+
+  - slug: react-dom-render-removed
+    title: ReactDOM.render is not supported
+    summary: Code uses the old ReactDOM.render API, which React 18 deprecated and React 19 removed.
+    match:
+      - 'ReactDOM\.render is no longer supported'
+      - 'ReactDOM\.render is not a function'
+      - 'react_dom\.render is not a function'
+    example: |
+      TypeError: ReactDOM.render is not a function
+          at index.js:7:10
+    cause: React 18 replaced render with createRoot; React 19 removed render and hydrate.
+    fixes:
+      - title: Use createRoot
+        steps:
+          - import { createRoot } from 'react-dom/client'
+          - createRoot(document.getElementById('root')).render(<App />)
+        limits: None.
+    tags: [react, reactdom, createroot, react18, react19]
+
+  - slug: react-functions-not-valid-child
+    title: Functions are not valid as a React child
+    summary: JSX rendered a function instead of calling it or using it as a component.
+    match:
+      - 'Functions are not valid as a React child'
+    example: |
+      Warning: Functions are not valid as a React child. This may happen if you return a Component instead of <Component /> from render.
+    cause: A component is placed as {Header} instead of <Header />, or a function is not called.
+    fixes:
+      - title: Render the element
+        steps:
+          - Write <Header /> instead of {Header}, or call the function if it returns JSX
+        limits: None.
+    tags: [react, jsx, function, component]
+
+  - slug: next-client-hook-in-server-component
+    title: React hook used in a Server Component
+    summary: A Next.js App Router component uses useState or another client-only hook without 'use client'.
+    match:
+      - 'needs (useState|useEffect|useRef|useContext|useReducer|useLayoutEffect)[\s\S]{0,120}only works in a Client Component'
+      - 'You''re importing a component that needs [\w`]+\. (This React Hook|That) only works in a Client Component'
+    example: |
+      ./app/page.tsx
+      Error:   x You're importing a component that needs `useState`. This React Hook only works in a Client Component. To fix, mark the file (or its parent) with the `"use client"` directive.
+    cause: Files in the app directory are Server Components by default, and hooks only run in the browser.
+    fixes:
+      - title: Mark the interactive part as a Client Component
+        steps:
+          - Add 'use client' as the first line of the file that uses the hook
+          - Keep the client part small and import it from the server page
+        limits: Client Components cannot be async or use server-only modules.
+    tags: [nextjs, use-client, server-component, hooks, app-router]
+
+  - slug: next-event-handlers-client-props
+    title: Event handlers cannot be passed to Client Component props
+    summary: A Server Component passed a function (like onClick) to an element or Client Component.
+    match:
+      - 'Event handlers cannot be passed to Client Component props'
+      - 'Functions cannot be passed directly to Client Components'
+    example: |
+      Error: Event handlers cannot be passed to Client Component props.
+        <button onClick={function} children=...>
+                        ^^^^^^^^^^
+      If you need interactivity, consider converting part of this to a Client Component.
+    cause: Server Components render on the server and cannot send functions to the browser, except Server Actions.
+    fixes:
+      - title: Move the handler into a Client Component
+        steps:
+          - Create a small component with 'use client' that owns the handler
+          - Or pass a Server Action marked with 'use server' instead of a plain function
+        limits: None.
+    tags: [nextjs, server-component, onclick, client-component]
+
+  - slug: next-cant-resolve-fs-client
+    title: Module not found Can't resolve 'fs' in the browser bundle
+    summary: A Node-only module ended up in code that is bundled for the browser.
+    match:
+      - 'Module not found: (Error: )?Can''t resolve ''(fs|net|tls|child_process|dns|path|crypto|os)'''
+    example: |
+      Module not found: Can't resolve 'fs'
+      > 1 | import fs from 'fs';
+      Import trace for requested module:
+      ./lib/data.ts
+      ./app/components/List.tsx
+    cause: A client component (or browser code) imports a file that uses Node APIs, directly or through a library.
+    fixes:
+      - title: Keep Node code on the server
+        steps:
+          - Follow the import trace to the client file that pulls it in
+          - Move the Node code into a Server Component, route handler or Server Action
+          - Add import 'server-only' to server files so this fails early with a clear message
+        limits: None.
+    tags: [nextjs, webpack, fs, client, bundle]
+
+  - slug: next-image-hostname-not-configured
+    title: next/image hostname is not configured
+    summary: next/image refused a remote image from a host not listed in next.config.
+    match:
+      - 'hostname "[^"]+" is not configured under images in your `next\.config\.js`'
+      - 'Invalid src prop \([^)]+\) on `next/image`'
+    example: |
+      Error: Invalid src prop (https://images.example-cdn.com/a.png) on `next/image`, hostname "images.example-cdn.com" is not configured under images in your `next.config.js`
+    cause: Next.js only optimizes remote images from hosts you allow, to stop abuse of the image optimizer.
+    fixes:
+      - title: Allow the host
+        steps:
+          - "Add it to images.remotePatterns in next.config, for example { protocol: 'https', hostname: 'images.example-cdn.com' }"
+          - Restart the dev server
+        limits: None.
+    tags: [nextjs, image, remotepatterns, config]
+
+  - slug: next-dynamic-server-usage
+    title: Dynamic server usage, route couldn't be rendered statically
+    summary: A route marked or assumed static used cookies, headers or searchParams during build.
+    match:
+      - 'Dynamic server usage'
+      - 'couldn''t be rendered statically because it used'
+    example: |
+      Error: Dynamic server usage: Route /dashboard couldn't be rendered statically because it used `cookies`. See more info here: https://nextjs.org/docs/messages/dynamic-server-error
+    cause: Static rendering runs at build time, where there is no request. Reading request data makes the route dynamic, which conflicts with static settings, or the error is caught by a try/catch.
+    fixes:
+      - title: Let the route be dynamic
+        steps:
+          - Remove export const dynamic = 'force-static' from routes that read cookies or headers
+          - Or set export const dynamic = 'force-dynamic'
+          - Do not wrap cookies() or headers() in try/catch that swallows this error
+        limits: Dynamic routes render on every request.
+    tags: [nextjs, static, cookies, headers, build]
+
+  - slug: next-usesearchparams-suspense
+    title: useSearchParams should be wrapped in a suspense boundary
+    summary: The build failed because a page uses useSearchParams without a Suspense boundary.
+    match:
+      - 'useSearchParams\(\) should be wrapped in a suspense boundary'
+    example: |
+      ⨯ useSearchParams() should be wrapped in a suspense boundary at page "/search". Read more: https://nextjs.org/docs/messages/missing-suspense-with-csr-bailout
+    cause: Search params are only known in the browser, so a statically rendered page needs a fallback for the part that reads them.
+    fixes:
+      - title: Wrap the client part in Suspense
+        steps:
+          - Put the component that calls useSearchParams inside <Suspense fallback={...}>
+          - Or read searchParams from the page props in a Server Component
+        limits: None.
+    tags: [nextjs, usesearchparams, suspense, build]
+
+  - slug: next-params-should-be-awaited
+    title: params should be awaited before using its properties
+    summary: Next.js 15 made params and searchParams promises, and the code reads them synchronously.
+    match:
+      - '`params` should be awaited before using its properties'
+      - '`searchParams` should be awaited before using its properties'
+      - 'Type .+ does not satisfy the constraint ''PageProps'''
+    example: |
+      Error: Route "/blog/[slug]" used `params.slug`. `params` should be awaited before using its properties. Learn more: https://nextjs.org/docs/messages/sync-dynamic-apis
+    cause: In Next.js 15+, params, searchParams, cookies() and headers() are async.
+    fixes:
+      - title: Await them
+        steps:
+          - "Type props as { params: Promise<{ slug: string }> } and write const { slug } = await params"
+          - In Client Components, unwrap with React.use(params)
+          - The official codemod helps, npx @next/codemod@canary next-async-request-api .
+        limits: None.
+    tags: [nextjs, params, async, nextjs15, searchparams]
+
+  - slug: next-redirect-in-try-catch
+    title: NEXT_REDIRECT error caught or shown
+    summary: redirect() or notFound() was called inside try/catch, which caught the special error Next.js uses.
+    match:
+      - 'Error: NEXT_REDIRECT'
+      - 'Error: NEXT_NOT_FOUND'
+    example: |
+      Error: NEXT_REDIRECT
+          at getRedirectError (webpack-internal:///(rsc)/./node_modules/next/dist/client/components/redirect.js:49:19)
+    cause: redirect() works by throwing. A surrounding catch block stops it.
+    fixes:
+      - title: Call redirect outside the try
+        steps:
+          - Move redirect() after the try/catch block
+          - Or rethrow it in the catch with unstable_rethrow(error) or isRedirectError checks
+        limits: None.
+    tags: [nextjs, redirect, try-catch, server-action]
+
+  - slug: next-server-actions-must-be-async
+    title: Server Actions must be async functions
+    summary: A function in a 'use server' file or marked 'use server' is not async.
+    match:
+      - 'Server Actions must be async functions'
+      - 'Only async functions are allowed to be exported in a "use server" file'
+    example: |
+      Error: Only async functions are allowed to be exported in a "use server" file.
+    cause: Everything exported from a 'use server' file becomes a Server Action, and actions must be async.
+    fixes:
+      - title: Export only async functions
+        steps:
+          - Add async to each exported function
+          - Move constants, types and helpers to another file
+        limits: None.
+    tags: [nextjs, server-actions, use-server, async]
+
+  - slug: next-only-plain-objects-to-client
+    title: Only plain objects can be passed to Client Components
+    summary: A Server Component passed a class instance, Date, Map or similar to a Client Component.
+    match:
+      - 'Only plain objects, and a few built-ins, can be passed to Client Components from Server Components'
+    example: |
+      Error: Only plain objects, and a few built-ins, can be passed to Client Components from Server Components. Classes or null prototypes are not supported.
+        <ClientList items={[{...}]}>
+    cause: Props sent to the client must be serializable. ORM records, Decimal values and class instances are not.
+    fixes:
+      - title: Convert to plain data
+        steps:
+          - Map records to plain objects with only the fields the client needs
+          - Convert Decimal and BigInt to strings or numbers
+        limits: None.
+    tags: [nextjs, serialization, props, prisma, client-component]
+
+  - slug: next-prerender-error
+    title: Error occurred prerendering page
+    summary: next build failed while statically rendering a page; the real error is printed below.
+    match:
+      - 'Error occurred prerendering page "[^"]+"'
+    example: |
+      Error occurred prerendering page "/about". Read more: https://nextjs.org/docs/messages/prerender-error
+      Export encountered an error on /about/page: /about, exiting the build.
+    cause: Code in the page threw during build, often because it fetches from a server that is not running at build time, or reads an environment variable that is only set at run time.
+    fixes:
+      - title: Find the real error and avoid build-time dependencies
+        steps:
+          - Read the error printed just above or below this line
+          - If the page needs live data, make it dynamic (export const dynamic = 'force-dynamic') or fetch with cache no-store
+          - Make sure build-time environment variables are set in CI
+        limits: None.
+    tags: [nextjs, build, prerender, static]
+
+  - slug: next-swc-binary
+    title: Failed to load SWC binary
+    summary: Next.js could not load its native compiler for this platform.
+    match:
+      - 'Failed to load SWC binary for'
+    example: |
+      ⨯ Failed to load SWC binary for linux/x64, see more info here: https://nextjs.org/docs/messages/failed-loading-swc
+    cause: The platform package was skipped (lockfile from another OS, optional dependencies off), or the system is unsupported (old glibc).
+    fixes:
+      - title: Reinstall for this platform
+        steps:
+          - Delete node_modules and reinstall in the environment that runs Next.js
+          - Make sure optional dependencies are not disabled (npm --omit=optional, or --no-optional)
+        limits: None.
+    tags: [nextjs, swc, platform, native]
+
+  - slug: chunk-load-error
+    title: ChunkLoadError or failed to fetch dynamically imported module
+    summary: The browser asked for a code chunk that no longer exists, usually right after a deploy.
+    match:
+      - 'ChunkLoadError: Loading chunk [\w-]+ failed'
+      - 'Failed to fetch dynamically imported module'
+      - 'error loading dynamically imported module'
+    example: |
+      TypeError: Failed to fetch dynamically imported module: https://app.example.com/assets/Settings-4f2a9c1b.js
+    cause: Users still run the old page, which references chunk files with old hashes that the new deploy removed.
+    fixes:
+      - title: Reload when chunks are missing
+        steps:
+          - Catch the error (Vite emits vite:preloadError on window) and reload the page once
+          - Keep old assets available for a while after deploys
+        limits: None.
+    tags: [vite, webpack, deploy, chunk, cache]
+
+  - slug: vite-failed-to-resolve-import
+    title: Vite failed to resolve import
+    summary: Vite could not find a file or package that a module imports.
+    match:
+      - 'Failed to resolve import "[^"]+" from "[^"]+"'
+      - 'Rollup failed to resolve import "[^"]+" from'
+    example: |
+      [plugin:vite:import-analysis] Failed to resolve import "@/components/Button" from "src/App.tsx". Does the file exist?
+    cause: The package is not installed, the path is wrong, or a path alias is set in tsconfig but not in vite.config.
+    fixes:
+      - title: Fix the path or the alias
+        steps:
+          - Install missing packages
+          - For aliases, add resolve.alias in vite.config, or use the vite-tsconfig-paths plugin
+          - Check the case of file names; Linux is case-sensitive
+        limits: None.
+    tags: [vite, import, alias, resolve]
+
+  - slug: esm-no-export-named
+    title: The requested module does not provide an export named
+    summary: An ES module import asks for a named or default export the module does not have.
+    match:
+      - 'The requested module ''[^'']+'' does not provide an export named ''[^'']+'''
+    example: |
+      SyntaxError: The requested module '/node_modules/.vite/deps/lodash.js?v=1a2b3c4d' does not provide an export named 'debounce'
+    cause: The package is CommonJS and its exports cannot be detected statically, the export was renamed, or the import should be default instead of named.
+    fixes:
+      - title: Import the way the package exports
+        steps:
+          - Use a default import and destructure, for example import pkg from 'x'; const { y } = pkg
+          - Or use the package's ESM build (for example lodash-es)
+          - In Vite, add the package to optimizeDeps.include and restart
+        limits: None.
+    tags: [esm, import, commonjs, vite, named-export]
+
+  - slug: vite-blocked-host
+    title: Vite blocked request, host is not allowed
+    summary: The Vite dev server rejected a request because its Host header is not in the allowed list.
+    match:
+      - 'Blocked request\. This host \("[^"]+"\) is not allowed'
+    example: |
+      Blocked request. This host ("my-app.ngrok-free.app") is not allowed.
+      To allow this host, add "my-app.ngrok-free.app" to `server.allowedHosts` in vite.config.js.
+    cause: Since early 2025, Vite checks the Host header to block DNS rebinding attacks. Tunnels, containers and custom domains need to be allowed.
+    fixes:
+      - title: Allow that host
+        steps:
+          - "Add the host name to server.allowedHosts in vite.config, for example allowedHosts: ['my-app.ngrok-free.app']"
+          - Avoid allowedHosts true except in trusted networks
+        limits: None.
+    tags: [vite, allowedhosts, dev-server, tunnel]
+
+  - slug: browser-process-not-defined
+    title: process is not defined in the browser
+    summary: Browser code reads process.env, which only exists in Node.
+    match:
+      - 'ReferenceError: process is not defined'
+      - '\bprocess is not defined\b'
+    example: |
+      Uncaught ReferenceError: process is not defined
+          at config.ts:2:16
+    cause: Vite and most modern bundlers do not polyfill process. Environment variables are exposed another way.
+    fixes:
+      - title: Use the bundler's env API
+        steps:
+          - In Vite, read import.meta.env.VITE_API_URL (the variable must start with VITE_)
+          - In Next.js client code, variables must start with NEXT_PUBLIC_
+          - "For a library that reads process.env.NODE_ENV, add define: { 'process.env.NODE_ENV': JSON.stringify(mode) } to the bundler config"
+        limits: None.
+    tags: [vite, env, process, browser]
+
+  - slug: vite-jsx-in-js-file
+    title: Vite failed to parse source, JSX in a .js file
+    summary: Vite found JSX in a file whose extension says plain JavaScript.
+    match:
+      - 'Failed to parse source for import analysis because the content contains invalid JS syntax'
+    example: |
+      [plugin:vite:import-analysis] Failed to parse source for import analysis because the content contains invalid JS syntax. If you are using JSX, make sure to name the file with the .jsx or .tsx extension.
+    cause: Vite only parses JSX in .jsx and .tsx files. Projects moved from Create React App often have JSX in .js files.
+    fixes:
+      - title: Rename the files
+        steps:
+          - Rename components that contain JSX to .jsx or .tsx, and update imports
+        limits: None.
+    tags: [vite, jsx, extension, cra]
+
+  - slug: vite-outdated-optimize-dep
+    title: Vite 504 Outdated Optimize Dep
+    summary: The browser asked for a pre-bundled dependency that Vite has rebuilt since.
+    match:
+      - '504 \(Outdated Optimize Dep\)'
+    example: |
+      GET http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=8a1b2c3d net::ERR_ABORTED 504 (Outdated Optimize Dep)
+    cause: Vite found new dependencies and re-ran its pre-bundling while the page held old URLs.
+    fixes:
+      - title: Clear the cache and reload
+        steps:
+          - Stop the dev server, delete node_modules/.vite, start it again with --force
+          - Add dependencies discovered late to optimizeDeps.include
+        limits: None.
+    tags: [vite, optimizedeps, cache, dev-server]
+
+  - slug: webpack-cant-resolve
+    title: webpack Module not found, can't resolve
+    summary: webpack could not find a module that a file imports.
+    match:
+      - 'Module not found: Error: Can''t resolve ''[^'']+'' in ''[^'']+'''
+    example: |
+      ERROR in ./src/index.js 3:0-28
+      Module not found: Error: Can't resolve './utils/format' in '/app/src'
+    cause: Wrong path or case, a missing package, a missing extension in resolve.extensions, or an alias that is not configured.
+    fixes:
+      - title: Check the path, package and config
+        steps:
+          - Check the file exists with that exact case
+          - Install missing packages
+          - Add .ts and .tsx to resolve.extensions, and aliases to resolve.alias
+        limits: None.
+    tags: [webpack, resolve, module, import]
+
+  - slug: webpack5-node-polyfills
+    title: webpack 5 no longer polyfills Node core modules
+    summary: A browser bundle needs a Node module like crypto, stream or buffer, which webpack 5 stopped including.
+    match:
+      - 'BREAKING CHANGE: webpack < 5 used to include polyfills for node\.js core modules by default'
+    example: |
+      Module not found: Error: Can't resolve 'crypto' in '/app/node_modules/jsonwebtoken/lib'
+      BREAKING CHANGE: webpack < 5 used to include polyfills for node.js core modules by default.
+      This is no longer the case. Verify if you need this module and configure a polyfill for it.
+    cause: A library meant for Node is used in browser code, or an older library expects polyfills.
+    fixes:
+      - title: Use a browser library or keep it on the server
+        steps:
+          - Swap in a browser-friendly library (for example jose instead of jsonwebtoken)
+          - Or move the code to the server
+        limits: None.
+      - title: Add the polyfill
+        steps:
+          - "Set resolve.fallback, for example { crypto: require.resolve('crypto-browserify') }, and install the package"
+          - Or set it to false to drop the module
+        limits: Polyfills make the bundle bigger.
+    tags: [webpack, polyfill, crypto, buffer, browser]
+
+  - slug: webpack-module-parse-failed
+    title: Module parse failed, you may need an appropriate loader
+    summary: webpack met a file type or syntax it has no loader for.
+    match:
+      - 'Module parse failed: .+[\s\S]{0,200}You may need an appropriate loader to handle this file type'
+    example: |
+      ERROR in ./src/styles.scss 1:0
+      Module parse failed: Unexpected character '@' (1:0)
+      You may need an appropriate loader to handle this file type, currently no loaders are configured to process this file.
+    cause: No loader is configured for that extension, or a dependency ships modern syntax that the loader setup excludes.
+    fixes:
+      - title: Add the loader
+        steps:
+          - Add a rule for the extension (for example sass-loader, css-loader and style-loader for .scss)
+          - For modern syntax inside node_modules, include that package in the babel-loader or swc-loader rule
+        limits: None.
+    tags: [webpack, loader, module, parse]
+
+  - slug: tailwind4-postcss-plugin
+    title: Using tailwindcss directly as a PostCSS plugin
+    summary: Tailwind CSS 4 moved its PostCSS plugin to a separate package.
+    match:
+      - 'trying to use `tailwindcss` directly as a PostCSS plugin'
+    example: |
+      [postcss] It looks like you're trying to use `tailwindcss` directly as a PostCSS plugin. The PostCSS plugin has moved to a separate package, so to continue using Tailwind CSS with PostCSS you'll need to install `@tailwindcss/postcss` and update your PostCSS configuration.
+    cause: The project upgraded to Tailwind 4 but the PostCSS config still lists tailwindcss.
+    fixes:
+      - title: Use the new plugin
+        steps:
+          - npm install -D @tailwindcss/postcss
+          - In postcss.config, replace tailwindcss with '@tailwindcss/postcss' and remove autoprefixer
+          - In Vite projects you can use @tailwindcss/vite instead of PostCSS
+        limits: Tailwind 4 also changes config and some class names; run npx @tailwindcss/upgrade.
+    tags: [tailwind, postcss, tailwind4, upgrade]
+
+  - slug: tailwind4-unknown-utility
+    title: Cannot apply unknown utility class
+    summary: Tailwind 4 does not know a class used with @apply.
+    match:
+      - 'Cannot apply unknown utility class'
+    example: |
+      Error: Cannot apply unknown utility class `bg-primary`
+    cause: Custom colors and theme values from tailwind.config.js are not loaded in Tailwind 4 unless declared in CSS, or the CSS file using @apply does not import the theme (common in Vue, Svelte and CSS modules).
+    fixes:
+      - title: Declare the theme in CSS
+        steps:
+          - "Define tokens with @theme { --color-primary: #4f46e5; } in the main CSS file"
+          - Or load the old config with @config "./tailwind.config.js"
+          - In component styles, add @reference "../app.css" so @apply sees the theme
+        limits: None.
+    tags: [tailwind, tailwind4, apply, theme]
+
+  - slug: tailwind3-class-does-not-exist
+    title: Tailwind class does not exist (layer directive)
+    summary: Tailwind 3 could not find a class used in @apply.
+    match:
+      - 'class does not exist\. If `[^`]+` is a custom class, make sure it is defined within a `@layer` directive'
+    example: |
+      CssSyntaxError: /app/src/index.css:4:3: The `btn-primary` class does not exist. If `btn-primary` is a custom class, make sure it is defined within a `@layer` directive.
+    cause: The class is misspelled, comes from a plugin that is not loaded, or is a custom class defined outside @layer.
+    fixes:
+      - title: Define or load the class
+        steps:
+          - Wrap custom classes in @layer components { ... }
+          - Add the plugin that provides the class to tailwind.config
+        limits: None.
+    tags: [tailwind, apply, layer, css]
+
+  - slug: vue-failed-to-resolve-component
+    title: Vue failed to resolve component
+    summary: A template uses a component that is not registered or imported.
+    match:
+      - '\[Vue warn\]: Failed to resolve component: [\w-]+'
+    example: |
+      [Vue warn]: Failed to resolve component: UserCard
+      If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement.
+    cause: The component is not imported in script setup, not registered, or its name is misspelled.
+    fixes:
+      - title: Import or register it
+        steps:
+          - Import it in script setup, for example import UserCard from './UserCard.vue'
+          - For web components, set compilerOptions.isCustomElement
+        limits: None.
+    tags: [vue, component, register, import]
+
+  - slug: vue-property-not-defined-on-instance
+    title: Vue property was accessed during render but is not defined
+    summary: A template uses a name that the component does not expose.
+    match:
+      - 'Property "[^"]+" was accessed during render but is not defined on instance'
+    example: |
+      [Vue warn]: Property "userName" was accessed during render but is not defined on instance.
+    cause: A typo, a value not returned from setup(), or a variable declared outside script setup.
+    fixes:
+      - title: Expose the value
+        steps:
+          - Declare it in script setup, or return it from setup()
+          - Check the spelling in the template
+        limits: None.
+    tags: [vue, template, setup, property]
+
+  - slug: angular-expression-changed
+    title: ExpressionChangedAfterItHasBeenCheckedError (NG0100)
+    summary: A bound value changed after Angular finished checking it in development mode.
+    match:
+      - 'NG0100: ExpressionChangedAfterItHasBeenCheckedError'
+      - 'ExpressionChangedAfterItHasBeenCheckedError: Expression has changed after it was checked'
+    example: |
+      ERROR RuntimeError: NG0100: ExpressionChangedAfterItHasBeenCheckedError: Expression has changed after it was checked. Previous value: 'false'. Current value: 'true'.
+    cause: A lifecycle hook such as ngAfterViewInit, or a child component, changes state that the parent template already rendered.
+    fixes:
+      - title: Change state at the right time
+        steps:
+          - Move the change to ngOnInit, or derive it with a signal or computed value
+          - If it must happen after view init, schedule it (for example with a resolved promise) or trigger change detection explicitly
+        limits: None.
+    tags: [angular, ng0100, change-detection]
+
+  - slug: angular-null-injector
+    title: NullInjectorError No provider for
+    summary: Angular could not find a provider for a service a component or service injects.
+    match:
+      - 'NullInjectorError: No provider for [\w]+'
+    example: |
+      ERROR NullInjectorError: R3InjectorError(Standalone[AppComponent])[HttpClient -> HttpClient]:
+        NullInjectorError: No provider for HttpClient!
+    cause: The service is not provided in the app config or module, for example HttpClient without provideHttpClient().
+    fixes:
+      - title: Provide it
+        steps:
+          - For HttpClient add provideHttpClient() to providers in app.config.ts (or import HttpClientModule in NgModule apps)
+          - "For your own services, add @Injectable({ providedIn: 'root' })"
+        limits: None.
+    tags: [angular, injector, provider, httpclient]
+
+  - slug: angular-ngmodel-unknown-property
+    title: Can't bind to ngModel since it isn't a known property
+    summary: A template uses ngModel without importing FormsModule.
+    match:
+      - 'Can''t bind to ''ngModel'' since it isn''t a known property'
+    example: |
+      Error: src/app/login/login.component.html:3:10 - error NG8002: Can't bind to 'ngModel' since it isn't a known property of 'input'.
+    cause: ngModel comes from FormsModule, which the standalone component or NgModule does not import.
+    fixes:
+      - title: Import FormsModule
+        steps:
+          - Add FormsModule to the component's imports array (or the NgModule imports)
+        limits: None.
+    tags: [angular, ngmodel, formsmodule, ng8002]
+
+  - slug: angular-not-a-known-element
+    title: Angular component is not a known element
+    summary: A template uses a component selector that is not imported where it is used.
+    match:
+      - '''[\w-]+'' is not a known element'
+    example: |
+      Error: src/app/app.component.html:1:1 - error NG8001: 'app-header' is not a known element:
+      1. If 'app-header' is an Angular component, then verify that it is included in the '@Component.imports' of this component.
+    cause: The component is not in the standalone component's imports, or not declared or exported by a module that is imported.
+    fixes:
+      - title: Import the component where it is used
+        steps:
+          - Add the component class to the imports array of the component that uses it
+          - For NgModules, export it from its module and import that module
+        limits: None.
+    tags: [angular, ng8001, component, imports]
+
+  - slug: browser-cors-blocked
+    title: Blocked by CORS policy
+    summary: The browser blocked a cross-origin request because the server did not allow the page's origin.
+    match:
+      - 'blocked by CORS policy'
+      - 'Cross-Origin Request Blocked'
+      - '\bCORS error\b'
+      - 'No ''?Access-Control-Allow-Origin''? header is present'
+      - 'is not allowed by Access-Control-Allow-Origin'
+    example: |
+      Access to fetch at 'http://localhost:8000/api/users' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+    cause: The API does not send Access-Control-Allow-Origin for this origin, or the preflight OPTIONS request fails (often a 404, a redirect or an auth check on OPTIONS).
+    avoid:
+      - tried: Browser extensions that disable CORS
+        why: Only hides it on your machine; users still hit it
+      - tried: Access-Control-Allow-Origin * with credentials
+        why: Browsers reject that combination
+    fixes:
+      - title: Allow the origin on the server
+        steps:
+          - Add the frontend origin to the server CORS config (for example the cors middleware in Express, CORSMiddleware in FastAPI)
+          - Make OPTIONS requests return 2xx without requiring auth
+          - With cookies, allow credentials and list the exact origin
+        limits: Needs access to the API.
+      - title: Proxy in development
+        steps:
+          - Send API calls through the dev server proxy (server.proxy in Vite) so they are same-origin
+        limits: Only for development.
+    tags: [cors, browser, fetch, api, preflight, access-control-allow-origin]
+
+  - slug: browser-mixed-content
+    title: Mixed content blocked
+    summary: An HTTPS page tried to load something over plain HTTP.
+    match:
+      - 'Mixed Content: The page at ''[^'']+'' was loaded over HTTPS, but requested an insecure'
+    example: |
+      Mixed Content: The page at 'https://app.example.com/' was loaded over HTTPS, but requested an insecure XMLHttpRequest endpoint 'http://api.example.com/users'. This request has been blocked; the content must be served over HTTPS.
+    cause: An API URL or asset URL is hardcoded or configured with http.
+    fixes:
+      - title: Use HTTPS URLs
+        steps:
+          - Change the configured API base URL to https
+          - Serve the API over HTTPS (behind the same proxy or a CDN)
+        limits: None.
+    tags: [https, mixed-content, browser, api]
+
+  - slug: browser-csp-violation
+    title: Refused to execute because it violates Content Security Policy
+    summary: The page's Content Security Policy blocked a script, style or connection.
+    match:
+      - 'because it violates the following Content Security Policy directive'
+    example: |
+      Refused to execute inline script because it violates the following Content Security Policy directive: "script-src 'self'". Either the 'unsafe-inline' keyword, a hash ('sha256-...'), or a nonce ('nonce-...') is required to enable inline execution.
+    cause: The CSP header or meta tag does not allow that source, inline script or connection.
+    fixes:
+      - title: Allow exactly what is needed
+        steps:
+          - Read the directive named in the message
+          - Add the specific host to it, or use a nonce or hash for inline scripts
+          - Avoid unsafe-inline and unsafe-eval where possible
+        limits: None.
+    tags: [csp, security, browser, headers]
+
+  - slug: browser-resize-observer-loop
+    title: ResizeObserver loop completed with undelivered notifications
+    summary: A ResizeObserver callback changed layout, so the browser delayed some notifications. Usually harmless.
+    match:
+      - 'ResizeObserver loop (completed with undelivered notifications|limit exceeded)'
+    example: |
+      Uncaught runtime errors:
+      ERROR
+      ResizeObserver loop completed with undelivered notifications.
+    cause: A component resizes itself inside its own resize handler. Development overlays show it as an error even though nothing breaks.
+    fixes:
+      - title: Treat it as a warning
+        steps:
+          - Check the UI works; if so, the message is safe to ignore
+          - If a loop really happens, defer the size change with requestAnimationFrame
+        limits: None.
+    tags: [resizeobserver, browser, warning, layout]
+
+  - slug: metro-unable-to-resolve
+    title: React Native Unable to resolve module
+    summary: Metro could not find a module imported by the app.
+    match:
+      - 'Unable to resolve module [@\w./-]+ from'
+    example: |
+      error: Error: Unable to resolve module @react-navigation/native from /app/src/App.tsx: @react-navigation/native could not be found within the project or in these directories:
+        node_modules
+    cause: The package is not installed, Metro's cache is stale, or the path or alias is wrong.
+    fixes:
+      - title: Install and clear the cache
+        steps:
+          - Install the package (npx expo install <package> in Expo projects)
+          - Restart Metro with a clean cache, npx expo start -c or npx react-native start --reset-cache
+        limits: None.
+    tags: [react-native, metro, expo, resolve]
+
+  - slug: rn-native-component-not-found
+    title: Native module or component not found in React Native
+    summary: JavaScript asked for a native module that is not in the installed app binary.
+    match:
+      - 'requireNativeComponent: "[^"]+" was not found in the UIManager'
+      - 'TurboModuleRegistry\.getEnforcing\(\.\.\.\): ''[^'']+'' could not be found'
+      - 'Cannot find native module ''[^'']+'''
+    example: |
+      Invariant Violation: TurboModuleRegistry.getEnforcing(...): 'RNCSafeAreaContext' could not be found. Verify that a module by this name is registered in the native binary.
+    cause: A package with native code was installed but the app was not rebuilt, or it is used in Expo Go, which only includes certain native modules.
+    fixes:
+      - title: Rebuild the native app
+        steps:
+          - Run cd ios && pod install, then rebuild (npx react-native run-ios or run-android)
+          - In Expo, create a development build with npx expo run:ios or EAS instead of Expo Go
+        limits: None.
+    tags: [react-native, native-module, expo, pods, rebuild]
+
+  - slug: rn-no-bundle-url
+    title: No bundle URL present (iOS)
+    summary: The iOS app could not reach the Metro bundler to load JavaScript.
+    match:
+      - 'No bundle URL present'
+    example: |
+      No bundle URL present.
+      Make sure you're running a packager server or have included a .jsbundle file in your application bundle.
+    cause: Metro is not running, runs on another port, or the device cannot reach the computer's IP.
+    fixes:
+      - title: Start Metro and reconnect
+        steps:
+          - Start Metro with npx react-native start (or npx expo start)
+          - On a device, put it on the same network as the computer
+        limits: None.
+    tags: [react-native, ios, metro, bundle]
+
+  - slug: rn-unable-to-load-script-android
+    title: Unable to load script (Android)
+    summary: The Android app could not load the JavaScript bundle from Metro.
+    match:
+      - 'Unable to load script\. Make sure you''re either running Metro'
+    example: |
+      Unable to load script. Make sure you're either running Metro (run 'npx react-native start') or that your bundle 'index.android.bundle' is packaged correctly for release.
+    cause: Metro is not running, or the device cannot reach port 8081 on the computer.
+    fixes:
+      - title: Start Metro and forward the port
+        steps:
+          - Start Metro
+          - For USB devices, run adb reverse tcp:8081 tcp:8081
+        limits: None.
+    tags: [react-native, android, metro, adb]
+
+  - slug: rn-main-not-registered
+    title: main has not been registered
+    summary: The native app started but the JavaScript entry never registered the app component.
+    match:
+      - '"main" has not been registered'
+      - 'Module AppRegistry is not a registered callable module'
+    example: |
+      Invariant Violation: "main" has not been registered. This can happen if:
+      * Metro (the local dev server) is run from the wrong folder.
+      * A module failed to load due to an error and `AppRegistry.registerComponent` wasn't called.
+    cause: An error stopped the entry file before registerComponent, Metro runs from the wrong folder, or the registered name differs from the native side.
+    fixes:
+      - title: Find the earlier error
+        steps:
+          - Scroll up in the Metro log for the first error; fix that
+          - Start Metro from the project root
+          - Check the name passed to AppRegistry.registerComponent matches the native app name
+        limits: None.
+    tags: [react-native, expo, appregistry, entry]
+
+  - slug: android-sdk-location-not-found
+    title: Android SDK location not found
+    summary: Gradle does not know where the Android SDK is installed.
+    match:
+      - 'SDK location not found\. Define (a valid SDK location|location) with an ANDROID_HOME environment variable'
+    example: |
+      * What went wrong:
+      Could not determine the dependencies of task ':app:compileDebugJavaWithJavac'.
+      > SDK location not found. Define a valid SDK location with an ANDROID_HOME environment variable or by setting the sdk.dir path in your project's local properties file at '/app/android/local.properties'.
+    cause: ANDROID_HOME is not set in this shell, and android/local.properties is missing.
+    fixes:
+      - title: Point Gradle at the SDK
+        steps:
+          - Set ANDROID_HOME (macOS default is $HOME/Library/Android/sdk) in your shell profile
+          - Or create android/local.properties with sdk.dir=<path to sdk>
+        limits: local.properties is machine-specific; keep it out of git.
+    tags: [android, sdk, gradle, android_home, react-native]
+
+  - slug: cocoapods-incompatible-versions
+    title: CocoaPods could not find compatible versions
+    summary: pod install could not satisfy the version requirements of the pods.
+    match:
+      - 'CocoaPods could not find compatible versions for pod'
+    example: |
+      [!] CocoaPods could not find compatible versions for pod "Firebase/CoreOnly":
+        In snapshot (Podfile.lock):
+          Firebase/CoreOnly (= 10.24.0)
+        In Podfile:
+          RNFBApp (from `../node_modules/@react-native-firebase/app`) was resolved to 21.0.0, which depends on
+            Firebase/CoreOnly (= 11.2.0)
+    cause: Podfile.lock pins an older version, the local spec repo is out of date, or the iOS deployment target is too low.
+    fixes:
+      - title: Update the pods
+        steps:
+          - cd ios && pod install --repo-update
+          - If the lock pins an old version, run pod update <PodName>
+          - Raise platform :ios in the Podfile if the pod needs a newer iOS
+        limits: None.
+    tags: [ios, cocoapods, pods, react-native]
+
+  - slug: styled-components-classname-mismatch
+    title: Prop className did not match (CSS-in-JS SSR)
+    summary: Server and client generated different class names for styled components.
+    match:
+      - 'Prop `className` did not match'
+    example: |
+      Warning: Prop `className` did not match. Server: "sc-gEvEer kPwkzA" Client: "sc-eDvSVe fBkNOX"
+    cause: The styled-components (or Emotion) SSR setup is missing, so server and client generate class names separately.
+    fixes:
+      - title: Enable the SSR setup
+        steps:
+          - In Next.js, set compiler.styledComponents true in next.config and add the style registry for the App Router
+          - Make sure only one version of styled-components is installed
+        limits: None.
+    tags: [styled-components, ssr, nextjs, classname]
+
+  - slug: next-default-export-not-component
+    title: The default export is not a React Component
+    summary: A Next.js page, layout or route file does not default-export a component.
+    match:
+      - 'The default export is not a React Component in'
+    example: |
+      Error: The default export is not a React Component in "/dashboard/page"
+    cause: The file has only named exports, exports something else, or has a syntax issue that leaves the default undefined.
+    fixes:
+      - title: Default-export the component
+        steps:
+          - Write export default function Page() { ... } in page and layout files
+        limits: None.
+    tags: [nextjs, page, export, default]
+
+  - slug: next-headers-outside-request
+    title: headers or cookies was called outside a request scope
+    summary: Next.js request APIs were used where no request exists.
+    match:
+      - '`(headers|cookies)` was called outside a request scope'
+    example: |
+      Error: `cookies` was called outside a request scope. Read more: https://nextjs.org/docs/messages/next-dynamic-api-wrong-context
+    cause: cookies() or headers() ran at module load, in a script, in generateStaticParams, or in code outside a route, action or component.
+    fixes:
+      - title: Call them inside the request
+        steps:
+          - Move the call into the component, route handler, middleware or Server Action
+          - Pass the value down instead of reading it in shared module code
+        limits: None.
+    tags: [nextjs, cookies, headers, request]
+
+  - slug: dom-element-is-null
+    title: Cannot set or read properties of null, the element was not found
+    summary: A DOM lookup returned null, so setting or reading a property on it failed.
+    match:
+      - 'Cannot set propert(y|ies) of null'
+      - 'Cannot read propert(y|ies) of null \(reading ''(addEventListener|appendChild|innerHTML|innerText|textContent|value|style|classList|getContext|querySelector|setAttribute|removeChild|focus|click|checked|src|href)''\)'
+    example: |
+      Uncaught TypeError: Cannot set properties of null (setting 'textContent')
+          at app.js:12:35
+    cause: document.getElementById or querySelector found no element and returned null. Either the ID or selector does not match the HTML, or the script ran before the element existed, for example from a script tag in the head without defer. In code that does not touch the page, a variable or a function's result is null where an object was expected.
+    fixes:
+      - title: Make sure the element exists when the code runs
+        steps:
+          - Check that the ID or selector matches the HTML exactly, including case
+          - Load the script with defer, put the script tag at the end of the body, or run the code in a DOMContentLoaded listener
+          - In React, Vue and other frameworks, use a ref instead of a document lookup, and read it after the component has mounted
+          - If the element exists only sometimes, check for null before using it
+        limits: None.
+    tags: [dom, javascript, null, getelementbyid, browser]

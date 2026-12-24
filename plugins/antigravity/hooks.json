@@ -1,0 +1,40 @@
+{
+  "tree": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "node ./bin/tree-of-knowledge hook prompt antigravity",
+        "timeout": 10
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./bin/tree-of-knowledge hook failure antigravity",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./bin/tree-of-knowledge hook edit antigravity",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./bin/tree-of-knowledge hook stop antigravity",
+        "timeout": 10
+      }
+    ]
+  }
+}

@@ -1,0 +1,85 @@
+# ==============================================================================
+# Secrets, Keys, Credentials & Environment Files (NEVER commit)
+# ==============================================================================
+.env
+.env.*
+!.env.example
+!.env.template
+
+# Private keys, certificates & keystores
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+*.der
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+id_ecdsa*
+
+# Service accounts, credential files & auth configs
+*credentials*.json
+*service-account*.json
+*serviceAccount*.json
+.secrets
+.secrets.*
+secrets/
+.npmrc
+.yarnrc
+.pypirc
+.netrc
+.dockercfg
+
+# ==============================================================================
+# Dependencies & Package Managers
+# ==============================================================================
+node_modules/
+.pnpm-store/
+.pnp.*
+*.tsbuildinfo
+
+# ==============================================================================
+# Build Outputs & Caches
+# ==============================================================================
+dist/
+build/
+out/
+.next/
+.turbo/
+coverage/
+.nyc_output/
+
+# ==============================================================================
+# Local State, Databases & Logs
+# ==============================================================================
+.tree-of-knowledge/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ==============================================================================
+# OS, Editor & Local Tool Files
+# ==============================================================================
+.DS_Store
+Thumbs.db
+._*
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.claude/settings.local.json
+.gemini/
+
+# Pictures and texts for launch pages
+launch/

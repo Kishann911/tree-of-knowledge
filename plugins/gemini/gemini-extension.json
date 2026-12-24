@@ -1,0 +1,11 @@
+{
+  "name": "tree",
+  "version": "0.2.0",
+  "description": "Matches command errors to known fixes and gives the fix to your AI coding agent. Runs locally.",
+  "mcpServers": {
+    "tree": {
+      "command": "node",
+      "args": ["${extensionPath}${/}bin${/}tree-of-knowledge", "mcp", "serve"]
+    }
+  }
+}

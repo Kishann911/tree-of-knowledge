@@ -1,0 +1,881 @@
+namespace: tool/npm
+area: Package managers
+cards:
+  - slug: npm-eresolve
+    id: 6c040cff-07eb-4d6c-b3cc-27dfc24a9f4e
+    family: tree:tool/npm/ERESOLVE
+    title: npm cannot resolve peer dependencies
+    summary: Two packages need incompatible versions of the same peer dependency.
+    match:
+      - 'ERESOLVE unable to resolve dependency tree'
+      - 'ERESOLVE could not resolve'
+      - '\bcode ERESOLVE\b'
+    example: |
+      npm error code ERESOLVE
+      npm error ERESOLVE unable to resolve dependency tree
+      npm error Found: react@19.0.0
+      npm error Could not resolve dependency:
+      npm error peer react@"^16.8.0 || ^17.0.0 || ^18.0.0" from react-beautiful-dnd@13.1.1
+    cause: A package declares a peer dependency range that excludes the version already in the tree. The output lists both sides of the conflict.
+    avoid:
+      - tried: npm install --force
+        why: It accepts broken dependency trees and hides the conflict
+    fixes:
+      - title: Align the versions
+        steps:
+          - Read "Found" and "Could not resolve" in the output to see both sides
+          - Check what the package accepts with npm info <package> peerDependencies
+          - Upgrade or replace the package that is behind, or use the version of the shared dependency it supports
+        limits: Not possible until a compatible release exists.
+      - title: Use --legacy-peer-deps
+        steps:
+          - npm install --legacy-peer-deps
+          - To make CI behave the same, set legacy-peer-deps=true in .npmrc
+        limits: The mismatch remains and can fail at run time, so test the affected package.
+    tags: [npm, peer, eresolve, dependencies, conflict]
+
+  - slug: npm-e404
+    id: 9698fc43-39b8-490e-96ef-518949c11c22
+    family: tree:tool/npm/E404
+    title: Package not found in the registry
+    summary: The registry has no such package, or it hides a private package because you are not signed in.
+    match:
+      - 'npm (ERR!|error) 404 Not Found'
+      - 'npm (ERR!|error) code E404'
+    example: |
+      npm error code E404
+      npm error 404 Not Found - GET https://registry.npmjs.org/reactjs-toolz - Not found
+      npm error 404  'reactjs-toolz@*' is not in this registry.
+    cause: The name is misspelled, the scope is missing, the package is private, or .npmrc points to another registry.
+    avoid:
+      - tried: Installing a package with a similar name
+        why: Lookalike names are a common way to spread malware
+    fixes:
+      - title: Check the name and the registry
+        steps:
+          - Confirm the exact name on npmjs.com before installing. Lookalike names can be malicious.
+          - Check npm config get registry
+          - For private packages, check access with npm whoami and the scope settings in .npmrc
+        limits: Does not help if the package was removed from the registry.
+    tags: [npm, e404, registry, typo]
+
+  - slug: npm-global-eacces
+    title: npm global install permission denied
+    summary: npm install -g failed because the global folder belongs to root.
+    match:
+      - 'EACCES: permission denied, \w+ ''/usr/(local/)?lib/node_modules'
+    example: |
+      npm error code EACCES
+      npm error syscall mkdir
+      npm error path /usr/local/lib/node_modules/typescript
+      npm error errno -13
+      npm error Error: EACCES: permission denied, mkdir '/usr/local/lib/node_modules/typescript'
+    cause: Node was installed system-wide, so its global package folder needs root.
+    avoid:
+      - tried: sudo npm install -g
+        why: Runs package install scripts as root and leaves root-owned files behind
+    fixes:
+      - title: Use a Node version manager
+        steps:
+          - Install Node with nvm, fnm or Volta, which keep global packages in your home folder
+        limits: Global packages must be reinstalled once.
+      - title: Point npm at a folder you own
+        steps:
+          - mkdir -p ~/.npm-global and npm config set prefix ~/.npm-global
+          - Add ~/.npm-global/bin to PATH in your shell profile
+        limits: Needs a PATH change.
+      - title: Avoid the global install
+        steps:
+          - Run the tool with npx, or add it as a dev dependency of the project
+        limits: None.
+    tags: [npm, global, eacces, permission, sudo]
+
+  - slug: npm-enoent-package-json
+    title: Could not read package.json
+    summary: npm ran in a folder that has no package.json.
+    match:
+      - 'npm (ERR!|error) enoent Could not read package\.json'
+      - 'no such file or directory, open ''[^'']*package\.json'''
+    example: |
+      npm error code ENOENT
+      npm error syscall open
+      npm error path /home/dev/package.json
+      npm error errno -2
+      npm error enoent Could not read package.json: Error: ENOENT: no such file or directory, open '/home/dev/package.json'
+    cause: The command ran from the wrong folder, for example the repository root of a monorepo instead of the app folder.
+    fixes:
+      - title: Run it in the project folder
+        steps:
+          - cd into the folder that contains package.json, or pass --prefix <folder>
+          - For a new project, create one with npm init -y
+        limits: None.
+    tags: [npm, package.json, enoent, cwd]
+
+  - slug: npm-etarget
+    title: No matching version found
+    summary: The registry has the package but not a version that fits the requested range.
+    match:
+      - 'npm (ERR!|error) code ETARGET'
+      - 'notarget No matching version found for'
+    example: |
+      npm error code ETARGET
+      npm error notarget No matching version found for react-router-dom@^9.4.0.
+    cause: The version does not exist (typo or an assumed future version), it was unpublished, or a private registry mirror has not synced it yet.
+    fixes:
+      - title: Pick a version that exists
+        steps:
+          - List versions with npm view <package> versions
+          - Change the range in package.json to one that exists, then install again
+        limits: None.
+    tags: [npm, version, etarget, range]
+
+  - slug: npm-eintegrity
+    title: Integrity checksum failed
+    summary: A downloaded package did not match the checksum recorded in the lockfile.
+    match:
+      - 'npm (ERR!|error) code EINTEGRITY'
+      - 'integrity checksum failed when using sha(1|512)'
+    example: |
+      npm error code EINTEGRITY
+      npm error sha512-AbC123== integrity checksum failed when using sha512: wanted sha512-AbC123== but got sha512-XyZ789==. (2048 bytes)
+    cause: A corrupted npm cache, a lockfile created against a different registry or mirror, or a package that was republished.
+    avoid:
+      - tried: Deleting package-lock.json without looking
+        why: Changes every dependency version at once
+    fixes:
+      - title: Clear the cache and retry
+        steps:
+          - npm cache verify, or npm cache clean --force
+          - Install again
+        limits: Does not help if the lockfile points at another registry.
+      - title: Refresh the one entry
+        steps:
+          - Check the resolved URL of the package in package-lock.json matches your registry
+          - Reinstall that package so its integrity value is rewritten
+        limits: Review the lockfile diff.
+    tags: [npm, integrity, cache, lockfile, eintegrity]
+
+  - slug: npm-ci-out-of-sync
+    title: npm ci package.json and lockfile out of sync
+    summary: npm ci refused to install because package-lock.json does not match package.json.
+    match:
+      - 'can only install packages when your package\.json and package-lock\.json (or npm-shrinkwrap\.json )?are in sync'
+    example: |
+      npm error code EUSAGE
+      npm error `npm ci` can only install packages when your package.json and package-lock.json or npm-shrinkwrap.json are in sync. Please update your lock file with `npm install` before continuing.
+      npm error Missing: zod@3.23.8 from lock file
+    cause: Someone changed package.json without committing the updated lockfile, or the lockfile was made by a different npm major version.
+    fixes:
+      - title: Regenerate the lockfile and commit it
+        steps:
+          - Run npm install locally with the same npm major version as CI
+          - Commit package-lock.json together with package.json
+        limits: None.
+    tags: [npm, ci, lockfile, sync, out-of-date]
+
+  - slug: npm-ci-no-lockfile
+    title: npm ci needs a package-lock.json
+    summary: npm ci was run in a project that has no lockfile.
+    match:
+      - 'can only install with an existing package-lock\.json'
+    example: |
+      npm error code EUSAGE
+      npm error The `npm ci` command can only install with an existing package-lock.json or
+      npm error npm-shrinkwrap.json with lockfileVersion >= 1.
+    cause: The lockfile was never committed, is ignored by .gitignore, or the project uses another package manager (pnpm-lock.yaml or yarn.lock).
+    fixes:
+      - title: Commit a lockfile, or use the right tool
+        steps:
+          - If the project has pnpm-lock.yaml or yarn.lock, use pnpm install --frozen-lockfile or yarn install --immutable
+          - Otherwise run npm install and commit package-lock.json
+        limits: None.
+    tags: [npm, ci, lockfile]
+
+  - slug: npm-missing-script
+    title: Missing script
+    summary: npm run was asked for a script that package.json does not define.
+    match:
+      - 'npm (ERR!|error) Missing script: "?[\w:.-]+'
+      - 'ERR_PNPM_NO_SCRIPT'
+    example: |
+      npm error Missing script: "dev"
+      npm error
+      npm error To see a list of scripts, run:
+      npm error   npm run
+    cause: The script has another name (start, serve), lives in a different package of a monorepo, or the command ran in the wrong folder.
+    fixes:
+      - title: Find the right script
+        steps:
+          - List scripts with npm run
+          - Run it in the package that defines it, or use npm run <script> -w <workspace>
+        limits: None.
+    tags: [npm, script, package.json]
+
+  - slug: npm-node-gyp-failed
+    title: node-gyp build failed
+    summary: A package with native code could not compile during install.
+    match:
+      - 'gyp ERR! (stack|find Python|build error|configure error)'
+    example: |
+      gyp ERR! find Python
+      gyp ERR! find Python Python is not set from command line or npm configuration
+      gyp ERR! configure error
+      gyp ERR! stack Error: Could not find any Python installation to use
+    cause: No prebuilt binary exists for this platform and Node version, so the package compiles from source, and a compiler, Python or headers are missing.
+    fixes:
+      - title: Use a Node version with prebuilt binaries
+        steps:
+          - Check the package's supported Node versions; very new Node often lacks prebuilt binaries for a while
+          - Switch to the active LTS Node and reinstall
+        limits: None.
+      - title: Install the build tools
+        steps:
+          - macOS run xcode-select --install
+          - Debian or Ubuntu apt install python3 make g++
+          - Windows install Visual Studio Build Tools with the C++ workload
+        limits: Needs admin rights.
+    tags: [node-gyp, native, build, python, compiler]
+
+  - slug: npm-gyp-no-xcode
+    title: gyp No Xcode or CLT version detected
+    summary: On macOS, native packages cannot compile because the Command Line Tools are missing or broken.
+    match:
+      - 'No Xcode or CLT version detected'
+    example: |
+      gyp: No Xcode or CLT version detected!
+      gyp ERR! configure error
+    cause: The Command Line Tools were removed or broken by a macOS update.
+    fixes:
+      - title: Reinstall the Command Line Tools
+        steps:
+          - xcode-select --install
+          - If it says they are installed, remove them with sudo rm -rf /Library/Developer/CommandLineTools and run the install again
+        limits: Needs admin rights.
+    tags: [macos, xcode, clt, node-gyp]
+
+  - slug: npm-ebadengine
+    title: Unsupported engine (EBADENGINE)
+    summary: A package says it needs a different Node or npm version than the one running.
+    match:
+      - 'EBADENGINE'
+    example: |
+      npm warn EBADENGINE Unsupported engine {
+      npm warn EBADENGINE   package: 'vite@7.0.0',
+      npm warn EBADENGINE   required: { node: '^20.19.0 || >=22.12.0' },
+      npm warn EBADENGINE   current: { node: 'v18.20.4', npm: '10.7.0' }
+      npm warn EBADENGINE }
+    cause: The installed Node is older (or newer) than the package supports. It is a warning, but the package often fails at run time.
+    fixes:
+      - title: Switch to a supported Node version
+        steps:
+          - Read "required" in the output
+          - Switch Node with nvm, fnm or Volta and pin the version in .nvmrc
+          - Update CI and Docker images to match
+        limits: None.
+    tags: [npm, engines, node-version, ebadengine]
+
+  - slug: npm-auth-required
+    title: npm registry authentication failed
+    summary: The registry refused the request because you are not logged in or the token is invalid.
+    match:
+      - 'npm (ERR!|error) code (E401|ENEEDAUTH)'
+      - 'Unable to authenticate, need: (Basic|Bearer)'
+    example: |
+      npm error code E401
+      npm error Unable to authenticate, your authentication token seems to be invalid.
+    cause: The token in .npmrc expired or is missing, or the package scope points to a private registry that needs a login.
+    fixes:
+      - title: Refresh the credentials
+        steps:
+          - npm login (add --registry for private registries)
+          - Check the //registry/:_authToken line in .npmrc reads the right environment variable
+          - In CI, check the secret holding the token is set for this job
+        limits: Never commit tokens into .npmrc; use an environment variable.
+    tags: [npm, auth, token, e401, registry]
+
+  - slug: npm-publish-forbidden
+    title: npm publish forbidden
+    summary: The registry rejected the publish, often because the version already exists or you lack rights.
+    match:
+      - 'cannot publish over the previously published versions'
+      - 'You do not have permission to publish'
+      - 'npm (ERR!|error) code (E403|EPUBLISHCONFLICT)'
+    example: |
+      npm error code E403
+      npm error 403 403 Forbidden - PUT https://registry.npmjs.org/my-lib - You cannot publish over the previously published versions: 1.2.0.
+    cause: Every published version is permanent, so the same version cannot be published twice. Other causes are a name owned by someone else or missing 2FA.
+    fixes:
+      - title: Bump the version
+        steps:
+          - npm version patch (or minor or major), then publish again
+        limits: None.
+      - title: Check the name and your access
+        steps:
+          - npm owner ls <package> to see who owns it
+          - Use a scoped name (@you/name) if the plain name is taken
+        limits: None.
+    tags: [npm, publish, version, e403]
+
+  - slug: npm-enotempty
+    title: ENOTEMPTY directory not empty during install
+    summary: npm could not rename a folder inside node_modules because it already had files.
+    match:
+      - 'npm (ERR!|error) code ENOTEMPTY'
+      - 'ENOTEMPTY: directory not empty, rename'
+    example: |
+      npm error code ENOTEMPTY
+      npm error syscall rename
+      npm error errno -39
+      npm error ENOTEMPTY: directory not empty, rename '/app/node_modules/webpack' -> '/app/node_modules/.webpack-Ab12Cd34'
+    cause: A previous install was interrupted, or two installs ran at the same time, leaving node_modules half written.
+    fixes:
+      - title: Remove node_modules and install again
+        steps:
+          - Stop anything running in the project (dev servers, watchers)
+          - rm -rf node_modules, then npm install
+        limits: None.
+    tags: [npm, enotempty, node_modules]
+
+  - slug: npm-network-failure
+    title: npm cannot reach the registry
+    summary: npm install failed with a network error such as a timeout or reset.
+    match:
+      - 'request to https?://\S+ failed, reason'
+      - 'npm (ERR!|error) code (ETIMEDOUT|ECONNRESET|ERR_SOCKET_TIMEOUT|EAI_AGAIN)'
+    example: |
+      npm error code ETIMEDOUT
+      npm error errno ETIMEDOUT
+      npm error network request to https://registry.npmjs.org/react failed, reason: connect ETIMEDOUT 104.16.0.35:443
+    cause: No internet or DNS, a proxy that npm does not know about, a VPN, or a flaky connection.
+    fixes:
+      - title: Check the connection and proxy
+        steps:
+          - curl -I https://registry.npmjs.org to test the connection
+          - Behind a proxy, set npm config set proxy and https-proxy, or HTTPS_PROXY
+          - Retry; npm config set fetch-retries 5 helps on flaky networks
+        limits: None.
+    tags: [npm, network, proxy, timeout]
+
+  - slug: npm-optional-deps-rollup
+    title: Cannot find module for a platform package (rollup, esbuild, swc)
+    summary: A tool's platform-specific binary package is missing because npm skipped optional dependencies.
+    match:
+      - 'Cannot find module ''@rollup/rollup-[\w-]+'''
+      - 'Cannot find module ''@(esbuild|swc/core|next/swc|tailwindcss/oxide|lightningcss)[\w/-]*'''
+      - 'npm has a bug related to optional dependencies'
+    example: |
+      Error: Cannot find module @rollup/rollup-linux-x64-gnu. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.
+    cause: The lockfile was created on another operating system or CPU, and npm skipped the optional binary package for this platform.
+    fixes:
+      - title: Reinstall for this platform
+        steps:
+          - Remove node_modules and package-lock.json, then npm install
+          - Commit the new lockfile so CI gets every platform entry
+        limits: Resets locked versions; review the diff.
+      - title: Install the platform package explicitly
+        steps:
+          - Add the named package as an optional dependency, for example npm install -O @rollup/rollup-linux-x64-gnu
+        limits: Only covers that one platform.
+    tags: [npm, optional, rollup, platform, lockfile]
+
+  - slug: npm-esbuild-wrong-platform
+    title: esbuild installed for another platform
+    summary: node_modules was installed on one OS or CPU and is being used on another.
+    match:
+      - 'installed esbuild for another platform than the one you''re currently using'
+    example: |
+      Error:
+      You installed esbuild for another platform than the one you're currently using.
+      This won't work because esbuild is written with native code and needs to
+      install a platform-specific binary executable.
+    cause: node_modules was copied between macOS and Linux (for example mounted into Docker), or between x64 and arm64.
+    fixes:
+      - title: Install inside the environment that runs it
+        steps:
+          - Run the install inside the container or machine that runs the code
+          - In Docker, do not mount the host node_modules; add node_modules to .dockerignore and use a volume for it
+        limits: None.
+    tags: [esbuild, platform, docker, node_modules]
+
+  - slug: npm-sharp-load
+    title: Could not load the sharp module
+    summary: The sharp image library could not load its native binary for this platform.
+    match:
+      - 'Could not load the "sharp" module'
+    example: |
+      Error: Could not load the "sharp" module using the linux-x64 runtime
+      Possible solutions:
+      - Ensure optional dependencies can be installed:
+          npm install --include=optional sharp
+    cause: Optional platform packages were skipped, node_modules came from another OS, or the runtime is musl (Alpine) while glibc binaries were installed.
+    fixes:
+      - title: Install sharp for the target platform
+        steps:
+          - npm install --include=optional sharp in the environment that runs it
+          - For a different target, npm install --os=linux --cpu=x64 sharp (add --libc=musl for Alpine)
+        limits: None.
+    tags: [sharp, native, platform, images]
+
+  - slug: npx-could-not-determine-executable
+    title: npx could not determine executable to run
+    summary: npx found the package but it does not provide a command with that name.
+    match:
+      - 'could not determine executable to run'
+    example: |
+      npm error could not determine executable to run
+      npm error A complete log of this run can be found in: /home/dev/.npm/_logs/2026-01-10T10_00_00_000Z-debug-0.log
+    cause: The package has no bin entry, has several and none matches the package name, or the local install is broken. Common with tailwindcss 4, which moved its CLI to @tailwindcss/cli.
+    fixes:
+      - title: Call the right package and command
+        steps:
+          - Check the package's bin field with npm view <package> bin
+          - Use npx --package=<package> <command>, or the package that now ships the CLI
+        limits: None.
+    tags: [npx, bin, executable, tailwind]
+
+  - slug: npm-ebadplatform
+    title: Unsupported platform (EBADPLATFORM)
+    summary: A package that only works on another OS or CPU was installed directly.
+    match:
+      - 'npm (ERR!|error) code EBADPLATFORM'
+      - 'notsup Unsupported platform for'
+    example: |
+      npm error code EBADPLATFORM
+      npm error notsup Unsupported platform for fsevents@2.3.3: wanted {"os":"darwin"} (current: {"os":"linux"})
+    cause: A platform-only package such as fsevents was added to dependencies instead of being pulled in as optional.
+    fixes:
+      - title: Make it optional or remove it
+        steps:
+          - Remove it from dependencies; tools that need it list it as optional already
+          - If you need it, move it to optionalDependencies
+        limits: None.
+    tags: [npm, platform, fsevents, optional]
+
+  - slug: npm-workspace-protocol
+    title: Unsupported URL Type "workspace:"
+    summary: npm was used in a project whose package.json uses the workspace protocol of pnpm or Yarn.
+    match:
+      - 'Unsupported URL Type "workspace:"'
+      - 'EUNSUPPORTEDPROTOCOL'
+    example: |
+      npm error code EUNSUPPORTEDPROTOCOL
+      npm error Unsupported URL Type "workspace:": workspace:*
+    cause: workspace:* is pnpm, Yarn and Bun syntax. npm does not understand it.
+    fixes:
+      - title: Use the project's package manager
+        steps:
+          - Check the packageManager field and the lockfile (pnpm-lock.yaml, yarn.lock, bun.lock)
+          - Run pnpm install, yarn or bun install instead of npm
+        limits: None.
+    tags: [npm, workspace, pnpm, yarn, monorepo]
+
+  - slug: npm-ejsonparse
+    title: Invalid package.json (EJSONPARSE)
+    summary: npm could not parse package.json because it is not valid JSON.
+    match:
+      - 'npm (ERR!|error) code EJSONPARSE'
+    example: |
+      npm error code EJSONPARSE
+      npm error path /app/package.json
+      npm error JSON.parse Unexpected token "}" (0x7D) in JSON at position 512 while parsing near "...\"^5.4.0\",\n  },\n  \"devDep..."
+    cause: A trailing comma, a comment, a missing quote or a merge conflict marker in package.json.
+    fixes:
+      - title: Fix the JSON
+        steps:
+          - Open package.json at the position in the error; trailing commas and comments are not allowed
+          - Look for merge conflict markers like <<<<<<<
+          - Check it with node -e "JSON.parse(require('fs').readFileSync('package.json','utf8'))"
+        limits: None.
+    tags: [npm, package.json, json, ejsonparse]
+
+  - slug: pnpm-outdated-lockfile
+    title: pnpm frozen lockfile is out of date
+    summary: pnpm install in CI refused to change pnpm-lock.yaml because it does not match package.json.
+    match:
+      - 'ERR_PNPM_OUTDATED_LOCKFILE'
+    example: |
+      ERR_PNPM_OUTDATED_LOCKFILE  Cannot install with "frozen-lockfile" because pnpm-lock.yaml is not up to date with <ROOT>/apps/web/package.json
+    cause: package.json changed without updating the lockfile, or a different pnpm major version wrote the lockfile.
+    fixes:
+      - title: Update and commit the lockfile
+        steps:
+          - Run pnpm install locally with the same pnpm version as CI (pin it in packageManager)
+          - Commit pnpm-lock.yaml
+        limits: None.
+    tags: [pnpm, lockfile, frozen, ci]
+
+  - slug: pnpm-peer-dep-issues
+    title: pnpm unmet peer dependencies
+    summary: pnpm found packages whose peer dependency ranges are not satisfied.
+    match:
+      - 'ERR_PNPM_PEER_DEP_ISSUES'
+    example: |
+      ERR_PNPM_PEER_DEP_ISSUES  Unmet peer dependencies
+      .
+      └─┬ @testing-library/react 14.3.1
+        └── ✕ unmet peer react@^18.0.0: found 19.0.0
+    cause: A package supports only older (or newer) versions of a shared dependency than the one installed. strict-peer-dependencies turns this into an error.
+    fixes:
+      - title: Upgrade the package that is behind
+        steps:
+          - Check for a newer version that supports your version of the shared package
+        limits: None if a release exists.
+      - title: Allow the version explicitly
+        steps:
+          - 'Add allowed versions under pnpm.peerDependencyRules.allowedVersions in package.json, for example { "react": "19" }'
+        limits: You take responsibility for it working; test the package.
+    tags: [pnpm, peer, dependencies, strict]
+
+  - slug: pnpm-no-matching-version
+    title: pnpm no matching version
+    summary: The registry has no version of the package that fits the requested range.
+    match:
+      - 'ERR_PNPM_NO_MATCHING_VERSION\s+No matching version found for'
+    example: |
+      ERR_PNPM_NO_MATCHING_VERSION  No matching version found for typescript@^7.9.0
+    cause: The version does not exist, or the registry mirror lags behind.
+    fixes:
+      - title: Pick an existing version
+        steps:
+          - pnpm view <package> versions
+          - Fix the range in package.json
+        limits: None.
+    tags: [pnpm, version, registry]
+
+  - slug: pnpm-ignored-builds
+    title: pnpm ignored build scripts
+    summary: pnpm 10 skipped the install scripts of some dependencies, so their native parts are missing.
+    match:
+      - 'Ignored build scripts'
+      - 'pnpm approve-builds'
+      - 'ERR_PNPM_IGNORED_BUILDS'
+    example: |
+      ╭ Warning ───────────────────────────────────────────────────────────────╮
+      │   Ignored build scripts: esbuild, sharp.                               │
+      │   Run "pnpm approve-builds" to pick which dependencies should be       │
+      │   allowed to run scripts.                                              │
+      ╰────────────────────────────────────────────────────────────────────────╯
+    cause: Since pnpm 10, dependency lifecycle scripts do not run unless allowed, as protection against malicious packages.
+    fixes:
+      - title: Allow only the packages that need it
+        steps:
+          - Run pnpm approve-builds and pick the packages you trust
+          - Or list them in onlyBuiltDependencies in pnpm-workspace.yaml (or package.json pnpm field), then reinstall
+        limits: Only allow packages you trust; that is the point of the check.
+    tags: [pnpm, postinstall, scripts, security, onlybuiltdependencies]
+
+  - slug: pnpm-workspace-package-not-found
+    title: pnpm workspace package not found
+    summary: A package depends on workspace:* but no package with that name is in the workspace.
+    match:
+      - 'ERR_PNPM_WORKSPACE_PKG_NOT_FOUND'
+    example: |
+      ERR_PNPM_WORKSPACE_PKG_NOT_FOUND  In apps/web: "@acme/ui@workspace:*" is in the dependencies but no package named "@acme/ui" is present in the workspace
+    cause: The name in the dependency does not match the name field of the package, or its folder is not covered by pnpm-workspace.yaml.
+    fixes:
+      - title: Line up names and workspace globs
+        steps:
+          - Check the name field in the package's own package.json
+          - Check pnpm-workspace.yaml packages globs include its folder
+        limits: None.
+    tags: [pnpm, workspace, monorepo]
+
+  - slug: pnpm-bad-pm-version
+    title: Project is configured for a different package manager
+    summary: The packageManager field in package.json names another tool or version than the one being run.
+    match:
+      - 'ERR_PNPM_BAD_PM_VERSION'
+      - 'This project is configured to use \w+'
+    example: |
+      UsageError: This project is configured to use yarn because /app/package.json has a "packageManager" field
+    cause: Corepack enforces the packageManager field, so running npm, pnpm or Yarn against a project set up for another one fails.
+    fixes:
+      - title: Use the configured tool
+        steps:
+          - Read packageManager in package.json and run that tool
+          - Enable it with corepack enable
+        limits: Changing packageManager affects the whole team.
+    tags: [corepack, packagemanager, pnpm, yarn]
+
+  - slug: corepack-keyid
+    title: Corepack cannot find matching keyid
+    summary: Corepack failed to verify the signature of a pnpm or Yarn download.
+    match:
+      - 'Cannot find matching keyid'
+    example: |
+      Error: Cannot find matching keyid: {"signatures":[{"sig":"MEUCIQ...","keyid":"SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"}],"keys":[...]}
+          at verifySignature (/usr/local/lib/node_modules/corepack/dist/lib/corepack.cjs:21535:47)
+    cause: The npm registry rotated its signing keys, and old Corepack versions bundled with Node only know the old key.
+    fixes:
+      - title: Update Corepack
+        steps:
+          - npm install -g corepack@latest
+          - Then corepack enable again
+        limits: None.
+      - title: Upgrade Node
+        steps:
+          - Newer Node releases ship a Corepack that knows the new keys
+        limits: None.
+    tags: [corepack, signature, keyid, pnpm, yarn]
+
+  - slug: yarn-immutable-lockfile
+    title: Yarn lockfile would have been modified
+    summary: yarn install --immutable failed because yarn.lock does not match package.json.
+    match:
+      - 'YN0028'
+      - 'lockfile would have been modified by this install, which is explicitly forbidden'
+      - 'Your lockfile needs to be updated, but yarn was run with `--frozen-lockfile`'
+    example: |
+      ➤ YN0000: ┌ Resolution step
+      ➤ YN0028: │ The lockfile would have been modified by this install, which is explicitly forbidden.
+      ➤ YN0000: └ Completed in 0s 512ms
+    cause: package.json changed without the updated yarn.lock being committed.
+    fixes:
+      - title: Update and commit yarn.lock
+        steps:
+          - Run yarn install locally with the project's Yarn version
+          - Commit yarn.lock
+        limits: None.
+    tags: [yarn, lockfile, immutable, ci]
+
+  - slug: yarn-engine-incompatible
+    title: The engine "node" is incompatible with this module
+    summary: Yarn refused to install because a package needs a different Node version.
+    match:
+      - 'The engine "node" is incompatible with this module'
+    example: |
+      error vite@7.0.0: The engine "node" is incompatible with this module. Expected version "^20.19.0 || >=22.12.0". Got "18.20.4"
+      error Found incompatible module.
+    cause: The running Node version is outside the package's engines range.
+    fixes:
+      - title: Use a supported Node version
+        steps:
+          - Switch Node with nvm, fnm or Volta to a version in the expected range
+          - Pin it in .nvmrc and in CI
+        limits: None.
+      - title: Skip the check for now
+        steps:
+          - yarn install --ignore-engines (Yarn 1)
+        limits: The package can still fail at run time.
+    tags: [yarn, engines, node-version]
+
+  - slug: yarn-pnp-undeclared
+    title: Yarn PnP package tried to access an undeclared dependency
+    summary: Under Plug'n'Play, a package required a module it does not list in its dependencies.
+    match:
+      - 'tried to access [@\w/.-]+, but it isn''t declared in its dependencies'
+      - 'Your application tried to access [@\w/.-]+, but it isn''t declared in your dependencies'
+    example: |
+      Error: Your application tried to access lodash, but it isn't declared in your dependencies; this makes the require call ambiguous and unsound.
+    cause: PnP is strict. Code that worked by accident through hoisting in node_modules now fails.
+    fixes:
+      - title: Declare the dependency
+        steps:
+          - If it is your code, yarn add <package>
+          - If it is a library, add packageExtensions for it in .yarnrc.yml
+        limits: None.
+      - title: Use a node_modules layout
+        steps:
+          - Set nodeLinker node-modules in .yarnrc.yml, then yarn install
+        limits: Gives up PnP's strictness.
+    tags: [yarn, pnp, dependencies, hoisting]
+
+  - slug: yarn-project-not-installed
+    title: Yarn project does not seem to have been installed
+    summary: Yarn ran a command before dependencies were installed in this project.
+    match:
+      - 'doesn''t seem to have been installed - running an install there might help'
+    example: |
+      Usage Error: The project in /app/package.json doesn't seem to have been installed - running an install there might help
+    cause: yarn install has not run, or it ran with a different Yarn version or in another folder.
+    fixes:
+      - title: Install first
+        steps:
+          - Run yarn install in the project root
+        limits: None.
+    tags: [yarn, install]
+
+  - slug: bun-lockfile-frozen
+    title: Bun lockfile had changes but is frozen
+    summary: bun install --frozen-lockfile failed because bun.lock does not match package.json.
+    match:
+      - 'lockfile had changes, but lockfile is frozen'
+    example: |
+      error: lockfile had changes, but lockfile is frozen
+      note: try re-running without --frozen-lockfile and commit the updated lockfile
+    cause: package.json changed without the updated lockfile being committed.
+    fixes:
+      - title: Update and commit the lockfile
+        steps:
+          - Run bun install locally and commit bun.lock
+        limits: None.
+    tags: [bun, lockfile, frozen, ci]
+
+  - slug: nvm-command-not-found
+    title: nvm command not found
+    summary: The shell cannot find nvm, usually in a non-interactive shell such as an AI agent's or CI's.
+    match:
+      - 'nvm: command not found'
+      - 'command not found: nvm'
+    example: |
+      bash: nvm: command not found
+    cause: nvm is a shell function loaded by your shell profile. Non-interactive shells do not read the profile, so the function does not exist there.
+    fixes:
+      - title: Load nvm first
+        steps:
+          - Run source ~/.nvm/nvm.sh before nvm commands, for example source ~/.nvm/nvm.sh && nvm use
+        limits: None.
+      - title: Use a binary version manager
+        steps:
+          - fnm and Volta are programs on PATH, so they work in every shell
+        limits: Needs a tool switch.
+    tags: [nvm, shell, node-version, path]
+
+  - slug: npm-cache-eacces
+    title: npm cache folder contains root-owned files
+    summary: npm cannot write to its cache because files in it belong to root.
+    match:
+      - 'Your cache folder contains root-owned files'
+    example: |
+      npm error code EACCES
+      npm error syscall open
+      npm error path /Users/dev/.npm/_cacache/index-v5/1a/2b/3c
+      npm error Your cache folder contains root-owned files, due to a bug in
+      npm error previous versions of npm which has since been addressed.
+    cause: An earlier sudo npm command created cache files owned by root.
+    fixes:
+      - title: Give the cache back to your user
+        steps:
+          - sudo chown -R $(id -u):$(id -g) ~/.npm
+        limits: Needs sudo once.
+    tags: [npm, cache, eacces, sudo]
+
+  - slug: npm-config-ecompromised
+    title: npm lock compromised (ECOMPROMISED)
+    summary: npm detected that its cache lock was changed while it was running.
+    match:
+      - 'npm (ERR!|error) code ECOMPROMISED'
+    example: |
+      npm error code ECOMPROMISED
+      npm error Lock compromised
+    cause: Two npm processes used the same cache at once, or the cache is corrupted.
+    fixes:
+      - title: Clean the cache and retry once
+        steps:
+          - Make sure no other npm process is running
+          - npm cache clean --force, then install again
+        limits: None.
+    tags: [npm, cache, lock]
+
+  - slug: npm-eperm-windows-install
+    title: npm EPERM during install on Windows
+    summary: npm could not change files in node_modules because Windows has them locked.
+    match:
+      - 'npm (ERR!|error) code EPERM\s+npm (ERR!|error) syscall \w+'
+    example: |
+      npm error code EPERM
+      npm error syscall rename
+      npm error path C:\app\node_modules\.staging\fsevents-1a2b3c
+      npm error Error: EPERM: operation not permitted, rename 'C:\app\node_modules\.staging\fsevents-1a2b3c'
+    cause: An editor, dev server, antivirus or indexer holds files in node_modules open.
+    fixes:
+      - title: Release the files and retry
+        steps:
+          - Stop dev servers and close editors using the folder
+          - Exclude the project from antivirus scanning
+          - Delete node_modules and install again
+        limits: None.
+    tags: [npm, windows, eperm, antivirus]
+
+  - slug: npm-deprecated-lockfile-version
+    title: Old lockfile version from npm 6
+    summary: npm warns that package-lock.json was created with an old npm and must be upgraded.
+    match:
+      - 'old lockfile'
+      - 'was created with an old version of npm'
+    example: |
+      npm warn old lockfile
+      npm warn old lockfile The package-lock.json file was created with an old version of npm,
+      npm warn old lockfile so supplemental metadata must be fetched from the registry.
+    cause: The lockfile uses lockfileVersion 1 from npm 6. Newer npm upgrades it, which is slow and produces a big diff.
+    fixes:
+      - title: Upgrade the lockfile once
+        steps:
+          - Run npm install with a current npm and commit the new package-lock.json
+          - Make sure the whole team and CI use npm 7 or later
+        limits: Large diff once.
+    tags: [npm, lockfile, upgrade]
+
+  - slug: npm-err-invalid-tag-name
+    title: Invalid tag name when installing
+    summary: npm could not parse the version or tag after the package name.
+    match:
+      - 'Invalid tag name "[^"]*"'
+    example: |
+      npm error Invalid tag name "^18" of package "react@^18": Tags may not have any characters that encodeURIComponent encodes.
+    cause: The shell passed special characters through (for example a caret in Windows cmd), or the spec has a typo.
+    fixes:
+      - title: Quote the spec
+        steps:
+          - Quote it, for example npm install "react@^18"
+          - Check for stray spaces or characters
+        limits: None.
+    tags: [npm, version, tag, shell]
+
+  - slug: npm-max-buffer-or-killed
+    title: npm install killed (exit 137 or Killed)
+    summary: The install process was stopped by the system, usually for running out of memory.
+    match:
+      - 'npm (ERR!|error) signal SIGKILL'
+      - 'npm (ERR!|error) command failed\s+npm (ERR!|error) signal SIGKILL'
+    example: |
+      npm error path /app/node_modules/esbuild
+      npm error command failed
+      npm error signal SIGKILL
+    cause: The machine or container ran out of memory and the kernel killed the process. Small CI runners and Docker builds hit this.
+    fixes:
+      - title: Give the install more memory
+        steps:
+          - Raise the memory limit of the container or runner
+          - Add swap on small VMs
+          - Avoid running the install and a build at the same time
+        limits: None.
+    tags: [npm, oom, sigkill, memory, docker]
+
+  - slug: npm-git-dependency-failed
+    title: npm cannot install a git dependency
+    summary: npm failed to clone or check out a dependency referenced by a git URL.
+    match:
+      - 'npm (ERR!|error) An unknown git error occurred'
+      - 'npm (ERR!|error) command git --no-replace-objects'
+    example: |
+      npm error code 128
+      npm error An unknown git error occurred
+      npm error command git --no-replace-objects ls-remote ssh://git@github.com/acme/private-lib.git
+      npm error git@github.com: Permission denied (publickey).
+    cause: The git URL needs SSH or token access that this machine or CI does not have, or the ref no longer exists.
+    fixes:
+      - title: Give the install access
+        steps:
+          - Check git ls-remote <url> works on the same machine
+          - In CI, use an HTTPS URL with a token from secrets, or add a deploy key
+          - Prefer publishing the package to a registry over git dependencies
+        limits: None.
+    tags: [npm, git, ssh, dependency, private]
+
+  - slug: npm-unsupported-protocol-link
+    title: npm link or file dependency not found
+    summary: A dependency points at a local folder that does not exist on this machine.
+    match:
+      - 'npm (ERR!|error) Could not install from "[^"]+" as it does not contain a package\.json file'
+    example: |
+      npm error code ENOENT
+      npm error Could not install from "../shared-lib" as it does not contain a package.json file.
+    cause: The file or link dependencies use relative paths that only exist on the original developer's machine or folder layout.
+    fixes:
+      - title: Fix the path or use a workspace
+        steps:
+          - Check the relative path from this package.json
+          - For a monorepo, use npm workspaces instead of file paths
+        limits: None.
+    tags: [npm, file, link, local, workspace]

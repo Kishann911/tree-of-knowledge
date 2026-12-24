@@ -1,0 +1,32 @@
+{
+  "name": "tree",
+  "version": "0.2.0",
+  "description": "Matches command errors to known fixes and gives the fix to your AI coding agent. Runs locally.",
+  "author": {
+    "name": "Kishann911",
+    "url": "https://github.com/Kishann911"
+  },
+  "homepage": "https://tree-of-knowledge.vercel.app/",
+  "repository": "https://github.com/Kishann911/tree-of-knowledge",
+  "license": "Apache-2.0",
+  "keywords": ["errors", "debugging", "fixes", "knowledge-base", "offline"],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Tree of Knowledge",
+    "shortDescription": "Known fixes for the errors your commands hit",
+    "longDescription": "When a shell command fails, or you paste or describe an error, Tree of Knowledge finds the matching card among more than 1,000 and gives it to Codex: the cause, the fixes, their limits, and what not to try. No server, no account, no network requests.",
+    "developerName": "Kishann911",
+    "category": "Developer Tools",
+    "capabilities": ["Read", "Write"],
+    "websiteURL": "https://tree-of-knowledge.vercel.app/",
+    "defaultPrompt": [
+      "Search Tree of Knowledge for a fix to this error",
+      "Save the fix you just found to Tree of Knowledge"
+    ],
+    "brandColor": "#14258C",
+    "composerIcon": "./assets/logo.svg",
+    "logo": "./assets/logo.svg",
+    "screenshots": []
+  }
+}

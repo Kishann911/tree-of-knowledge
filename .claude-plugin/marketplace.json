@@ -1,0 +1,14 @@
+{
+  "name": "tree-of-knowledge",
+  "description": "Tree of Knowledge: known fixes for command errors, for AI coding agents.",
+  "owner": {
+    "name": "Kishann911"
+  },
+  "plugins": [
+    {
+      "name": "tree",
+      "source": "./plugins/claude-code",
+      "description": "Matches command errors to known fixes and gives the fix to your AI coding agent. Runs locally."
+    }
+  ]
+}

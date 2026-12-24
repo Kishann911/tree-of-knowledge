@@ -1,0 +1,475 @@
+namespace: tool/ai-agents
+area: AI agents and LLM APIs
+cards:
+  - slug: mcp-request-timed-out
+    title: MCP error -32001 Request timed out
+    summary: An MCP tool call or startup took longer than the client allows.
+    match:
+      - 'MCP error -32001: Request timed out'
+    example: |
+      McpError: MCP error -32001: Request timed out
+    cause: The first run downloads packages (npx or uvx), the tool does slow work, or the server waits for input that never comes.
+    fixes:
+      - title: Warm up or raise the timeout
+        steps:
+          - Install the server package first so startup does not download it
+          - Raise the client's MCP timeout (for Claude Code, MCP_TIMEOUT or MCP_TOOL_TIMEOUT in milliseconds)
+          - Make long tools report progress or return early with a job id
+        limits: None.
+    tags: [mcp, timeout, npx, uvx]
+
+  - slug: mcp-no-servers-configured
+    title: No MCP servers configured
+    summary: The agent shows no MCP servers, even though one was added.
+    match:
+      - 'No MCP servers configured'
+    example: |
+      No MCP servers configured. Please run /doctor if this is unexpected.
+    cause: The server was added in another scope (user vs project vs local), in another folder, or the config file has a JSON error.
+    fixes:
+      - title: Check scope and config
+        steps:
+          - For Claude Code, run claude mcp list from the project folder and add with --scope user to use it everywhere
+          - Validate the JSON of .mcp.json or the settings file
+          - Restart the session after changes
+        limits: None.
+    tags: [mcp, config, claude-code, scope]
+
+  - slug: claude-code-invalid-api-key
+    title: Claude Code Invalid API key, please run /login
+    summary: Claude Code cannot authenticate with the stored credentials.
+    match:
+      - 'Invalid API key · Please run /login'
+    example: |
+      Invalid API key · Please run /login
+    cause: An ANTHROPIC_API_KEY in the environment is wrong or expired and overrides the login, or the saved login was revoked.
+    fixes:
+      - title: Clear the variable or log in again
+        steps:
+          - Run env | grep ANTHROPIC and unset a stale key in your shell profile
+          - Run /login inside Claude Code
+        limits: None.
+    tags: [claude-code, login, api-key, auth]
+
+  - slug: claude-api-tool-result-missing
+    title: tool_use ids were found without tool_result blocks
+    summary: A Claude API request contains a tool call that was never answered.
+    match:
+      - 'tool_use` ids were found without `tool_result` blocks immediately after'
+    example: |
+      anthropic.BadRequestError: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'messages.4: `tool_use` ids were found without `tool_result` blocks immediately after: toolu_01ABC. Each `tool_use` block must have a corresponding `tool_result` block in the next message.'}}
+    cause: After an assistant message with tool_use, the next user message must hold a tool_result for each id. History trimming or an error path dropped one.
+    fixes:
+      - title: Answer every tool call
+        steps:
+          - Send a tool_result for every tool_use id in the very next user message, with is_error true when the tool failed
+          - When trimming history, remove tool_use and tool_result pairs together
+        limits: None.
+    tags: [claude-api, tool-use, tool-result, anthropic]
+
+  - slug: claude-api-max-tokens-too-high
+    title: max_tokens is higher than the model allows
+    summary: The request asked for more output tokens than the model's limit.
+    match:
+      - 'max_tokens: \d+ > \d+, which is the maximum allowed number of output tokens'
+    example: |
+      invalid_request_error: max_tokens: 200000 > 64000, which is the maximum allowed number of output tokens for claude-sonnet-4-5
+    cause: Each model has its own output limit.
+    fixes:
+      - title: Use the model's limit
+        steps:
+          - Lower max_tokens to the documented limit for that model, and use streaming for long outputs
+        limits: None.
+    tags: [claude-api, max-tokens, anthropic]
+
+  - slug: claude-api-credit-balance-low
+    title: Credit balance is too low to access the Anthropic API
+    summary: The API account has no prepaid credits left.
+    match:
+      - 'Your credit balance is too low to access the Anthropic API'
+    example: |
+      anthropic.BadRequestError: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.'}}
+    cause: API usage is billed separately from chat subscriptions.
+    fixes:
+      - title: Use the right account or add credits
+        steps:
+          - Check which key is in use and which workspace it belongs to
+          - For Claude Code, log in with a subscription account instead of an API key, if you have one
+        limits: None.
+    tags: [claude-api, billing, credits, anthropic]
+
+  - slug: claude-api-model-not-found
+    title: Claude API model not found
+    summary: The request names a model ID that does not exist or is retired.
+    match:
+      - 'not_found_error.{0,40}model: [\w.-]+'
+    example: |
+      {"type":"error","error":{"type":"not_found_error","message":"model: claude-3-sonnet-latest"}}
+    cause: The model ID is misspelled, retired, or not available to that account or cloud region.
+    fixes:
+      - title: Use a current model ID
+        steps:
+          - List models with the Models API or check the models page, and update the ID
+          - On Bedrock or Vertex, use that platform's model ID format
+        limits: None.
+    tags: [claude-api, model, anthropic]
+
+  - slug: claude-api-image-too-large
+    title: Claude API image exceeds 5 MB maximum
+    summary: An image sent to the API is too large.
+    match:
+      - 'image exceeds 5 MB maximum'
+    example: |
+      messages.0.content.1.image.source.base64: image exceeds 5 MB maximum: 7340032 bytes > 5242880 bytes
+    cause: Each image may be at most 5 MB, and very large dimensions get scaled down anyway.
+    fixes:
+      - title: Resize before sending
+        steps:
+          - Resize to about 1500 px on the long side and compress as JPEG or WebP
+          - Upload large files with the Files API where supported
+        limits: None.
+    tags: [claude-api, images, vision, anthropic]
+
+  - slug: openai-insufficient-quota
+    title: OpenAI You exceeded your current quota
+    summary: The OpenAI account has no remaining credit or a spending limit was hit.
+    match:
+      - 'You exceeded your current quota, please check your plan and billing details'
+    example: |
+      openai.RateLimitError: Error code: 429 - {'error': {'message': 'You exceeded your current quota, please check your plan and billing details.', 'type': 'insufficient_quota', 'code': 'insufficient_quota'}}
+    cause: Despite the 429 status this is billing, not request speed; retries will not help.
+    fixes:
+      - title: Fix billing or the project limit
+        steps:
+          - Check the organization's credit balance and the project's spending limits
+          - Make sure the key belongs to the project you think it does
+        limits: None.
+    tags: [openai, quota, billing, api]
+
+  - slug: openai-model-does-not-exist
+    title: OpenAI model does not exist or you do not have access
+    summary: The requested OpenAI model is unknown to this key.
+    match:
+      - 'The model `[^`]+` does not exist or you do not have access to it'
+    example: |
+      openai.NotFoundError: Error code: 404 - {'error': {'message': 'The model `gpt-4-32k` does not exist or you do not have access to it.', 'type': 'invalid_request_error', 'code': 'model_not_found'}}
+    cause: The model is retired, misspelled, or needs a verified organization or usage tier.
+    fixes:
+      - title: Pick an available model
+        steps:
+          - List available models with the models endpoint and update the name
+        limits: None.
+    tags: [openai, model, api]
+
+  - slug: openai-v1-migration
+    title: openai.ChatCompletion is no longer supported
+    summary: Code written for the old OpenAI Python library runs on version 1 or later.
+    match:
+      - 'You tried to access openai\.\w+, but this is no longer supported in openai>=1\.0\.0'
+    example: |
+      APIRemovedInV1: You tried to access openai.ChatCompletion, but this is no longer supported in openai>=1.0.0 - see the README at https://github.com/openai/openai-python for the API.
+    cause: Version 1 replaced module-level calls with a client object.
+    fixes:
+      - title: Use the client API
+        steps:
+          - Create client = OpenAI() and call client.chat.completions.create(...)
+          - Or run openai migrate, or pin openai<1 for old code
+        limits: None.
+    tags: [openai, python, migration, sdk]
+
+  - slug: gemini-api-key-invalid
+    title: Gemini API key not valid
+    summary: Google's Gemini API rejected the API key.
+    match:
+      - 'API key not valid\. Please pass a valid API key'
+      - 'API_KEY_INVALID'
+    example: |
+      [400 Bad Request] API key not valid. Please pass a valid API key. [{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"API_KEY_INVALID","domain":"googleapis.com"}]
+    cause: The key is mistyped, deleted, restricted to other APIs, or an old GEMINI_API_KEY or GOOGLE_API_KEY in the environment wins.
+    fixes:
+      - title: Use a working key or sign in
+        steps:
+          - Create a key in Google AI Studio and set GEMINI_API_KEY
+          - Check for a stale GOOGLE_API_KEY, which some tools prefer
+          - In Gemini CLI, you can sign in with a Google account instead of a key
+        limits: None.
+    tags: [gemini, api-key, google, auth]
+
+  - slug: gemini-resource-exhausted
+    title: Gemini RESOURCE_EXHAUSTED quota exceeded
+    summary: Gemini returned 429 because a per-minute or per-day quota was used up.
+    match:
+      - 'RESOURCE_EXHAUSTED'
+      - 'Quota exceeded for metric: generativelanguage\.googleapis\.com'
+    example: |
+      [429 Too Many Requests] You exceeded your current quota. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 15
+      "status": "RESOURCE_EXHAUSTED"
+    cause: Free tier limits are low and counted per model, per minute and per day.
+    fixes:
+      - title: Slow down or switch models
+        steps:
+          - Retry after the delay in the error (retryDelay), with backoff
+          - Use a lighter model, batch requests, or enable billing for higher limits
+        limits: None.
+    tags: [gemini, quota, rate-limit, google]
+
+  - slug: ollama-not-running
+    title: Could not connect to Ollama
+    summary: A client could not reach the local Ollama server on port 11434.
+    match:
+      - 'could not connect to ollama( app|server)?, is it running'
+      - 'ECONNREFUSED (127\.0\.0\.1|::1|localhost):11434'
+    example: |
+      Error: could not connect to ollama app, is it running?
+    cause: The Ollama app or ollama serve is not running, or a container uses localhost instead of the host address.
+    fixes:
+      - title: Start Ollama and use the right host
+        steps:
+          - Start the app or run ollama serve
+          - From Docker, use host.docker.internal:11434 and set OLLAMA_HOST=0.0.0.0 on the host if needed
+        limits: None.
+    tags: [ollama, local-llm, port-11434]
+
+  - slug: ollama-model-not-found
+    title: Ollama model not found, try pulling it first
+    summary: Ollama has no local copy of the requested model.
+    match:
+      - 'model "[^"]+" not found, try pulling it first'
+    example: |
+      Error: model "llama3.2" not found, try pulling it first
+    cause: The model was never pulled, or the name or tag differs.
+    fixes:
+      - title: Pull the model
+        steps:
+          - ollama pull llama3.2, then check names with ollama list
+        limits: Large models need disk space and RAM.
+    tags: [ollama, models, pull]
+
+  - slug: llm-json-in-code-fence
+    title: JSON.parse fails because the model wrapped JSON in a code fence
+    summary: An LLM answered with ```json fences or extra text, so parsing failed.
+    match:
+      - 'Unexpected token ''`'', "```(json)?'
+    example: |
+      SyntaxError: Unexpected token '`', "```json
+      {"na"... is not valid JSON
+    cause: Models often add Markdown around JSON unless the API enforces a schema.
+    fixes:
+      - title: Use structured outputs, or strip fences
+        steps:
+          - Use the provider's structured output or tool calling with a JSON schema
+          - As a fallback, strip a leading ```json and trailing ``` before parsing, and validate with a schema
+        limits: None.
+    tags: [llm, json, structured-output, parsing]
+
+  - slug: hf-tokenizer-no-pad-token
+    title: Tokenizer does not have a padding token
+    summary: A Hugging Face tokenizer was asked to pad but has no pad token set.
+    match:
+      - 'Asking to pad but the tokenizer does not have a padding token'
+    example: |
+      ValueError: Asking to pad but the tokenizer does not have a padding token. Please select a token to use as `pad_token` `(tokenizer.pad_token = tokenizer.eos_token e.g.)` or add a new pad token via `tokenizer.add_special_tokens({'pad_token': '[PAD]'})`.
+    cause: Many decoder models (GPT-2, Llama) ship without a pad token.
+    fixes:
+      - title: Set a pad token
+        steps:
+          - Set tokenizer.pad_token = tokenizer.eos_token, and model.config.pad_token_id to match
+        limits: None.
+    tags: [huggingface, transformers, tokenizer, padding]
+
+  - slug: hf-trust-remote-code
+    title: Model requires trust_remote_code
+    summary: A Hugging Face model needs custom code from its repository to load.
+    match:
+      - 'requires you to execute (the configuration file|custom code)'
+      - 'Please pass the argument `trust_remote_code=True`'
+    example: |
+      ValueError: Loading microsoft/phi-1_5 requires you to execute the configuration file in that repo on your local machine. Make sure you have read the code there to avoid malicious use, then set the option `trust_remote_code=True` to remove this error.
+    cause: The model architecture is defined in Python files inside the repo, not in transformers.
+    fixes:
+      - title: Review the code, then allow it, or upgrade
+        steps:
+          - Read the repo's Python files, then pass trust_remote_code=True and pin a revision
+          - Upgrading transformers often adds native support so the flag is not needed
+        limits: Running remote code is a security risk.
+    tags: [huggingface, transformers, trust-remote-code]
+
+  - slug: hf-cannot-connect-offline
+    title: We couldn't connect to huggingface.co
+    summary: transformers could not download a model and found no cached copy.
+    match:
+      - 'We couldn''t connect to ''https://huggingface\.co'' to load (this file|the files)'
+    example: |
+      OSError: We couldn't connect to 'https://huggingface.co' to load this file, couldn't find it in the cached files and it looks like bert-base-uncased is not the path to a directory containing a file named config.json.
+    cause: No internet, a proxy or firewall, or HF_HUB_OFFLINE is set without the model cached.
+    fixes:
+      - title: Download once, then run offline
+        steps:
+          - Download with huggingface-cli download <model> on a connected machine, then copy the cache (HF_HOME)
+          - Set HF_HUB_OFFLINE=1 only after the files are cached
+        limits: None.
+    tags: [huggingface, offline, cache, download]
+
+  - slug: hf-sequence-too-long
+    title: Token indices sequence length is longer than the maximum
+    summary: Input text has more tokens than the model can take.
+    match:
+      - 'Token indices sequence length is longer than the specified maximum sequence length for this model'
+    example: |
+      Token indices sequence length is longer than the specified maximum sequence length for this model (1024 > 512). Running this sequence through the model will result in indexing errors
+    cause: The text was tokenized without truncation.
+    fixes:
+      - title: Truncate or chunk
+        steps:
+          - Pass truncation=True and max_length to the tokenizer
+          - Or split long text into overlapping chunks
+        limits: Truncation drops text.
+    tags: [huggingface, tokenizer, truncation, max-length]
+
+  - slug: langchain-deprecation
+    title: LangChainDeprecationWarning class was deprecated
+    summary: LangChain moved or replaced a class the code imports.
+    match:
+      - 'LangChainDeprecationWarning: The (class|method|function) `[^`]+` was deprecated in LangChain'
+    example: |
+      LangChainDeprecationWarning: The class `ChatOpenAI` was deprecated in LangChain 0.0.10 and will be removed in 1.0. An updated version of the class exists in the :class:`~langchain-openai package and should be used instead.
+    cause: Integrations moved to separate packages (langchain-openai, langchain-community), and chains moved to newer APIs.
+    fixes:
+      - title: Import from the new package
+        steps:
+          - Install the named package, for example pip install langchain-openai, and update the import
+        limits: None.
+    tags: [langchain, deprecation, python]
+
+  - slug: vector-dimension-mismatch
+    title: Vector dimension does not match the index
+    summary: Embeddings have a different length than the vector index expects.
+    match:
+      - 'Vector dimension \d+ does not match the dimension of the index \d+'
+      - 'expected \d+ dimensions, not \d+'
+    example: |
+      PineconeApiException: (400) Reason: Bad Request. Vector dimension 1536 does not match the dimension of the index 768
+    cause: The index was built with one embedding model and queries use another.
+    fixes:
+      - title: Use one embedding model per index
+        steps:
+          - Embed with the model the index was built for, or create a new index with the new dimension and re-embed
+        limits: Re-embedding a large corpus costs time and money.
+    tags: [embeddings, vector-db, pinecone, pgvector]
+
+  - slug: chroma-sqlite-too-old
+    title: Chroma requires sqlite3 3.35 or newer
+    summary: ChromaDB refuses to start because the Python sqlite3 library is old.
+    match:
+      - 'Your system has an unsupported version of sqlite3\. Chroma requires sqlite3 >= 3\.35\.0'
+    example: |
+      RuntimeError: Your system has an unsupported version of sqlite3. Chroma requires sqlite3 >= 3.35.0.
+    cause: The Python build links an old system SQLite, common on older Linux images.
+    fixes:
+      - title: Use a newer SQLite
+        steps:
+          - Use a newer Python or base image
+          - Or pip install pysqlite3-binary and swap it in for sqlite3 before importing chromadb
+        limits: The swap is a workaround.
+    tags: [chromadb, sqlite, vector-db, python]
+
+  - slug: codex-stream-disconnected
+    title: Codex stream disconnected before completion
+    summary: The Codex CLI lost the model response stream.
+    match:
+      - 'stream disconnected before completion'
+    example: |
+      ■ stream error: stream disconnected before completion: Transport error: error decoding response body; retrying 1/5 in 205ms…
+    cause: Network drops, VPNs or proxies that cut long streams, or a provider-side issue.
+    fixes:
+      - title: Retry and check the network path
+        steps:
+          - Codex retries by itself; if it keeps failing, check VPN or proxy settings and try again later
+          - Update the CLI to the latest version
+        limits: None.
+    tags: [codex, network, stream]
+
+  - slug: agent-context-window-full
+    title: Agent conversation is too long, context limit reached
+    summary: A coding agent stops or forgets earlier work because the conversation filled its context window.
+    match:
+      - 'Context (window|limit) (reached|exceeded|is full)'
+      - 'Prompt is too long'
+    example: |
+      Prompt is too long
+    cause: Large files, long logs and many turns use up the model's context.
+    fixes:
+      - title: Compact or start fresh
+        steps:
+          - Use the agent's compact command (/compact in Claude Code and Codex, /compress in Gemini CLI) or start a new session with a short summary
+          - Ask for targeted reads (line ranges, grep) instead of whole files and logs
+        limits: Compaction loses detail.
+    tags: [claude-code, codex, gemini-cli, context, compact]
+
+  - slug: agent-permission-denied-tool
+    title: Agent tool call was denied or needs approval
+    summary: The agent's sandbox or permission settings blocked a command.
+    match:
+      - 'Interactive approval is unavailable in exec mode'
+      - 'sandbox (denied|blocked) (the )?command'
+    example: |
+      Interactive approval is unavailable in exec mode
+    cause: Headless runs cannot ask for approval, so tools that need it are refused.
+    fixes:
+      - title: Allow the tool up front
+        steps:
+          - Add the command or tool to the allow list in the agent's settings, or pick a sandbox or approval mode that allows it
+          - Keep broad bypass modes for throwaway environments
+        limits: Wider permissions mean more risk.
+    tags: [codex, claude-code, permissions, sandbox, headless]
+
+  - slug: gemini-cli-auth-method
+    title: Gemini CLI please set an auth method
+    summary: Gemini CLI started without sign-in or an API key.
+    match:
+      - 'Please set an Auth method in your [^ ]+settings\.json'
+    example: |
+      Please set an Auth method in your /Users/dev/.gemini/settings.json or specify one of the following environment variables before running: GEMINI_API_KEY, GOOGLE_GENAI_USE_VERTEXAI, GOOGLE_GENAI_USE_GCA
+    cause: Headless runs cannot show the sign-in prompt, and no key is set.
+    fixes:
+      - title: Sign in once or set a key
+        steps:
+          - Run gemini interactively once and sign in with Google
+          - Or set GEMINI_API_KEY for scripts and CI
+        limits: None.
+    tags: [gemini-cli, auth, api-key, headless]
+
+  - slug: codex-not-trusted-directory
+    title: Codex not inside a trusted directory
+    summary: codex exec refused to run outside a git repository or trusted folder.
+    match:
+      - 'Not inside a trusted directory and --skip-git-repo-check was not specified'
+    example: |
+      Not inside a trusted directory and --skip-git-repo-check was not specified.
+    cause: Codex expects a git repository so changes can be reviewed and undone.
+    fixes:
+      - title: Run in a repository, or opt out on purpose
+        steps:
+          - Run git init in the folder, or mark it trusted in Codex
+          - For throwaway folders, pass --skip-git-repo-check
+        limits: Without git, Codex changes are harder to undo.
+    tags: [codex, git, trust, headless]
+
+  - slug: hf-not-a-valid-model-identifier
+    title: Hugging Face model is not a local folder or a valid model identifier
+    summary: from_pretrained found the model neither as a folder on disk nor as a repository on the Hub.
+    match:
+      - 'is not a local folder and is not a valid model identifier'
+      - 'does not appear to have a file named (config\.json|pytorch_model\.bin|model\.safetensors|tokenizer_config\.json)'
+    example: |
+      OSError: my-bert-ner is not a local folder and is not a valid model identifier listed on 'https://huggingface.co/models'
+    cause: The name is not a folder that exists from the current working directory, and not a repository ID on the Hub. Common reasons are a typo or a missing organization in the ID (google-bert/bert-base-uncased), a relative path run from another folder, a folder without config.json because the model was saved or downloaded only in part, and a private or gated repository used without a token.
+    fixes:
+      - title: Point it at the right folder or repository
+        steps:
+          - For a local model, pass the path of the folder that contains config.json, as an absolute path or one built from the script's own folder
+          - Save models with model.save_pretrained(folder) and tokenizer.save_pretrained(folder), so the folder has every file from_pretrained reads
+          - For a Hub model, copy the full repository ID, with its organization, from the model's page on huggingface.co
+          - For a private or gated model, log in with hf auth login (huggingface-cli login in older versions) or pass token= to from_pretrained
+        limits: None.
+    tags: [huggingface, transformers, from_pretrained, model-id]

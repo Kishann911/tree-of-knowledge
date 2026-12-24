@@ -1,0 +1,435 @@
+namespace: gotcha/js
+area: Removed and changed APIs
+cards:
+  - slug: gotcha-react19-dom-render
+    kind: gotcha
+    title: ReactDOM.render was removed in React 19
+    summary: ReactDOM.render, hydrate and unmountComponentAtNode no longer exist in react-dom 19.
+    files: ['\.[cm]?[jt]sx?$']
+    code:
+      - '\bReactDOM\.(?:render|hydrate|unmountComponentAtNode)\s*\('
+      - 'import\s*\{[^}]*\b(?:render|hydrate|unmountComponentAtNode)\b[^}]*\}\s*from\s*[''"]react-dom[''"]'
+    example: ReactDOM.render(<App />, document.getElementById("root"));
+    ok:
+      - createRoot(document.getElementById("root")).render(<App />);
+      - import { createPortal } from "react-dom";
+    applies_if: { all: [{ dep: { name: react-dom, range: '>=19' } }] }
+    cause: React 18 replaced them with the root API and React 19 deleted the old functions.
+    fixes:
+      - title: Use the root API from react-dom/client
+        steps:
+          - 'Replace the import with: import { createRoot } from "react-dom/client"'
+          - 'Render with: createRoot(container).render(<App />)'
+          - 'For server-rendered pages use hydrateRoot(container, <App />), and to unmount keep the root and call root.unmount()'
+    tags: [react, react-dom, render, createroot, react-19]
+    refs: [https://react.dev/blog/2024/04/25/react-19-upgrade-guide]
+
+  - slug: gotcha-react19-finddomnode
+    kind: gotcha
+    title: findDOMNode was removed in React 19
+    summary: react-dom 19 has no findDOMNode, so calling it throws.
+    files: ['\.[cm]?[jt]sx?$']
+    code:
+      - '\bReactDOM\.findDOMNode\s*\('
+      - 'import\s*\{[^}]*\bfindDOMNode\b[^}]*\}\s*from\s*[''"]react-dom[''"]'
+    example: const node = ReactDOM.findDOMNode(this);
+    ok: const node = ref.current;
+    applies_if: { all: [{ dep: { name: react-dom, range: '>=19' } }] }
+    cause: It broke component encapsulation, and React 19 deleted it after a long deprecation.
+    fixes:
+      - title: Use a ref on the element
+        steps:
+          - Create a ref with useRef, or createRef in a class, and pass it to the DOM element with ref={ref}
+          - Read the element from ref.current
+        limits: If a library calls findDOMNode, update that library.
+    tags: [react, react-dom, finddomnode, ref, react-19]
+    refs: [https://react.dev/blog/2024/04/25/react-19-upgrade-guide]
+
+  - slug: gotcha-react19-function-defaultprops
+    kind: gotcha
+    title: React 19 ignores defaultProps and propTypes on function components
+    summary: A function component used in JSX no longer gets its default props, so they arrive as undefined. Nothing is printed.
+    files: ['\.[cm]?[jt]sx?$']
+    code: ['^[A-Z]\w*\.(?:defaultProps|propTypes)\s*=']
+    example: 'Button.defaultProps = { size: "md" };'
+    ok: 'function Button({ size = "md" }) {'
+    applies_if: { all: [{ dep: { name: react, range: '>=19' } }] }
+    cause: React 19 removed propTypes checks, and the new JSX transform it requires skips defaultProps for functions.
+    fixes:
+      - title: Use default parameters and TypeScript types
+        steps:
+          - 'Give the default in the function: function Button({ size = "md" }) { ... }'
+          - Describe the props with TypeScript, or validate them yourself, instead of propTypes
+        limits: Class components still support defaultProps, so nothing changes for them.
+    tags: [react, defaultprops, proptypes, react-19]
+    refs: [https://react.dev/blog/2024/04/25/react-19-upgrade-guide]
+
+  - slug: gotcha-express5-wildcard
+    kind: gotcha
+    title: Express 5 needs a name for a wildcard route
+    summary: A path such as '*' or '/api/*' throws "Missing parameter name" when the route is added.
+    files: ['\.[cm]?[jt]s$']
+    code: ['\.(?:all|delete|get|options|patch|post|put|use)\(\s*[''"`](?:[^''"`\n]*/)?\*[''"`]']
+    example:
+      - app.get("*", (req, res) => res.sendFile(index));
+      - app.use('/api/*', auth);
+    ok: 'app.get("/{*splat}", (req, res) => res.sendFile(index));'
+    applies_if: { all: [{ dep: { name: express, range: '>=5' } }] }
+    cause: Express 5 uses a newer path-to-regexp, where every wildcard has a name.
+    fixes:
+      - title: Name the wildcard
+        steps:
+          - 'Write /{*splat} to match every path including /, or /*splat to match every path except /'
+          - 'Under a prefix write /api/*splat. The matched parts are in req.params.splat as an array'
+    tags: [express, wildcard, route, path-to-regexp, express-5]
+    refs: [https://expressjs.com/en/guide/migrating-5.html]
+
+  - slug: gotcha-express5-removed-methods
+    kind: gotcha
+    title: Express 5 removed app.del, req.param() and res.json(body, status)
+    summary: These Express 4 forms no longer exist or no longer set the status.
+    files: ['\.[cm]?[jt]s$']
+    code:
+      - '\bapp\.del\('
+      - '\breq\.param\('
+      - '\bres\.(?:json|jsonp|send)\([^()\n]*,\s*[1-5]\d\d\s*\)'
+    example:
+      - 'app.del("/user/:id", remove);'
+      - 'res.json({ error: "Not found" }, 404);'
+    ok:
+      - 'app.delete("/user/:id", remove);'
+      - 'res.status(404).json({ error: "Not found" });'
+    applies_if: { all: [{ dep: { name: express, range: '>=5' } }] }
+    cause: They were deprecated in Express 4 and removed in Express 5.
+    fixes:
+      - title: Use the current forms
+        steps:
+          - app.del(path, fn) becomes app.delete(path, fn)
+          - req.param("id") becomes req.params.id, req.body.id or req.query.id
+          - res.json(body, 404) and res.send(body, 404) become res.status(404).json(body) and res.status(404).send(body)
+    tags: [express, removed, status, express-5]
+    refs: [https://expressjs.com/en/guide/migrating-5.html]
+
+  - slug: gotcha-express5-req-query-assign
+    kind: gotcha
+    title: Assigning to req.query fails in Express 5
+    summary: req.query is a getter in Express 5, so assigning to it throws in a module and does nothing elsewhere.
+    files: ['\.[cm]?[jt]s$']
+    code: ['\breq\.query\s*=(?!=)']
+    example: 'req.query = sanitize(req.query);'
+    ok: 'if (req.query === other) next();'
+    applies_if: { all: [{ dep: { name: express, range: '>=5' } }] }
+    cause: Express 5 made req.query a getter without a setter.
+    fixes:
+      - title: Keep the changed query somewhere else
+        steps:
+          - 'Store it under your own name, such as res.locals.query = sanitize(req.query), and read it from there'
+        limits: Middleware that assigns to req.query must be updated too.
+    tags: [express, query, middleware, getter, express-5]
+    refs: [https://expressjs.com/en/guide/migrating-5.html]
+
+  - slug: gotcha-tailwind4-directives
+    kind: gotcha
+    title: Tailwind CSS 4 replaced the @tailwind directives
+    summary: In Tailwind 4 the stylesheet starts with one import instead of three @tailwind lines.
+    files: ['\.(?:css|pcss|postcss|scss)$']
+    code: ['^\s*@tailwind\s+(?:base|components)\b']
+    example: "@tailwind base;\n@tailwind components;\n@tailwind utilities;"
+    ok: '@import "tailwindcss";'
+    applies_if: { all: [{ dep: { name: tailwindcss, range: '>=4' } }] }
+    cause: Tailwind 4 is configured in CSS and loaded with a normal import.
+    fixes:
+      - title: Import Tailwind
+        steps:
+          - 'Replace the three @tailwind lines with: @import "tailwindcss";'
+          - Move theme values from tailwind.config.js into an @theme block, or load the old file with @config "./tailwind.config.js"
+    tags: [tailwind, tailwindcss, css, directives, tailwind-4]
+    refs: [https://tailwindcss.com/docs/upgrade-guide]
+
+  - slug: gotcha-tailwind4-postcss-plugin
+    kind: gotcha
+    title: Tailwind CSS 4 moved its PostCSS plugin to @tailwindcss/postcss
+    summary: Using tailwindcss itself as a PostCSS plugin throws in Tailwind 4.
+    files: ['(?:^|/)postcss\.config\.[cm]?[jt]s$', '(?:^|/)\.postcssrc(?:\.\w+)?$']
+    code:
+      - '(?:^|[\s{,])[''"]?tailwindcss[''"]?\s*:\s*\{'
+      - 'require\([''"]tailwindcss[''"]\)'
+      - 'plugins\s*:\s*\[\s*[''"]tailwindcss[''"]'
+      - 'from\s+[''"]tailwindcss[''"]'
+    example: 'module.exports = { plugins: { tailwindcss: {}, autoprefixer: {} } };'
+    ok: 'export default { plugins: { "@tailwindcss/postcss": {} } };'
+    applies_if: { all: [{ dep: { name: tailwindcss, range: '>=4' } }] }
+    cause: The plugin became its own package in Tailwind 4.
+    fixes:
+      - title: Use the new plugin package
+        steps:
+          - npm install -D @tailwindcss/postcss
+          - 'Set plugins: { "@tailwindcss/postcss": {} }, and remove autoprefixer and postcss-import, which are built in now'
+        limits: With Vite, use the @tailwindcss/vite plugin instead of PostCSS.
+    tags: [tailwind, tailwindcss, postcss, plugin, tailwind-4]
+    refs: [https://tailwindcss.com/docs/upgrade-guide]
+
+  - slug: gotcha-next15-async-request-apis
+    kind: gotcha
+    title: cookies() and headers() are async since Next.js 15
+    summary: They return a promise, so calling a method on the result without await fails.
+    files: ['\.[jt]sx?$']
+    code: ['(?:^|[^.\w])(?:cookies|headers|draftMode)\(\)\.\w']
+    example: const token = cookies().get("token");
+    ok: const token = (await cookies()).get("token");
+    applies_if: { all: [{ dep: { name: next, range: '>=15' } }] }
+    cause: Next.js 15 made the request APIs asynchronous. Version 16 removed the temporary synchronous access.
+    fixes:
+      - title: Await the call
+        steps:
+          - Make the function async and write const store = await cookies(), then store.get("token")
+          - params and searchParams in pages, layouts and route handlers are promises too, so await them as well
+        limits: In a client component, read a promise prop with React's use().
+    tags: [nextjs, cookies, headers, async, next-15]
+    refs: [https://nextjs.org/docs/app/guides/upgrading/version-15]
+
+  - slug: gotcha-next-app-router-userouter
+    kind: gotcha
+    title: The App Router needs useRouter from next/navigation
+    summary: Inside the app folder, useRouter from next/router throws "NextRouter was not mounted".
+    files: ['(?:^|/)app/(?:.*/)?[^/]+\.[jt]sx?$']
+    code: ['from\s+[''"]next/router[''"]']
+    example: import { useRouter } from "next/router";
+    ok: import { useRouter } from "next/navigation";
+    applies_if: { all: [{ dep: { name: next, range: '>=13' } }] }
+    cause: next/router belongs to the Pages Router. The App Router has its own hooks.
+    fixes:
+      - title: Import from next/navigation
+        steps:
+          - 'Use: import { useRouter, usePathname, useSearchParams } from "next/navigation"'
+          - router.pathname becomes usePathname(), and router.query becomes useSearchParams() or useParams()
+          - Add "use client" at the top of the file, because these hooks run in client components
+        limits: Files under pages/ still use next/router.
+    tags: [nextjs, userouter, app-router, navigation]
+    refs: [https://nextjs.org/docs/messages/next-router-not-mounted]
+
+  - slug: gotcha-next-app-getserversideprops
+    kind: gotcha
+    title: getServerSideProps and getStaticProps do nothing in the App Router
+    summary: Next.js does not run them for files in the app folder, so the page gets no data.
+    files: ['(?:^|/)app/(?:.*/)?(?:page|layout|template)\.[jt]sx?$']
+    code: ['\bexport\s+(?:async\s+)?(?:function|const)\s+(?:getServerSideProps|getStaticProps|getStaticPaths|getInitialProps)\b']
+    example: export async function getServerSideProps() {
+    ok: export default async function Page() {
+    applies_if: { all: [{ dep: { name: next, range: '>=13' } }] }
+    cause: They belong to the Pages Router. App Router pages are server components that fetch data themselves.
+    fixes:
+      - title: Fetch in the page component
+        steps:
+          - 'Make the page async and fetch in it: export default async function Page() { const data = await getData(); ... }'
+          - Use generateStaticParams instead of getStaticPaths
+        limits: Files under pages/ still use these functions.
+    tags: [nextjs, getserversideprops, getstaticprops, app-router]
+    refs: [https://nextjs.org/docs/app/guides/migrating/app-router-migration]
+
+  - slug: gotcha-react-router6-switch
+    kind: gotcha
+    title: React Router 6 removed Switch, Redirect and useHistory
+    summary: These exports do not exist in react-router-dom 6 and later.
+    files: ['\.[cm]?[jt]sx?$']
+    code: ['import\s*\{[^}]*\b(?:Switch|Redirect|useHistory|useRouteMatch|withRouter)\b[^}]*\}\s*from\s*[''"]react-router(?:-dom)?[''"]']
+    example: import { BrowserRouter, Switch, Route } from "react-router-dom";
+    ok: import { BrowserRouter, Routes, Route, useNavigate } from "react-router-dom";
+    applies_if: { all: [{ dep: { name: react-router-dom, range: '>=6' } }] }
+    cause: Version 6 replaced the version 5 API.
+    fixes:
+      - title: Use the version 6 names
+        steps:
+          - '<Switch> becomes <Routes>, and <Route component={Home}> becomes <Route element={<Home />}>'
+          - '<Redirect to="/x" /> becomes <Navigate to="/x" replace />'
+          - 'history.push("/x") from useHistory becomes navigate("/x") from useNavigate'
+    tags: [react-router, switch, usehistory, redirect, react-router-6]
+    refs: [https://reactrouter.com/6.30.1/upgrading/v5]
+
+  - slug: gotcha-tanstack-query5-cachetime
+    kind: gotcha
+    title: TanStack Query 5 renamed cacheTime to gcTime
+    summary: Version 5 ignores cacheTime without an error, so the default of 5 minutes is used.
+    files: ['\.[cm]?[jt]sx?$']
+    code: ['\bcacheTime\s*:']
+    example: 'useQuery({ queryKey: ["todos"], queryFn, cacheTime: 60_000 });'
+    ok: 'useQuery({ queryKey: ["todos"], queryFn, gcTime: 60_000 });'
+    applies_if: { all: [{ dep: { name: '@tanstack/react-query', range: '>=5' } }] }
+    cause: The option was renamed because it sets when unused data is garbage collected.
+    fixes:
+      - title: Rename the option
+        steps:
+          - 'Write gcTime instead of cacheTime. The value is still in milliseconds'
+    tags: [react-query, tanstack, cachetime, gctime]
+    refs: [https://tanstack.com/query/latest/docs/framework/react/guides/migrating-to-v5]
+
+  - slug: gotcha-tanstack-query5-object-form
+    kind: gotcha
+    title: TanStack Query 5 takes a single object
+    summary: The form useQuery(key, fn, options) was removed, so the call throws or does nothing useful.
+    files: ['\.[cm]?[jt]sx?$']
+    code: ['\buse(?:Infinite)?Query\(\s*\[']
+    example: const q = useQuery(["todos"], fetchTodos);
+    ok: 'const q = useQuery({ queryKey: ["todos"], queryFn: fetchTodos });'
+    applies_if: { all: [{ dep: { name: '@tanstack/react-query', range: '>=5' } }] }
+    cause: Version 5 keeps only the form with one object.
+    fixes:
+      - title: Pass one object
+        steps:
+          - 'Write useQuery({ queryKey: ["todos"], queryFn: fetchTodos, ...options })'
+          - 'useMutation(fn) becomes useMutation({ mutationFn: fn })'
+          - 'invalidateQueries(["todos"]) becomes invalidateQueries({ queryKey: ["todos"] })'
+    tags: [react-query, tanstack, usequery, object]
+    refs: [https://tanstack.com/query/latest/docs/framework/react/guides/migrating-to-v5]
+
+  - slug: gotcha-mongoose7-callbacks
+    kind: gotcha
+    title: Mongoose 7 no longer accepts callbacks
+    summary: Queries, save and other model functions return promises only. Passing a callback throws.
+    files: ['\.[cm]?[jt]s$']
+    code: ['\.(?:save|exec|find|findOne|findById|findOneAndUpdate|findByIdAndUpdate|updateOne|deleteOne|countDocuments)\([^;{}]{0,80}(?:\{[^{}]{0,80}\}\s*,\s*)?(?:function\s*\(\s*err\w*|\(\s*err\w*\s*(?:,\s*\w+\s*)?\)\s*=>)']
+    example:
+      - 'User.findOne({ email }, (err, user) => {'
+      - 'user.save(function (err) {'
+    ok:
+      - 'const user = await User.findOne({ email });'
+      - 'list.find((item) => item.id === id);'
+    applies_if: { all: [{ dep: { name: mongoose, range: '>=7' } }] }
+    cause: Callback support was removed in Mongoose 7.
+    fixes:
+      - title: Use async and await
+        steps:
+          - 'Write const user = await User.findOne({ email }) inside an async function'
+          - Handle errors with try and catch, or .catch(), instead of the err argument
+    tags: [mongoose, mongodb, callback, promise]
+    refs: [https://mongoosejs.com/docs/migrating_to_7.html]
+
+  - slug: gotcha-zod4-error-options
+    kind: gotcha
+    title: Zod 4 dropped required_error and invalid_type_error
+    summary: Zod 4 ignores both options, so users see the default message instead of yours.
+    files: ['\.[cm]?[jt]sx?$']
+    code: ['\b(?:required_error|invalid_type_error)\s*:']
+    example: 'z.string({ required_error: "Name is required" })'
+    ok: 'z.string({ error: "Name is required" })'
+    applies_if: { all: [{ dep: { name: zod, range: '>=4' } }] }
+    cause: Zod 4 has one error option for every message.
+    fixes:
+      - title: Use the error option
+        steps:
+          - 'For one message: z.string({ error: "Name is required" })'
+          - 'To tell the cases apart: z.string({ error: (issue) => issue.input === undefined ? "Name is required" : "Name must be text" })'
+    tags: [zod, validation, error-message, zod-4]
+    refs: [https://zod.dev/v4/changelog]
+
+  - slug: gotcha-eslint9-eslintrc
+    kind: gotcha
+    title: ESLint 9 ignores .eslintrc files
+    summary: ESLint 9 reads eslint.config.js. With only an .eslintrc file it stops with an error.
+    files: ['(?:^|/)\.eslintrc(?:\.\w+)?$']
+    code: ['[''"]?\b(?:extends|rules|env|plugins|parser|root)\b[''"]?\s*:']
+    example: '{ "extends": "eslint:recommended" }'
+    ok: 'module.exports = {};'
+    applies_if: { all: [{ dep: { name: eslint, range: '>=9' } }] }
+    cause: The flat config format became the default in ESLint 9.
+    fixes:
+      - title: Write a flat config
+        steps:
+          - 'Create eslint.config.mjs that exports an array: import js from "@eslint/js"; export default [js.configs.recommended, { rules: {} }];'
+          - To convert an existing file, run npx @eslint/migrate-config .eslintrc.json
+        limits: Plugins and shared configs must support flat config.
+    tags: [eslint, eslintrc, flat-config, eslint-9]
+    refs: [https://eslint.org/docs/latest/use/configure/migration-guide]
+
+  - slug: gotcha-node22-import-assert
+    kind: gotcha
+    title: Node.js 22 needs "with" instead of "assert" for JSON imports
+    summary: The assert form of import attributes is a syntax error in Node.js 22 and later.
+    files: ['\.[cm]?[jt]s$']
+    code: ['\bfrom\s*[''"][^''"\n]+[''"]\s*assert\s*\{']
+    example: 'import data from "./data.json" assert { type: "json" };'
+    ok: 'import data from "./data.json" with { type: "json" };'
+    applies_if: { all: [{ runtime: { name: node, range: '>=22' } }] }
+    cause: The proposal changed the keyword, and V8 removed the old one.
+    fixes:
+      - title: Use the with keyword
+        steps:
+          - 'Write import data from "./data.json" with { type: "json" }'
+        limits: Node.js before 18.20 supports only assert.
+    tags: [node, import-attributes, json, assert, with]
+    refs: [https://nodejs.org/api/esm.html]
+
+  - slug: gotcha-openai-node4-configuration
+    kind: gotcha
+    title: The openai package for Node.js removed Configuration and OpenAIApi
+    summary: Both exports are gone since version 4, so new Configuration() throws.
+    files: ['\.[cm]?[jt]sx?$']
+    code: ['\bnew\s+(?:Configuration|OpenAIApi)\s*\(']
+    example: 'const openai = new OpenAIApi(new Configuration({ apiKey }));'
+    ok: 'const openai = new OpenAI({ apiKey });'
+    applies_if: { all: [{ dep: { name: openai, range: '>=4' } }] }
+    cause: Version 4 is a rewrite with one client class.
+    fixes:
+      - title: Use the OpenAI class
+        steps:
+          - 'import OpenAI from "openai"; const openai = new OpenAI({ apiKey });'
+          - 'openai.createChatCompletion(...) becomes openai.chat.completions.create(...), and the result is no longer under .data'
+    tags: [openai, configuration, openaiapi, sdk]
+    refs: [https://github.com/openai/openai-node/discussions/217]
+
+  - slug: gotcha-rtk2-extrareducers-object
+    kind: gotcha
+    title: Redux Toolkit 2 removed the object form of extraReducers
+    summary: createSlice throws when extraReducers is an object. Only the builder function works.
+    files: ['\.[cm]?[jt]sx?$']
+    code: ['\bextraReducers\s*:\s*\{']
+    example: 'extraReducers: { [fetchUser.fulfilled]: (state, action) => {} },'
+    ok: 'extraReducers: (builder) => { builder.addCase(fetchUser.fulfilled, (state, action) => {}); },'
+    applies_if: { all: [{ dep: { name: '@reduxjs/toolkit', range: '>=2' } }] }
+    cause: The object form was deprecated in version 1.9 and removed in version 2.
+    fixes:
+      - title: Use the builder function
+        steps:
+          - 'Write extraReducers: (builder) => { builder.addCase(fetchUser.fulfilled, (state, action) => { ... }) }'
+          - createReducer takes a builder function in the same way
+    tags: [redux, redux-toolkit, extrareducers, createslice]
+    refs: [https://redux-toolkit.js.org/usage/migrating-rtk-2]
+
+  - slug: gotcha-vue3-global-api
+    kind: gotcha
+    title: Vue 3 has no new Vue() and no global Vue.use or Vue.component
+    summary: These Vue 2 calls fail in Vue 3, where each app is created with createApp.
+    files: ['\.(?:[cm]?[jt]s|vue)$']
+    code: ['\bnew\s+Vue\s*\(', '\bVue\.(?:component|directive|filter|mixin|set|use)\s*\(']
+    example: 'new Vue({ render: (h) => h(App) }).$mount("#app");'
+    ok: 'createApp(App).use(router).mount("#app");'
+    applies_if: { all: [{ dep: { name: vue, range: '>=3' } }] }
+    cause: Vue 3 moved global configuration to the app instance.
+    fixes:
+      - title: Create the app with createApp
+        steps:
+          - 'import { createApp } from "vue"; const app = createApp(App); app.use(router); app.mount("#app");'
+          - Vue.component, Vue.directive and Vue.mixin become app.component, app.directive and app.mixin
+          - Vue.set is not needed, because assignments are reactive. Filters were removed, so use a function
+    tags: [vue, createapp, vue-3, global-api]
+    refs: [https://v3-migration.vuejs.org/breaking-changes/global-api.html]
+
+  - slug: gotcha-jest30-matcher-aliases
+    kind: gotcha
+    title: Jest 30 removed matcher aliases such as toBeCalled
+    summary: The short aliases no longer exist, so the assertion throws "is not a function".
+    files: ['\.[cm]?[jt]sx?$']
+    code: ['\)\.(?:not\.)?(?:toBeCalled(?:Times|With)?|lastCalledWith|nthCalledWith|toReturn(?:Times|With)?|lastReturnedWith|nthReturnedWith|toThrowError)\(']
+    example: expect(save).toBeCalledWith("a");
+    ok: expect(save).toHaveBeenCalledWith("a");
+    applies_if: { all: [{ dep: { name: jest, range: '>=30' } }] }
+    cause: The aliases were deprecated for years and removed in Jest 30.
+    fixes:
+      - title: Use the full matcher names
+        steps:
+          - toBeCalled, toBeCalledTimes and toBeCalledWith become toHaveBeenCalled, toHaveBeenCalledTimes and toHaveBeenCalledWith
+          - lastCalledWith and nthCalledWith become toHaveBeenLastCalledWith and toHaveBeenNthCalledWith
+          - toReturn and toReturnWith become toHaveReturned and toHaveReturnedWith, and toThrowError becomes toThrow
+        limits: Vitest still has some of these aliases.
+    tags: [jest, matcher, tobecalled, tothrowerror, jest-30]
+    refs: [https://jestjs.io/docs/upgrading-to-jest30]

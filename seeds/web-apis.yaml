@@ -1,0 +1,567 @@
+namespace: tool/web-apis
+area: Web APIs and auth
+cards:
+  - slug: oauth-invalid-grant
+    title: OAuth invalid_grant
+    summary: The authorization server rejected a code or refresh token.
+    match:
+      - '"error":\s*"invalid_grant"'
+      - 'invalid_grant'
+    example: |
+      {"error": "invalid_grant", "error_description": "Bad Request"}
+    cause: The authorization code was already used or expired, the redirect URI differs from the first request, the refresh token was revoked or expired, or the server clock is off.
+    fixes:
+      - title: Use codes once, keep tokens fresh
+        steps:
+          - Exchange each code once and quickly, with the same redirect_uri
+          - When a refresh token fails, send the user through sign-in again
+          - Check the server clock is synced
+        limits: Google test-mode apps issue refresh tokens that expire after 7 days.
+    tags: [oauth, invalid-grant, refresh-token, auth]
+
+  - slug: oauth-invalid-client
+    title: OAuth invalid_client
+    summary: The authorization server did not accept the client id or secret.
+    match:
+      - '"error":\s*"invalid_client"'
+    example: |
+      {"error": "invalid_client", "error_description": "The OAuth client was not found."}
+    cause: The client id or secret is wrong, from another project, or sent the wrong way (body vs basic auth).
+    fixes:
+      - title: Check credentials and how they are sent
+        steps:
+          - Copy the id and secret again from the provider console, and check the environment variables in each deploy
+          - Use the client authentication method the provider expects
+        limits: None.
+    tags: [oauth, client-secret, auth]
+
+  - slug: google-oauth-unverified-app
+    title: Google OAuth Error 403 access_denied, app not verified
+    summary: Google blocked sign-in because the app is in testing and the user is not a test user.
+    match:
+      - 'has not completed the Google verification process'
+      - 'Error 403: access_denied'
+    example: |
+      Access blocked: my-app has not completed the Google verification process
+      Error 403: access_denied
+    cause: The OAuth consent screen is in Testing mode, which only allows listed test users.
+    fixes:
+      - title: Add test users or publish
+        steps:
+          - Add the account under OAuth consent screen, Test users
+          - Publish the app when ready; sensitive scopes need verification
+        limits: None.
+    tags: [google, oauth, consent-screen, auth]
+
+  - slug: google-oauth-org-internal
+    title: Google OAuth Error 403 org_internal
+    summary: The OAuth app is limited to one Google Workspace organization.
+    match:
+      - 'Error 403: org_internal'
+    example: |
+      Access blocked: my-app can only be used within its organization
+      Error 403: org_internal
+    cause: The consent screen user type is Internal.
+    fixes:
+      - title: Make it external
+        steps:
+          - Change the user type to External on the OAuth consent screen
+        limits: None.
+    tags: [google, oauth, workspace]
+
+  - slug: authjs-missing-secret
+    title: Auth.js or NextAuth missing secret
+    summary: Auth.js needs a secret to sign tokens and cookies.
+    match:
+      - '\[next-auth\]\[error\]\[NO_SECRET\]'
+      - 'MissingSecret: Please define a `secret`'
+    example: |
+      [auth][error] MissingSecret: Please define a `secret`. Read more at https://errors.authjs.dev#missingsecret
+    cause: AUTH_SECRET (or NEXTAUTH_SECRET) is not set in this environment.
+    fixes:
+      - title: Set a secret in every environment
+        steps:
+          - Generate one with npx auth secret (or openssl rand -base64 32) and set AUTH_SECRET in the host's settings
+        limits: None.
+    tags: [authjs, nextauth, secret, nextjs]
+
+  - slug: authjs-untrusted-host
+    title: Auth.js UntrustedHost, host must be trusted
+    summary: Auth.js rejected the request host.
+    match:
+      - 'UntrustedHost: Host must be trusted'
+    example: |
+      [auth][error] UntrustedHost: Host must be trusted. URL was: http://localhost:3000/api/auth/session. Read more at https://errors.authjs.dev#untrustedhost
+    cause: Outside Vercel, Auth.js needs to be told the host header is safe.
+    fixes:
+      - title: Trust the host
+        steps:
+          - Set AUTH_TRUST_HOST=true behind a trusted proxy, or set AUTH_URL to the site URL
+        limits: None.
+    tags: [authjs, nextauth, host, proxy]
+
+  - slug: clerk-missing-publishable-key
+    title: Clerk missing publishableKey
+    summary: Clerk's SDK started without its publishable key.
+    match:
+      - '@clerk/[\w-]+: Missing publishableKey'
+    example: |
+      Error: @clerk/clerk-react: Missing publishableKey. You can get your key at https://dashboard.clerk.com/last-active?path=api-keys.
+    cause: The environment variable name does not match the framework's public prefix, or the server was not restarted.
+    fixes:
+      - title: Set the key with the right prefix
+        steps:
+          - Use NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY (Next.js) or VITE_CLERK_PUBLISHABLE_KEY (Vite), then restart
+        limits: None.
+    tags: [clerk, auth, env]
+
+  - slug: passport-initialize-missing
+    title: passport.initialize() middleware not in use
+    summary: Passport ran without its middleware.
+    match:
+      - 'passport\.initialize\(\) middleware not in use'
+      - 'Login sessions require session support'
+    example: |
+      Error: passport.initialize() middleware not in use
+    cause: app.use(passport.initialize()) is missing, or comes after the routes.
+    fixes:
+      - title: Register middleware in order
+        steps:
+          - Add express-session, then passport.initialize() and passport.session(), before the routes
+        limits: None.
+    tags: [passport, express, auth, session]
+
+  - slug: express-session-memorystore
+    title: MemoryStore is not designed for a production environment
+    summary: express-session uses its in-memory store, which leaks memory and loses sessions.
+    match:
+      - 'connect\.session\(\) MemoryStore is not\s+designed for a production environment'
+    example: |
+      Warning: connect.session() MemoryStore is not
+      designed for a production environment, as it will leak
+      memory, and will not scale past a single process.
+    cause: No session store was configured.
+    fixes:
+      - title: Use a real store
+        steps:
+          - Use a Redis or database store (connect-redis, connect-pg-simple)
+        limits: None.
+    tags: [express-session, sessions, redis]
+
+  - slug: cors-wildcard-with-credentials
+    title: CORS wildcard origin not allowed with credentials
+    summary: A request with cookies got Access-Control-Allow-Origin set to the wildcard.
+    match:
+      - 'must not be the wildcard ''\*'' when the request''s credentials mode is ''include'''
+    example: |
+      Access to fetch at 'https://api.example.com/me' from origin 'https://app.example.com' has been blocked by CORS policy: The value of the 'Access-Control-Allow-Origin' header in the response must not be the wildcard '*' when the request's credentials mode is 'include'.
+    cause: Credentialed requests need the exact origin echoed back.
+    fixes:
+      - title: Return the exact origin
+        steps:
+          - Set the allowed origin to the app's origin (cors origin set to that URL, credentials true)
+          - Also send Access-Control-Allow-Credentials true
+        limits: None.
+    tags: [cors-credentials, credentials, cookies, browser]
+
+  - slug: cors-preflight-redirect
+    title: CORS redirect is not allowed for a preflight request
+    summary: The OPTIONS preflight got a redirect instead of a 2xx.
+    match:
+      - 'Redirect is not allowed for a preflight request'
+      - 'Response to preflight request doesn''t pass access control check: It does not have HTTP ok status'
+    example: |
+      Access to fetch at 'http://api.example.com/users' from origin 'http://localhost:5173' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: Redirect is not allowed for a preflight request.
+    cause: The URL redirects (HTTP to HTTPS, missing trailing slash), or auth middleware rejects OPTIONS.
+    fixes:
+      - title: Answer OPTIONS directly
+        steps:
+          - Call the final URL (https, exact path) and let OPTIONS pass before auth checks
+        limits: None.
+    tags: [cors-preflight, preflight, options, redirect]
+
+  - slug: cors-header-not-allowed
+    title: CORS request header field is not allowed by Access-Control-Allow-Headers
+    summary: The server's preflight answer does not list a header the request sends.
+    match:
+      - 'Request header field [\w-]+ is not allowed by Access-Control-Allow-Headers in preflight response'
+    example: |
+      Access to fetch at 'https://api.example.com/data' from origin 'https://app.example.com' has been blocked by CORS policy: Request header field authorization is not allowed by Access-Control-Allow-Headers in preflight response.
+    cause: Custom headers such as Authorization or Content-Type application/json need to be allowed.
+    fixes:
+      - title: Allow the header
+        steps:
+          - Add it to allowedHeaders (or Access-Control-Allow-Headers) on the server
+        limits: None.
+    tags: [cors-headers, headers, preflight, authorization]
+
+  - slug: fetch-body-already-read
+    title: Body is unusable, body has already been read
+    summary: A fetch response body was read twice.
+    match:
+      - 'Body is unusable(: Body has already been read)?'
+      - 'body stream already read'
+    example: |
+      TypeError: Body is unusable: Body has already been read
+    cause: Code calls res.json() after res.text(), or logs the body and then parses it.
+    fixes:
+      - title: Read once
+        steps:
+          - Read text once and parse it yourself, or call res.clone() before the first read
+        limits: None.
+    tags: [fetch, response, body]
+
+  - slug: http-415-unsupported-media-type
+    title: 415 Unsupported Media Type
+    summary: The server does not accept the request body's content type.
+    match:
+      - '415 (\(?Unsupported Media Type\)?)'
+    example: |
+      POST https://api.example.com/items 415 (Unsupported Media Type)
+    cause: The Content-Type header is missing or wrong (sending JSON without application/json, or form data to a JSON endpoint).
+    fixes:
+      - title: Send the right Content-Type
+        steps:
+          - Set Content-Type application/json and send JSON.stringify(body), or match what the endpoint expects
+        limits: None.
+    tags: [http, 415, content-type]
+
+  - slug: http-405-method-not-allowed
+    title: 405 Method Not Allowed
+    summary: The endpoint exists but not for that HTTP method.
+    match:
+      - '405 (\(?Method Not Allowed\)?)'
+    example: |
+      POST https://example.com/api/contact 405 (Method Not Allowed)
+    cause: The handler only exports GET, a static host does not run server code, or a trailing slash routes elsewhere.
+    fixes:
+      - title: Match method and route
+        steps:
+          - Add a handler for that method (for example export async function POST in Next.js)
+          - Static hosts cannot handle POST; use a serverless function
+        limits: None.
+    tags: [http, 405, routing]
+
+  - slug: http-431-headers-too-large
+    title: 431 Request Header Fields Too Large
+    summary: The request headers, usually cookies, are larger than the server allows.
+    match:
+      - '431 (\(?Request Header Fields Too Large\)?)'
+    example: |
+      GET http://localhost:3000/ 431 (Request Header Fields Too Large)
+    cause: Many cookies from other localhost apps, or a large auth token in cookies.
+    fixes:
+      - title: Clear cookies or shrink them
+        steps:
+          - Clear cookies for localhost, and keep large data out of cookies
+          - For Node, raise --max-http-header-size only if needed
+        limits: None.
+    tags: [http, 431, cookies, localhost]
+
+  - slug: sendgrid-sender-not-verified
+    title: SendGrid from address does not match a verified Sender Identity
+    summary: SendGrid rejected the email because the sender is not verified.
+    match:
+      - 'The from address does not match a verified Sender Identity'
+    example: |
+      ResponseError: Forbidden
+        body: { errors: [ { message: 'The from address does not match a verified Sender Identity. Mail cannot be sent until this error is resolved.', field: 'from' } ] }
+    cause: The from address or its domain is not verified in the account.
+    fixes:
+      - title: Verify the sender or domain
+        steps:
+          - Verify a single sender, or authenticate the domain with DNS records
+        limits: None.
+    tags: [sendgrid, email-sending, sender]
+
+  - slug: resend-domain-not-verified
+    title: Resend domain is not verified
+    summary: Resend refused to send from a domain that is not set up.
+    match:
+      - 'The [\w.-]+ domain is not verified\. Please, add and verify your domain'
+    example: |
+      {"statusCode":403,"name":"validation_error","message":"The gmail.com domain is not verified. Please, add and verify your domain on https://resend.com/domains"}
+    cause: Emails must come from a domain you verified; public domains like gmail.com cannot be used.
+    fixes:
+      - title: Verify your domain
+        steps:
+          - Add your domain in Resend and create the DNS records it shows
+          - For tests, send from the provided onboarding address to your own email
+        limits: None.
+    tags: [resend, email-sending, dns]
+
+  - slug: twilio-unverified-number
+    title: Twilio trial cannot send to unverified numbers
+    summary: A Twilio trial account tried to message a number that is not verified.
+    match:
+      - 'Trial accounts cannot send messages to unverified numbers'
+      - 'The number \+?\d+ is unverified'
+    example: |
+      RestException [Error]: The number +15558675310 is unverified. Trial accounts cannot send messages to unverified numbers; verify +15558675310 at twilio.com/user/account/phone-numbers/verified, or purchase a Twilio number to send messages to unverified numbers.
+    cause: Trial accounts only send to verified caller IDs.
+    fixes:
+      - title: Verify the number
+        steps:
+          - Add it under Verified Caller IDs for testing
+        limits: None.
+    tags: [twilio, sms, trial]
+
+  - slug: recaptcha-invalid-domain
+    title: reCAPTCHA invalid domain for site key
+    summary: The reCAPTCHA key does not allow the current domain.
+    match:
+      - 'Invalid domain for site key'
+    example: |
+      ERROR for site owner: Invalid domain for site key
+    cause: The domain (including localhost or a preview URL) is not in the key's domain list.
+    fixes:
+      - title: Add the domain
+        steps:
+          - Add it in the reCAPTCHA admin console, or use a separate key for development
+        limits: None.
+    tags: [recaptcha, captcha, domain]
+
+  - slug: google-maps-referer-not-allowed
+    title: Google Maps RefererNotAllowedMapError
+    summary: The Maps API key is restricted to other websites.
+    match:
+      - 'RefererNotAllowedMapError'
+      - 'This page can''t load Google Maps correctly'
+    example: |
+      Google Maps JavaScript API error: RefererNotAllowedMapError
+      Your site URL to be authorized: http://localhost:5173/
+    cause: The key's HTTP referrer restrictions do not include this URL.
+    fixes:
+      - title: Allow the referrer
+        steps:
+          - Add the site (for example http://localhost:5173/*) to the key's website restrictions
+          - Check billing and the Maps JavaScript API are enabled for the project
+        limits: Google Maps needs a billing account.
+    tags: [google-maps, api-key, referrer]
+
+  - slug: browser-err-blocked-by-client
+    title: net::ERR_BLOCKED_BY_CLIENT
+    summary: A browser extension, usually an ad blocker, blocked the request.
+    match:
+      - 'net::ERR_BLOCKED_BY_CLIENT'
+    example: |
+      GET https://www.googletagmanager.com/gtag/js?id=G-XXXX net::ERR_BLOCKED_BY_CLIENT
+    cause: The URL looks like tracking or ads (analytics, /ads/, /track).
+    fixes:
+      - title: Expect it, or rename the path
+        steps:
+          - Test with extensions off; make the app work when analytics are blocked
+          - Avoid ad-like names for your own endpoints
+        limits: None.
+    tags: [browser, ad-blocker, analytics]
+
+  - slug: browser-cert-authority-invalid
+    title: net::ERR_CERT_AUTHORITY_INVALID for local HTTPS
+    summary: The browser does not trust the certificate, usually a self-signed one.
+    match:
+      - 'ERR_CERT_AUTHORITY_INVALID'
+    example: |
+      Your connection is not private
+      NET::ERR_CERT_AUTHORITY_INVALID
+    cause: The certificate is self-signed or signed by a local CA the system does not trust; in companies, an inspecting proxy.
+    fixes:
+      - title: Use a trusted local CA
+        steps:
+          - Use mkcert to create a local CA and certificates (mkcert -install, then mkcert localhost)
+          - For Node behind a corporate proxy, set NODE_EXTRA_CA_CERTS to the company CA file
+        limits: Do not disable certificate checks in production code.
+    tags: [https, certificates, mkcert, localhost]
+
+  - slug: browser-http2-protocol-error
+    title: net::ERR_HTTP2_PROTOCOL_ERROR
+    summary: The HTTP/2 connection broke mid-response.
+    match:
+      - 'net::ERR_HTTP2_PROTOCOL_ERROR'
+    example: |
+      GET https://app.example.com/api/report net::ERR_HTTP2_PROTOCOL_ERROR 200 (OK)
+    cause: A proxy or server aborted the response (timeouts, a full disk for proxy buffers, invalid headers), or the response was larger than a proxy allows.
+    fixes:
+      - title: Check the proxy logs
+        steps:
+          - Look at Nginx or CDN error logs for the request, and check disk space and header values
+          - Raise proxy timeouts or stream large responses
+        limits: None.
+    tags: [http2, nginx, cdn, browser]
+
+  - slug: ngrok-authentication-required
+    title: ngrok ERR_NGROK_4018 authentication failed
+    summary: ngrok needs an account auth token.
+    match:
+      - 'ERR_NGROK_4018'
+    example: |
+      ERROR:  authentication failed: Usage of ngrok requires a verified account and authtoken.
+      ERROR:
+      ERROR:  Sign up for an account: https://dashboard.ngrok.com/signup
+      ERROR:  ERR_NGROK_4018
+    cause: No auth token is configured.
+    fixes:
+      - title: Add the token
+        steps:
+          - ngrok config add-authtoken <token> from the dashboard
+        limits: None.
+    tags: [ngrok, tunnel, auth]
+
+  - slug: ngrok-session-limit
+    title: ngrok ERR_NGROK_108 simultaneous session limit
+    summary: Another ngrok agent with the same account is already running.
+    match:
+      - 'ERR_NGROK_108'
+    example: |
+      ERROR:  authentication failed: Your account is limited to 1 simultaneous ngrok agent sessions.
+      ERROR:  ERR_NGROK_108
+    cause: The free plan allows one agent session at a time.
+    fixes:
+      - title: Stop the other agent
+        steps:
+          - Stop ngrok elsewhere (dashboard, Agents), or run several tunnels from one agent config
+        limits: None.
+    tags: [ngrok, tunnel, limits]
+
+  - slug: discord-disallowed-intents
+    title: Discord bot used disallowed intents
+    summary: The bot asked for privileged gateway intents that are not turned on.
+    match:
+      - 'Used disallowed intents'
+    example: |
+      Error [DisallowedIntents]: Privileged intent provided is not enabled or whitelisted.
+      Error: Used disallowed intents
+    cause: Message Content, Server Members or Presence intents must be enabled in the Developer Portal.
+    fixes:
+      - title: Enable the intents
+        steps:
+          - Developer Portal, your app, Bot, turn on the needed privileged intents, and request only those in code
+        limits: Bots in 100+ servers need approval.
+    tags: [discord, bot, intents]
+
+  - slug: telegram-getupdates-conflict
+    title: Telegram Conflict terminated by other getUpdates request
+    summary: Two copies of the same Telegram bot are polling.
+    match:
+      - 'Conflict: terminated by other getUpdates request'
+    example: |
+      telegram.error.Conflict: Conflict: terminated by other getUpdates request; make sure that only one bot instance is running
+    cause: The bot runs twice (local and deployed, or multiple workers), or a webhook is set.
+    fixes:
+      - title: Run one poller
+        steps:
+          - Stop the other instance, and run one replica for polling
+          - Use webhooks for scaled deployments
+        limits: None.
+    tags: [telegram, bot, polling]
+
+  - slug: slack-api-not-in-channel
+    title: Slack API not_in_channel or missing_scope
+    summary: A Slack app cannot post because it is not in the channel or lacks a scope.
+    match:
+      - '"error":\s*"(not_in_channel|missing_scope|channel_not_found)"'
+    example: |
+      {"ok":false,"error":"not_in_channel"}
+    cause: Bots must be invited to channels, and each API method needs specific OAuth scopes.
+    fixes:
+      - title: Invite and add scopes
+        steps:
+          - Invite the app to the channel (/invite @app), or add chat:write.public
+          - Add the scope named in the needed field and reinstall the app
+        limits: None.
+    tags: [slack, api, scopes]
+
+  - slug: github-api-rate-limit
+    title: GitHub API rate limit exceeded
+    summary: GitHub refused API calls because the hourly limit was used up.
+    match:
+      - 'API rate limit exceeded for (\d{1,3}\.){3}\d{1,3}'
+      - 'API rate limit exceeded for user ID \d+'
+    example: |
+      {"message":"API rate limit exceeded for 203.0.113.7. (But here's the good news: Authenticated requests get a higher rate limit. Check out the documentation for more details.)","documentation_url":"https://docs.github.com/rest/overview/resources-in-the-rest-api#rate-limiting"}
+    cause: Unauthenticated requests get 60 per hour per IP; shared CI runners share IPs.
+    fixes:
+      - title: Authenticate and cache
+        steps:
+          - Send a token (GITHUB_TOKEN in Actions, or gh auth token locally)
+          - Cache responses and use conditional requests (ETag)
+        limits: None.
+    tags: [github, api, rate-limit]
+
+  - slug: nx-cannot-find-project
+    title: Nx cannot find project
+    summary: An Nx command names a project that the workspace does not know.
+    match:
+      - 'Cannot find project ''[\w@/-]+'''
+    example: |2
+       NX   Cannot find project 'api'
+    cause: The name differs from project.json or package.json, or the project graph cache is stale.
+    fixes:
+      - title: Check names and reset the graph
+        steps:
+          - npx nx show projects to list names, then npx nx reset
+        limits: None.
+    tags: [nx, monorepo, projects]
+
+  - slug: turbo-task-not-found
+    title: Turborepo could not find task
+    summary: turbo was asked to run a task that no package defines.
+    match:
+      - 'Could not find task `[\w:-]+` in (project|any package)'
+    example: |
+      × Could not find task `build` in project
+    cause: The task is not in turbo.json tasks, or no package.json has that script.
+    fixes:
+      - title: Define the task
+        steps:
+          - Add the task to turbo.json (tasks, or pipeline in Turbo 1) and a matching script in the packages
+        limits: None.
+    tags: [turborepo, monorepo, tasks]
+
+  - slug: pnpm-no-projects-matched-filter
+    title: pnpm No projects matched the filters
+    summary: A pnpm --filter matched no workspace packages.
+    match:
+      - 'No projects matched the filters'
+    example: |
+      No projects matched the filters in "/app"
+    cause: The filter uses a folder name instead of the package name, or the package is not in pnpm-workspace.yaml.
+    fixes:
+      - title: Filter by package name or path
+        steps:
+          - Use the name field from package.json, or a path filter like --filter ./apps/web
+          - Check pnpm-workspace.yaml includes the folder
+        limits: None.
+    tags: [pnpm, monorepo, workspaces, filter]
+
+  - slug: npm-no-workspaces-found
+    title: npm No workspaces found
+    summary: npm -w names a workspace that npm does not see.
+    match:
+      - 'npm (ERR!|error) No workspaces found'
+    example: |
+      npm error No workspaces found:
+      npm error   --workspace=web
+    cause: The name or path does not match the workspaces field in the root package.json.
+    fixes:
+      - title: Use a listed workspace
+        steps:
+          - Check the root workspaces globs and use the package name or folder path
+        limits: None.
+    tags: [npm, workspaces, monorepo]
+
+  - slug: webhook-signature-generic
+    title: Webhook signature verification failed
+    summary: A webhook handler could not verify the request signature.
+    fallback: true
+    match:
+      - '(webhook|signature) (verification|validation) failed'
+    example: |
+      Error: signature validation failed for incoming webhook (X-Hub-Signature-256 mismatch)
+    cause: The handler parsed the body before verifying (the signature covers the raw bytes), or uses the wrong secret for this endpoint.
+    fixes:
+      - title: Verify the raw body with the right secret
+        steps:
+          - Read the raw body (express.raw on that route) and verify before parsing
+          - Use the signing secret for this exact endpoint and environment
+        limits: None.
+    tags: [webhooks, signature, raw-body]

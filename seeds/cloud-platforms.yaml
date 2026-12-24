@@ -1,0 +1,714 @@
+namespace: tool/cloud-platforms
+area: Cloud and hosting
+cards:
+  - slug: aws-s3-no-such-bucket
+    title: S3 NoSuchBucket, the specified bucket does not exist
+    summary: S3 could not find the bucket name in the request.
+    match:
+      - 'NoSuchBucket: The specified bucket does not exist'
+    example: |
+      NoSuchBucket: The specified bucket does not exist
+        BucketName: 'my-app-uploads-prod'
+    cause: The name is misspelled, the bucket was deleted, it belongs to another account, or the environment variable holds the wrong name.
+    fixes:
+      - title: Check the name and account
+        steps:
+          - aws s3 ls to list buckets for the current credentials
+          - Check which profile and environment variable the app uses
+        limits: None.
+    tags: [aws, s3, bucket]
+
+  - slug: aws-s3-no-such-key
+    title: S3 NoSuchKey, the specified key does not exist
+    summary: The object path is not in the bucket.
+    match:
+      - 'NoSuchKey: The specified key does not exist'
+    example: |
+      NoSuchKey: The specified key does not exist.
+        Key: 'uploads/avatar.png'
+    cause: The key differs in case, has a leading slash, is URL-encoded twice, or was never uploaded.
+    fixes:
+      - title: List and compare keys
+        steps:
+          - aws s3 ls s3://bucket/uploads/ to see the exact keys
+          - Do not start keys with a slash, and decode keys from S3 events with decodeURIComponent (plus signs are spaces)
+        limits: None.
+    tags: [aws, s3, key, object]
+
+  - slug: aws-s3-acl-not-supported
+    title: S3 AccessControlListNotSupported, the bucket does not allow ACLs
+    summary: Upload code sets an ACL, but the bucket has ACLs disabled.
+    match:
+      - 'AccessControlListNotSupported: The bucket does not allow ACLs'
+    example: |
+      AccessControlListNotSupported: The bucket does not allow ACLs
+    cause: New buckets enforce bucket owner settings and reject ACL parameters like public-read.
+    fixes:
+      - title: Remove the ACL parameter
+        steps:
+          - Drop ACL from the upload call and grant access with a bucket policy or CloudFront instead
+        limits: None.
+    tags: [aws, s3, acl, upload]
+
+  - slug: aws-lambda-import-module-error
+    title: Lambda Runtime.ImportModuleError, cannot find module
+    summary: Lambda could not load the handler file or one of its imports.
+    match:
+      - 'Runtime\.ImportModuleError\W{0,20}(errorMessage\W{0,5})?(Error: Cannot find module ''[^'']+''|Unable to import module)'
+      - 'Unable to import module ''[^'']+'': (No module named|cannot import name)'
+    example: |
+      {"errorType":"Runtime.ImportModuleError","errorMessage":"Error: Cannot find module 'index'\nRequire stack:\n- /var/runtime/index.mjs"}
+    cause: The zip has files inside a folder instead of at the root, dependencies are not bundled, or the handler path is wrong.
+    fixes:
+      - title: Package the handler at the zip root
+        steps:
+          - Zip the contents of the build folder, not the folder itself, and include node_modules or bundle with esbuild
+          - Set the handler to file.export, for example index.handler or app.main.handler; in a container image the CMD sets it
+          - For Python, install packages into the package folder for the Lambda platform
+        limits: None.
+    tags: [aws, lambda, packaging, handler]
+
+  - slug: aws-lambda-handler-not-found
+    title: Lambda Runtime.HandlerNotFound
+    summary: The handler file loads, but the named export does not exist.
+    match:
+      - 'Runtime\.HandlerNotFound\W{0,20}(errorMessage\W{0,5})?[\w./]+ is undefined or not exported'
+    example: |
+      {"errorType":"Runtime.HandlerNotFound","errorMessage":"index.handler is undefined or not exported"}
+    cause: The function is not exported with that name, or ESM and CommonJS exports are mixed.
+    fixes:
+      - title: Export the handler under the configured name
+        steps:
+          - Use export const handler (ESM, .mjs) or exports.handler (CommonJS), and match the handler setting
+        limits: None.
+    tags: [aws, lambda, handler, exports]
+
+  - slug: aws-lambda-package-too-large
+    title: Lambda unzipped size must be smaller than 262144000 bytes
+    summary: The deployment package is over the 250 MB unzipped limit.
+    match:
+      - 'Unzipped size must be smaller than 262144000 bytes'
+    example: |
+      An error occurred (InvalidParameterValueException) when calling the UpdateFunctionCode operation: Unzipped size must be smaller than 262144000 bytes
+    cause: Large dependencies such as numpy, pandas or browsers, or dev dependencies are included.
+    fixes:
+      - title: Shrink or switch to a container image
+        steps:
+          - Bundle and tree-shake, and leave out dev dependencies and the AWS SDK where the runtime provides it
+          - Use a container image (up to 10 GB) for heavy dependencies
+        limits: None.
+    tags: [aws, lambda, size, deploy]
+
+  - slug: aws-throttling
+    title: AWS ThrottlingException Rate exceeded
+    summary: An AWS API rejected calls because they came too fast.
+    match:
+      - 'ThrottlingException: Rate exceeded'
+      - 'TooManyRequestsException'
+    example: |
+      ThrottlingException: Rate exceeded
+    cause: A loop calls the API without pauses, or many workers share the same quota.
+    fixes:
+      - title: Back off and batch
+        steps:
+          - Use the SDK's retry settings (adaptive retry mode) and add jitter
+          - Batch operations, cache results, and request a quota increase if needed
+        limits: None.
+    tags: [aws, throttling, rate-limit, quota]
+
+  - slug: aws-missing-region
+    title: AWS SDK missing region
+    summary: The AWS SDK does not know which region to call.
+    match:
+      - 'ConfigError: Missing region in config'
+      - 'Error: Region is missing'
+      - 'You must specify a region\.'
+    example: |
+      Error: Region is missing
+    cause: AWS_REGION is not set and no profile provides a region.
+    fixes:
+      - title: Set the region
+        steps:
+          - Set AWS_REGION, run aws configure set region <region>, or pass region to the client
+        limits: None.
+    tags: [aws, region, sdk, config]
+
+  - slug: aws-cloudformation-rollback-complete
+    title: CloudFormation stack is in ROLLBACK_COMPLETE state
+    summary: A stack whose first deploy failed cannot be updated.
+    match:
+      - 'is in (UPDATE_)?ROLLBACK_(COMPLETE|FAILED) state and can not be updated'
+    example: |
+      An error occurred (ValidationError) when calling the UpdateStack operation: Stack:arn:aws:cloudformation:us-east-1:123456789012:stack/api/abc is in ROLLBACK_COMPLETE state and can not be updated.
+    cause: The first create failed and rolled back; that stack can only be deleted.
+    fixes:
+      - title: Find the first failure, delete, redeploy
+        steps:
+          - Read the stack events for the first CREATE_FAILED reason and fix it
+          - Delete the stack and deploy again
+        limits: None.
+    tags: [aws, cloudformation, cdk, sam, rollback]
+
+  - slug: aws-cdk-bootstrap-required
+    title: CDK stack uses assets, run cdk bootstrap
+    summary: The AWS CDK needs its bootstrap stack in that account and region.
+    match:
+      - 'Run "?cdk bootstrap aws://'
+      - 'SSM parameter /cdk-bootstrap/[\w-]+/version not found'
+    example: |
+      ❌  Deployment failed: Error: ApiStack: SSM parameter /cdk-bootstrap/hnb659fds/version not found. Has the environment been bootstrapped? Please run 'cdk bootstrap' (see https://docs.aws.amazon.com/cdk/latest/guide/bootstrapping.html)
+    cause: Each account and region needs a one-time bootstrap.
+    fixes:
+      - title: Bootstrap once
+        steps:
+          - npx cdk bootstrap aws://<account>/<region>
+        limits: Bootstrap creates an S3 bucket and roles in the account.
+    tags: [aws, cdk, bootstrap]
+
+  - slug: aws-ecr-no-basic-auth
+    title: docker push to ECR, no basic auth credentials or 401
+    summary: Docker is not logged in to Amazon ECR, or the login was for another registry.
+    match:
+      - 'no basic auth credentials'
+      - 'login attempt to https://\d{12}\.dkr\.ecr\.[\w-]+\.amazonaws\.com/v2/ failed with status: 40[13]'
+    example: |
+      The push refers to repository [123456789012.dkr.ecr.us-east-1.amazonaws.com/api]
+      no basic auth credentials
+    cause: ECR logins expire after 12 hours and are per registry and region. A login fails with 401 when the token is for another region or account, or the AWS identity may not use ECR.
+    fixes:
+      - title: Log in to ECR
+        steps:
+          - aws ecr get-login-password --region <region> | docker login --username AWS --password-stdin <account>.dkr.ecr.<region>.amazonaws.com
+          - Use the region and account of the registry URL in both parts of that command
+          - Check the identity with aws sts get-caller-identity; it needs ecr:GetAuthorizationToken and push rights on the repository
+        limits: None.
+    tags: [aws, ecr, docker, login]
+
+  - slug: aws-ecs-cannot-pull
+    title: ECS CannotPullContainerError
+    summary: An ECS task could not pull its image.
+    match:
+      - 'CannotPullContainerError'
+    example: |
+      STOPPED (CannotPullContainerError: pull image manifest has been retried 5 time(s): failed to resolve ref 123456789012.dkr.ecr.us-east-1.amazonaws.com/api:latest: not found)
+    cause: The tag does not exist, the execution role lacks ECR permissions, or the task has no route to the registry (private subnet without NAT or VPC endpoints).
+    fixes:
+      - title: Check tag, role and network
+        steps:
+          - Confirm the tag exists in ECR
+          - Give the task execution role AmazonECSTaskExecutionRolePolicy
+          - Add a NAT gateway or ECR VPC endpoints, or a public IP for public subnets
+        limits: NAT gateways cost money; VPC endpoints too.
+    tags: [aws, ecs, fargate, ecr]
+
+  - slug: aws-dynamodb-key-schema
+    title: DynamoDB provided key element does not match the schema
+    summary: A DynamoDB request has a key that does not match the table's key.
+    match:
+      - 'ValidationException: The provided key element does not match the schema'
+    example: |
+      ValidationException: The provided key element does not match the schema
+    cause: The key attribute names or types differ from the table, or the sort key is missing.
+    fixes:
+      - title: Send the exact key
+        steps:
+          - Check the table's partition and sort key names and types (aws dynamodb describe-table)
+          - Send both keys for GetItem, UpdateItem and DeleteItem
+        limits: None.
+    tags: [aws, dynamodb, key-schema]
+
+  - slug: aws-ses-not-verified
+    title: SES MessageRejected, email address is not verified
+    summary: Amazon SES rejected an email because the address is not verified.
+    match:
+      - 'MessageRejected: Email address is not verified'
+    example: |
+      MessageRejected: Email address is not verified. The following identities failed the check in region US-EAST-1: user@example.com
+    cause: New SES accounts are in the sandbox, where both sender and recipient must be verified, per region.
+    fixes:
+      - title: Verify identities or leave the sandbox
+        steps:
+          - Verify the sending domain in the same region the code uses
+          - Request production access to send to any recipient
+        limits: None.
+    tags: [aws, ses, email-sending, sandbox]
+
+  - slug: aws-api-gateway-malformed-proxy
+    title: API Gateway malformed Lambda proxy response (502)
+    summary: API Gateway returned 502 because the Lambda's response has the wrong shape.
+    match:
+      - 'Malformed Lambda proxy response'
+    example: |
+      Execution failed due to configuration error: Malformed Lambda proxy response
+      Method completed with status: 502
+    cause: Proxy integrations expect an object with statusCode and a string body.
+    fixes:
+      - title: Return the proxy shape
+        steps:
+          - Return statusCode, headers and body as a string (JSON.stringify the data)
+        limits: None.
+    tags: [aws, api-gateway, lambda, 502]
+
+  - slug: aws-cli-invalid-choice
+    title: aws error argument command Invalid choice
+    summary: The AWS CLI does not know a command, often because it is version 1.
+    match:
+      - 'aws: error: argument (command|operation): Invalid choice'
+    example: |
+      aws: error: argument command: Invalid choice, valid choices are:
+    cause: The command is new (needs AWS CLI v2), or there is a typo.
+    fixes:
+      - title: Use AWS CLI v2
+        steps:
+          - aws --version; install v2 from the AWS installer and remove the pip-installed v1
+        limits: None.
+    tags: [aws, aws-cli, version]
+
+  - slug: gcp-api-not-enabled
+    title: Google Cloud API has not been used in project or it is disabled
+    summary: The Google API the code calls is not enabled for the project.
+    match:
+      - 'has not been used in project \d+ before or it is disabled'
+      - 'SERVICE_DISABLED'
+    example: |
+      PERMISSION_DENIED: Cloud Firestore API has not been used in project 123456789 before or it is disabled. Enable it by visiting https://console.developers.google.com/apis/api/firestore.googleapis.com/overview?project=123456789 then retry.
+    cause: Each API must be turned on per project.
+    fixes:
+      - title: Enable the API
+        steps:
+          - gcloud services enable <api>.googleapis.com --project <project>, then wait a minute
+          - Check the project number matches the one you meant
+        limits: None.
+    tags: [gcp, google-cloud, api, enable]
+
+  - slug: gcp-billing-required
+    title: Google Cloud API requires billing to be enabled
+    summary: The API call needs a billing account on the project.
+    match:
+      - 'This API method requires billing to be enabled'
+      - 'BILLING_DISABLED'
+    example: |
+      This API method requires billing to be enabled. Please enable billing on project #123456789 by visiting https://console.developers.google.com/billing/enable?project=123456789 then retry.
+    cause: Some services have a free tier but still need a billing account attached.
+    fixes:
+      - title: Attach billing or pick a free option
+        steps:
+          - Link a billing account and set budget alerts
+          - Or use a service that runs without billing
+        limits: Billing can incur cost beyond free tiers.
+    tags: [gcp, billing, google-cloud]
+
+  - slug: gcp-permission-denied
+    title: Google Cloud PERMISSION_DENIED, the caller does not have permission
+    summary: The account or service account lacks an IAM role for that action.
+    match:
+      - 'Permission ''[\w.]+'' denied on resource'
+      - 'The caller does not have permission'
+    example: |
+      google.api_core.exceptions.PermissionDenied: 403 Permission 'storage.objects.create' denied on resource (or it may not exist).
+    cause: The identity in use is not the one you expect, or its role does not include that permission.
+    fixes:
+      - title: Grant the role to the right identity
+        steps:
+          - gcloud auth list and check GOOGLE_APPLICATION_CREDENTIALS to see who is calling
+          - Grant a role that has the named permission, scoped to that resource
+        limits: None.
+    tags: [gcp, iam, permissions, service-account]
+
+  - slug: gcloud-project-not-set
+    title: gcloud required property project is not currently set
+    summary: gcloud does not know which project to use.
+    match:
+      - 'The required property \[project\] is not currently set'
+    example: |
+      ERROR: (gcloud.run.deploy) The required property [project] is not currently set.
+    cause: No default project in the active configuration.
+    fixes:
+      - title: Set the project
+        steps:
+          - gcloud config set project <project-id>, or pass --project
+        limits: None.
+    tags: [gcloud, gcp, project, config]
+
+  - slug: cloud-run-port
+    title: Cloud Run container failed to start and listen on PORT
+    summary: The container did not listen on the port Cloud Run gives it.
+    match:
+      - 'failed to start and listen on the port defined provided by the PORT=\d+ environment variable'
+    example: |
+      ERROR: (gcloud.run.deploy) Revision 'api-00002-abc' is not ready and cannot serve traffic. The user-provided container failed to start and listen on the port defined provided by the PORT=8080 environment variable.
+    cause: The app uses a fixed port, listens on localhost, or crashes on start.
+    fixes:
+      - title: Listen on PORT and 0.0.0.0
+        steps:
+          - Read process.env.PORT (or os.environ PORT) and bind to 0.0.0.0
+          - Check the revision logs for a crash on start
+        limits: None.
+    tags: [cloud-run, gcp, port, container]
+
+  - slug: azure-cli-login-required
+    title: Azure CLI please run az login
+    summary: The Azure CLI has no signed-in account.
+    match:
+      - 'Please run ''az login'' to setup account'
+    example: |
+      ERROR: Please run 'az login' to setup account.
+    cause: No login on this machine, or the token expired.
+    fixes:
+      - title: Sign in
+        steps:
+          - az login (use --use-device-code on remote machines), then az account set --subscription <id>
+          - In CI, use a service principal or workload identity federation
+        limits: None.
+    tags: [azure, az-cli, login]
+
+  - slug: azure-subscription-not-found
+    title: Azure SubscriptionNotFound
+    summary: Azure could not find the subscription in the request.
+    match:
+      - 'SubscriptionNotFound'
+      - 'The subscription ''[\w-]+'' could not be found'
+    example: |
+      (SubscriptionNotFound) The subscription '00000000-0000-0000-0000-000000000000' could not be found.
+    cause: The account has no access to it, the wrong tenant is active, or a resource provider is not registered.
+    fixes:
+      - title: Select the right tenant and subscription
+        steps:
+          - az account list -o table, then az account set --subscription <id>
+          - Log in with --tenant when you work across tenants
+        limits: None.
+    tags: [azure, subscription, tenant]
+
+  - slug: cloudflare-workers-nodejs-compat
+    title: Cloudflare Workers needs the nodejs_compat flag
+    summary: A Worker imports Node built-ins that are only available with a compatibility flag.
+    match:
+      - 'Add the "nodejs_compat" compatibility flag'
+      - 'wasn''t found on the file system but is built into node'
+    example: |
+      ✘ [ERROR] Could not resolve "node:crypto"
+        The package "node:crypto" wasn't found on the file system but is built into node.
+        Add the "nodejs_compat" compatibility flag to your project.
+    cause: Workers do not include Node APIs unless asked.
+    fixes:
+      - title: Turn on Node compatibility
+        steps:
+          - Add compatibility_flags ["nodejs_compat"] and a recent compatibility_date in wrangler.toml or wrangler.jsonc
+        limits: Not every Node API is supported.
+    tags: [cloudflare, workers, wrangler, nodejs-compat]
+
+  - slug: cloudflare-error-1101
+    title: Cloudflare Error 1101, Worker threw exception
+    summary: A Cloudflare Worker crashed while handling the request.
+    match:
+      - 'Error 1101'
+      - 'Worker threw exception'
+    example: |
+      Error 1101 Ray ID: 8f2a1b3c4d5e6f70 • 2026-03-02 10:00:00 UTC
+      Worker threw exception
+    cause: An uncaught exception in the Worker code, often a missing binding or environment variable.
+    fixes:
+      - title: Read the Worker logs
+        steps:
+          - Run npx wrangler tail while reproducing the request
+          - Check bindings and secrets exist in that environment
+        limits: None.
+    tags: [cloudflare, workers, error-1101]
+
+  - slug: cloudflare-error-522
+    title: Cloudflare Error 522 connection timed out
+    summary: Cloudflare could not connect to the origin server.
+    match:
+      - 'Error (code )?522'
+    example: |
+      Connection timed out Error code 522
+      Visit cloudflare.com for more information.
+      Error 522
+    cause: The origin is down, blocks Cloudflare IPs, or DNS points to the wrong IP or port.
+    fixes:
+      - title: Make the origin reachable
+        steps:
+          - Check the DNS record IP and that the server is up
+          - Allow Cloudflare IP ranges in the firewall
+        limits: None.
+    tags: [cloudflare, 522, origin, dns]
+
+  - slug: cloudflare-error-526
+    title: Cloudflare Error 526 invalid SSL certificate
+    summary: SSL mode is Full (strict), and the origin's certificate is not valid.
+    match:
+      - 'Error (code )?526'
+    example: |
+      Invalid SSL certificate Error code 526
+    cause: The origin certificate is expired, self-signed or for another name.
+    fixes:
+      - title: Install a valid origin certificate
+        steps:
+          - Use a Cloudflare Origin CA certificate or Let's Encrypt on the origin
+        limits: None.
+    tags: [cloudflare, 526, ssl, origin]
+
+  - slug: too-many-redirects-ssl
+    title: ERR_TOO_MANY_REDIRECTS behind a proxy or CDN
+    summary: The site redirects in a loop, usually between HTTP and HTTPS.
+    match:
+      - 'ERR_TOO_MANY_REDIRECTS'
+      - 'redirected you too many times'
+    example: |
+      This page isn't working
+      example.com redirected you too many times.
+      ERR_TOO_MANY_REDIRECTS
+    cause: The CDN talks to the origin over HTTP (Cloudflare Flexible mode) while the origin redirects HTTP to HTTPS; or the app does not trust X-Forwarded-Proto.
+    fixes:
+      - title: Use HTTPS end to end, or trust the proxy header
+        steps:
+          - Set Cloudflare SSL to Full (strict) with a valid origin certificate
+          - Make the app read X-Forwarded-Proto (trust proxy) before forcing HTTPS
+          - Clear cookies for the site, which can also cause loops
+        limits: None.
+    tags: [redirect-loop, cloudflare, https, proxy]
+
+  - slug: netlify-build-non-zero
+    title: Netlify build script returned non-zero exit code
+    summary: The Netlify build failed; the real error is earlier in the log.
+    fallback: true
+    match:
+      - 'Build script returned non-zero exit code: \d+'
+    example: |
+      Build script returned non-zero exit code: 2
+    cause: Often warnings treated as errors because CI=true, a different Node version than local, or missing environment variables.
+    fixes:
+      - title: Find the first error
+        steps:
+          - Scroll up to the first error line in the deploy log
+          - Pin Node with NODE_VERSION or .nvmrc and add environment variables in site settings
+          - For warnings as errors, fix the warnings (or set CI to an empty value in the build command)
+        limits: None.
+    tags: [netlify, build, ci, deploy]
+
+  - slug: vercel-function-too-large
+    title: Vercel Serverless Function exceeded the maximum size
+    summary: A Vercel function bundle is larger than the size limit.
+    match:
+      - 'Serverless Function has exceeded the unzipped maximum size of \d+ MB'
+    example: |
+      Error: A Serverless Function has exceeded the unzipped maximum size of 250 MB. : https://vercel.link/serverless-function-size
+    cause: Large dependencies or files are traced into the function, such as binaries, fonts or data folders.
+    fixes:
+      - title: Exclude what the function does not need
+        steps:
+          - Check the build output for the largest files
+          - Use outputFileTracingExcludes (Next.js) or move heavy work to another service
+        limits: None.
+    tags: [vercel, serverless, bundle-size]
+
+  - slug: vercel-function-invocation-failed
+    title: Vercel 500 FUNCTION_INVOCATION_FAILED
+    summary: A Vercel function crashed during the request.
+    match:
+      - 'FUNCTION_INVOCATION_FAILED'
+    example: |
+      500: INTERNAL_SERVER_ERROR
+      Code: FUNCTION_INVOCATION_FAILED
+      ID: iad1::abcde-1712345678901-0123456789ab
+    cause: An uncaught error in the function, often a missing environment variable or a module that works locally but not in the deployed runtime.
+    fixes:
+      - title: Read the runtime logs
+        steps:
+          - Open the deployment, Logs, and find the stack trace for that request ID
+          - Check environment variables are set for the Production or Preview environment
+        limits: None.
+    tags: [vercel, serverless, 500]
+
+  - slug: fly-app-not-listening
+    title: Fly.io instance refused connection, is your app listening on 0.0.0.0
+    summary: Fly's proxy could not reach the app inside the machine.
+    match:
+      - 'instance refused connection\. is your app listening on 0\.0\.0\.0:\d+'
+    example: |
+      [PR04] could not find a good candidate within 20 attempts at load balancing. last error: [PR01] no known healthy instances found for route tcp/443. (hint: is your app shutdown? is there an ongoing deployment with a volume or are you using the 'immediate' strategy? have your app's instances all reached their hard limit?)
+      instance refused connection. is your app listening on 0.0.0.0:8080? make sure it is not only listening on 127.0.0.1
+    cause: The app listens on localhost or a different port than internal_port in fly.toml.
+    fixes:
+      - title: Match port and host
+        steps:
+          - Listen on 0.0.0.0 and the internal_port from fly.toml
+          - fly logs to check the app started
+        limits: None.
+    tags: [fly, deploy, port, 0.0.0.0]
+
+  - slug: render-no-open-ports
+    title: Render no open ports detected
+    summary: Render's web service could not find the app listening on a port.
+    match:
+      - 'No open ports detected'
+    example: |
+      ==> No open ports detected, continuing to scan...
+      ==> Docs on specifying a port: https://render.com/docs/web-services#port-binding
+    cause: The app uses a fixed port on localhost, or is a worker that should be a background service.
+    fixes:
+      - title: Bind to PORT on 0.0.0.0
+        steps:
+          - Read the PORT environment variable and listen on 0.0.0.0
+          - Use a background worker service type for apps without HTTP
+        limits: None.
+    tags: [render, deploy, port]
+
+  - slug: railway-application-failed-to-respond
+    title: Railway Application failed to respond
+    summary: Railway's proxy could not get a response from the deployed app.
+    match:
+      - 'Application failed to respond'
+    example: |
+      Application failed to respond
+      This error appears to be caused by the application.
+    cause: The app crashed, listens on a different port than PORT, or binds to localhost.
+    fixes:
+      - title: Check logs and the port
+        steps:
+          - Open the deploy logs for a crash
+          - Listen on process.env.PORT and 0.0.0.0
+        limits: None.
+    tags: [railway, deploy, port]
+
+  - slug: heroku-h10-app-crashed
+    title: Heroku H10 App crashed
+    summary: The web dyno crashed, so Heroku returns 503.
+    match:
+      - 'code=H10 desc="App crashed"'
+    example: |
+      at=error code=H10 desc="App crashed" method=GET path="/" host=myapp.herokuapp.com
+    cause: The process exits on start; the real error is a few lines above.
+    fixes:
+      - title: Read the startup logs
+        steps:
+          - heroku logs --tail and look above the H10 line
+          - Check the Procfile command and config vars
+        limits: None.
+    tags: [heroku, h10, crash]
+
+  - slug: heroku-r10-boot-timeout
+    title: Heroku R10 boot timeout, web process failed to bind to PORT
+    summary: The app did not listen on $PORT within 60 seconds.
+    match:
+      - 'Error R10 \(Boot timeout\)'
+    example: |
+      Error R10 (Boot timeout) -> Web process failed to bind to $PORT within 60 seconds of launch
+    cause: The app uses a fixed port or does slow work before listening.
+    fixes:
+      - title: Listen on PORT quickly
+        steps:
+          - Use process.env.PORT and start listening before long setup
+        limits: None.
+    tags: [heroku, r10, port]
+
+  - slug: firebase-blaze-plan-required
+    title: Firebase project must be on the Blaze plan
+    summary: Deploying Cloud Functions or some features needs the pay-as-you-go plan.
+    match:
+      - 'Your project [\w-]+ must be on the Blaze \(pay-as-you-go\) plan'
+    example: |
+      Error: Your project my-app must be on the Blaze (pay-as-you-go) plan to complete this command. Required API cloudbuild.googleapis.com can't be enabled until the upgrade is complete.
+    cause: Cloud Functions builds need billing, even though usage within free quotas costs nothing.
+    fixes:
+      - title: Upgrade with a budget, or avoid functions
+        steps:
+          - Upgrade and set a budget alert at a low amount
+          - Or run the backend logic somewhere with a free tier that needs no card
+        limits: Blaze requires a billing account.
+    tags: [firebase, cloud-functions, blaze, billing]
+
+  - slug: firebase-unauthorized-domain
+    title: Firebase auth/unauthorized-domain
+    summary: Firebase Auth rejected sign-in from a domain not on the allow list.
+    match:
+      - 'auth/unauthorized-domain'
+    example: |
+      FirebaseError: Firebase: This domain is not authorized for OAuth operations for your Firebase project. Edit the list of authorized domains from the Firebase console. (auth/unauthorized-domain).
+    cause: The deployed or preview domain is not in Authentication settings.
+    fixes:
+      - title: Add the domain
+        steps:
+          - Firebase console, Authentication, Settings, Authorized domains, add the domain
+        limits: None.
+    tags: [firebase, auth, oauth, domain]
+
+  - slug: firebase-invalid-api-key
+    title: Firebase auth/invalid-api-key
+    summary: The Firebase web config has an invalid or missing API key.
+    match:
+      - 'auth/invalid-api-key'
+    example: |
+      FirebaseError: Firebase: Error (auth/invalid-api-key).
+    cause: The config values are undefined because environment variables did not load, or they come from another project.
+    fixes:
+      - title: Load the config correctly
+        steps:
+          - Log the config object and check apiKey is set
+          - Use the framework's public prefix (VITE_ or NEXT_PUBLIC_) and rebuild
+        limits: None.
+    tags: [firebase, auth, api-key, env]
+
+  - slug: firestore-index-required
+    title: Firestore query requires an index
+    summary: A Firestore query combines filters or ordering that need a composite index.
+    match:
+      - 'The query requires an index\. You can create it here'
+    example: |
+      FirebaseError: [code=failed-precondition]: The query requires an index. You can create it here: https://console.firebase.google.com/v1/r/project/my-app/firestore/indexes?create_composite=...
+    cause: Firestore needs a composite index for queries with multiple fields.
+    fixes:
+      - title: Create the index
+        steps:
+          - Open the link in the error, or add it to firestore.indexes.json and run firebase deploy --only firestore:indexes
+        limits: Index builds take a few minutes.
+    tags: [firebase, firestore, index]
+
+  - slug: supabase-schema-cache-table
+    title: Supabase could not find the table in the schema cache
+    summary: The Supabase API does not know a table or relationship.
+    match:
+      - 'Could not find the table ''[\w.]+'' in the schema cache'
+      - 'Could not find a relationship between ''\w+'' and ''\w+'' in the schema cache'
+    example: |
+      {"code":"PGRST205","details":null,"hint":"Perhaps you meant the table 'public.profiles'","message":"Could not find the table 'public.profile' in the schema cache"}
+    cause: The name is wrong, the table is in a schema the API does not expose, the foreign key is missing, or the schema cache is stale after a migration.
+    fixes:
+      - title: Check name, schema and keys
+        steps:
+          - Use the exact table name and expose the schema in API settings
+          - Add the foreign key for embedded selects
+          - Reload the cache with NOTIFY pgrst, 'reload schema'
+        limits: None.
+    tags: [supabase, postgrest, schema-cache]
+
+  - slug: supabase-jwt-expired
+    title: Supabase JWT expired
+    summary: The Supabase session token expired and was not refreshed.
+    match:
+      - 'PGRST301|PGRST303'
+    example: |
+      {"code":"PGRST303","details":null,"hint":null,"message":"JWT expired"}
+    cause: The client did not refresh the session, often on the server side where auto refresh is off.
+    fixes:
+      - title: Refresh sessions
+        steps:
+          - Use the Supabase SSR helpers so cookies refresh the session, or call getSession before requests
+        limits: None.
+    tags: [supabase, jwt, session, auth]
+
+  - slug: github-pages-jekyll-underscore
+    title: GitHub Pages does not serve files or folders that start with an underscore
+    summary: Assets in folders like _next or _app return 404 on GitHub Pages.
+    match:
+      - 'GET https://[\w-]+\.github\.io/[^ ]*/_[\w]+/[^ ]+ (net::ERR_ABORTED )?404'
+    example: |
+      GET https://user.github.io/site/_next/static/chunks/main.js net::ERR_ABORTED 404 (Not Found)
+    cause: GitHub Pages runs Jekyll by default, which skips underscore paths.
+    fixes:
+      - title: Turn off Jekyll
+        steps:
+          - Add an empty .nojekyll file at the root of the published folder
+          - Or deploy with GitHub Actions using upload-pages-artifact
+        limits: None.
+    tags: [github-pages, jekyll, deploy, static]

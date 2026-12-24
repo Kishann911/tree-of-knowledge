@@ -1,0 +1,585 @@
+namespace: os/system
+area: Shell and OS
+cards:
+  - slug: shell-command-not-found
+    title: command not found
+    summary: The shell could not find a program with that name on PATH.
+    fallback: true
+    match:
+      - '(?:zsh|bash|sh|\(eval\))(?::\d+)?: (?:line \d+: )?(?:command not found: [\w.-]+|[\w.-]+: command not found)'
+      - '^[\w./-]+: (?:line \d+: |\d+: )?[\w.-]+: (?:command )?not found'
+    examples:
+      - 'zsh: command not found: tsc'
+      - 'zsh:1: command not found: tsc'
+      - '(eval):1: command not found: tsc'
+      - 'bash: line 1: tsc: command not found'
+      - 'sh: 1: tsc: not found'
+    cause: The tool is not installed, is installed in a folder not on PATH (a project's node_modules/.bin, ~/.local/bin, a venv), or the shell was opened before the install changed PATH. Agent and CI shells are non-interactive, so they may not load .zshrc or .bashrc where PATH is set.
+    fixes:
+      - title: Run it through the project or fix PATH
+        steps:
+          - For project tools, use npx <tool>, pnpm exec, uv run or poetry run
+          - Check where it is with which -a <tool> or ls on the expected folder
+          - Put PATH changes in a file non-interactive shells read (.zshenv for zsh, or export PATH in the script), then open a new shell
+        limits: None.
+    tags: [shell, path, command-not-found, zsh, bash]
+
+  - slug: shell-permission-denied-exec
+    title: Permission denied when running a script
+    summary: The file is not marked executable, or it sits on a filesystem that blocks execution.
+    match:
+      - '(?:zsh|bash|sh|\(eval\))(?::\d+|: line \d+|: \d+)?: (?:permission denied: \./[\w./-]+|\./[\w./-]+: Permission denied)'
+    examples:
+      - 'zsh: permission denied: ./deploy.sh'
+      - 'zsh:1: permission denied: ./deploy.sh'
+      - 'bash: line 1: ./deploy.sh: Permission denied'
+      - 'bash: ./deploy.sh: Permission denied'
+    cause: The executable bit is missing (common after cloning from Windows or downloading), or the mount is noexec.
+    fixes:
+      - title: Make it executable
+        steps:
+          - chmod +x deploy.sh, then run it again
+          - Or run it with its interpreter, for example bash deploy.sh
+          - Record the bit in git with git update-index --chmod=+x deploy.sh
+        limits: None.
+    tags: [shell, chmod, permission, script]
+
+  - slug: shell-bad-interpreter-crlf
+    title: bad interpreter or $'\r' command not found (Windows line endings)
+    summary: A shell script has Windows CRLF line endings, so Linux reads a stray carriage return.
+    match:
+      - 'bad interpreter: No such file or directory'
+      - ': cannot execute: required file not found'
+      - '\$''\\r'': command not found'
+      - '/usr/bin/env: ''[\w]+\\r'': No such file or directory'
+    examples:
+      - |
+        ./entrypoint.sh: line 2: $'\r': command not found
+      - |
+        bash: line 1: ./entrypoint.sh: cannot execute: required file not found
+    cause: The file was saved on Windows (or git converted it) with CRLF endings.
+    fixes:
+      - title: Convert to LF and keep it that way
+        steps:
+          - Convert with dos2unix entrypoint.sh, or your editor's line-ending switch
+          - Add *.sh text eol=lf to .gitattributes
+        limits: If the file already has LF endings, the program named in its first line (#!) is not installed, such as bash on Alpine. Install it or use sh.
+    tags: [shell, crlf, windows, line-endings, docker]
+
+  - slug: zsh-no-matches-found
+    title: zsh no matches found
+    summary: zsh treated characters like [ ] ? * in an argument as a file pattern that matched nothing.
+    match:
+      - 'zsh: no matches found: '
+    example: |
+      zsh: no matches found: .[dev]
+    cause: Unquoted brackets, as in pip install .[dev] or a URL with ?, are globs in zsh.
+    fixes:
+      - title: Quote the argument
+        steps:
+          - Write pip install '.[dev]' or put URLs in quotes
+        limits: None.
+    tags: [zsh, glob, quotes, pip]
+
+  - slug: macos-xcrun-invalid-active-developer
+    title: xcrun invalid active developer path
+    summary: macOS command-line developer tools are missing, often after an OS update.
+    match:
+      - 'xcrun: error: invalid active developer path'
+    example: |
+      xcrun: error: invalid active developer path (/Library/Developer/CommandLineTools), missing xcrun at: /Library/Developer/CommandLineTools/usr/bin/xcrun
+    cause: macOS upgrades remove or invalidate the Command Line Tools that git, make and compilers need.
+    fixes:
+      - title: Reinstall the Command Line Tools
+        steps:
+          - xcode-select --install
+          - If that fails, delete /Library/Developer/CommandLineTools and run it again
+        limits: Needs admin rights.
+    tags: [macos, xcode, xcrun, git, clt]
+
+  - slug: macos-app-damaged-quarantine
+    title: macOS says a binary cannot be opened or is damaged
+    summary: Gatekeeper blocked a downloaded unsigned binary.
+    match:
+      - 'cannot be opened because the developer cannot be verified'
+      - 'is damaged and can''t be opened'
+      - 'Apple could not verify "[^"]+" is free of malware'
+    example: |
+      "terraform" cannot be opened because the developer cannot be verified.
+    cause: Files downloaded by a browser get a quarantine flag, and unsigned binaries are blocked.
+    fixes:
+      - title: Install from a trusted package manager, or clear the flag
+        steps:
+          - Prefer Homebrew or the vendor's signed installer
+          - If you trust the file, remove the flag with xattr -d com.apple.quarantine <file>
+        limits: Only for software you trust.
+    tags: [macos, gatekeeper, quarantine, binary]
+
+  - slug: macos-operation-not-permitted
+    title: Operation not permitted on macOS (privacy protection)
+    summary: macOS privacy controls blocked a terminal or tool from a protected folder.
+    match:
+      - '(Desktop|Documents|Downloads|Library|Pictures|Movies|Music|Volumes|Mobile Documents)[^\n]*: Operation not permitted'
+    fallback: true
+    applies_if:
+      all:
+        - os: [darwin]
+    example: |
+      ls: Desktop: Operation not permitted
+    cause: The terminal app lacks Full Disk Access or Files and Folders permission for Desktop, Documents or Downloads, or the file has an immutable flag.
+    fixes:
+      - title: Grant access to the terminal app
+        steps:
+          - System Settings, Privacy and Security, Full Disk Access (or Files and Folders), enable your terminal or editor
+          - Restart the terminal
+        limits: None.
+    tags: [macos, permission, privacy, tcc]
+
+  - slug: homebrew-not-on-path
+    title: brew command not found after installing Homebrew
+    summary: Homebrew on Apple silicon installs to /opt/homebrew, which is not on PATH by default.
+    match:
+      - 'command not found: brew'
+      - 'brew: command not found'
+    example: |
+      zsh: command not found: brew
+    cause: The installer prints a shellenv line that must be added to the shell profile.
+    fixes:
+      - title: Add Homebrew's shellenv
+        steps:
+          - Add eval "$(/opt/homebrew/bin/brew shellenv)" to ~/.zprofile (on Intel Macs /usr/local/bin/brew)
+          - Open a new terminal
+        limits: None.
+    tags: [homebrew, macos, path]
+
+  - slug: homebrew-permission-denied
+    title: Homebrew directories are not writable
+    summary: Homebrew cannot write to its own folders, usually after something ran with sudo.
+    match:
+      - 'The following directories are not writable by your user'
+    example: |
+      Error: The following directories are not writable by your user:
+      /usr/local/share/man/man8
+    cause: Files were created by root (for example sudo npm or sudo make install).
+    fixes:
+      - title: Give the folders back to your user
+        steps:
+          - sudo chown -R $(whoami) on the listed folders
+          - Avoid sudo with brew
+        limits: None.
+    tags: [homebrew, permission, macos]
+
+  - slug: linux-sudo-not-in-sudoers
+    title: user is not in the sudoers file
+    summary: The account cannot use sudo.
+    match:
+      - 'is not in the sudoers file'
+    example: |
+      dev is not in the sudoers file.  This incident will be reported.
+    cause: The user is not in the sudo (Debian, Ubuntu) or wheel (Fedora, Arch) group.
+    fixes:
+      - title: Ask an admin, or avoid needing root
+        steps:
+          - An admin can run usermod -aG sudo dev
+          - Often you can install into your home folder instead (user installs, venvs, nvm)
+        limits: None.
+    tags: [linux, sudo, permission]
+
+  - slug: apt-lock-held
+    title: Could not get lock /var/lib/dpkg/lock-frontend
+    summary: Another package manager process holds the dpkg lock.
+    match:
+      - 'Could not get lock /var/lib/dpkg/lock'
+      - 'Waiting for cache lock: Could not get lock'
+    example: |
+      E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 2381 (unattended-upgr)
+    cause: Automatic updates or another apt command is running, common right after a machine boots.
+    avoid:
+      - tried: Deleting the lock files
+        why: Can corrupt the package database if the other process is still running
+    fixes:
+      - title: Wait for the other process
+        steps:
+          - Wait for unattended-upgrades to finish, or check with ps aux | grep apt
+        limits: None.
+    tags: [linux, apt, dpkg, lock]
+
+  - slug: ssh-host-key-changed
+    title: WARNING REMOTE HOST IDENTIFICATION HAS CHANGED
+    summary: The server's SSH host key differs from the one saved in known_hosts.
+    match:
+      - 'REMOTE HOST IDENTIFICATION HAS CHANGED'
+    example: |
+      @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+      @    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @
+      @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+      Host key verification failed.
+    cause: The server was rebuilt or its IP reused, or a provider rotated keys. It can also mean interception.
+    fixes:
+      - title: Verify, then replace the old key
+        steps:
+          - Confirm the new fingerprint from the provider (GitHub publishes its keys)
+          - Remove the old entry with ssh-keygen -R <host>, then connect and accept the new key
+        limits: Do not skip the check on unknown servers.
+    tags: [ssh, known_hosts, host-key, security]
+
+  - slug: ssh-host-key-verification-failed
+    title: Host key verification failed (first connection in CI)
+    summary: SSH has never seen the host and cannot ask for confirmation, so it refuses.
+    match:
+      - '^Host key verification failed\.'
+    example: |
+      Host key verification failed.
+      fatal: Could not read from remote repository.
+    cause: In CI, Docker builds or agent shells there is no prompt to accept a new host key.
+    fixes:
+      - title: Add the host key ahead of time
+        steps:
+          - ssh-keyscan github.com >> ~/.ssh/known_hosts (verify fingerprints against the provider's published list)
+        limits: None.
+    tags: [ssh, known_hosts, ci, git]
+
+  - slug: ssh-unprotected-private-key
+    title: UNPROTECTED PRIVATE KEY FILE
+    summary: SSH ignores a private key that other users can read.
+    match:
+      - 'UNPROTECTED PRIVATE KEY FILE'
+      - 'Permissions 0\d{3} for ''[^'']+'' are too open'
+    example: |
+      Permissions 0644 for '/home/dev/.ssh/id_ed25519' are too open.
+      It is required that your private key files are NOT accessible by others.
+      This private key will be ignored.
+    cause: The key file permissions are too broad, common after copying keys.
+    fixes:
+      - title: Restrict the permissions
+        steps:
+          - chmod 600 ~/.ssh/id_ed25519 and chmod 700 ~/.ssh
+        limits: None.
+    tags: [ssh, permissions, key]
+
+  - slug: ssh-connection-timed-out
+    title: ssh connect to host port 22 Connection timed out
+    summary: SSH could not reach the server on port 22.
+    match:
+      - 'ssh: connect to host [\w.-]+ port \d+: (Connection timed out|Operation timed out|Connection refused)'
+    example: |
+      ssh: connect to host 203.0.113.10 port 22: Connection timed out
+    cause: A firewall or security group blocks the port, the IP is wrong, or the network blocks port 22 (some offices and Wi-Fi).
+    fixes:
+      - title: Check the path to the server
+        steps:
+          - Check the cloud security group allows your IP on port 22
+          - For GitHub on blocked networks, use ssh.github.com port 443 in ~/.ssh/config
+        limits: None.
+    tags: [ssh, network, firewall, timeout]
+
+  - slug: curl-ssl-certificate-problem
+    title: curl SSL certificate problem
+    summary: curl could not verify the server's certificate.
+    match:
+      - 'curl: \(60\) SSL certificate problem: [\w -]+'
+    example: |
+      curl: (60) SSL certificate problem: unable to get local issuer certificate
+    cause: A corporate proxy intercepts TLS, the server sends an incomplete chain, or the local CA bundle is outdated.
+    avoid:
+      - tried: curl -k
+        why: Turns off verification
+    fixes:
+      - title: Trust the right CA
+        steps:
+          - Add the company root certificate to the OS store, or pass it with --cacert
+          - Update the CA bundle (ca-certificates package)
+        limits: None.
+    tags: [curl, ssl, certificate, proxy]
+
+  - slug: dns-could-not-resolve-host
+    title: Could not resolve host
+    summary: DNS lookup for the host name failed.
+    match:
+      - 'Could not resolve host: [\w.-]+'
+      - 'Temporary failure in name resolution'
+    example: |
+      curl: (6) Could not resolve host: api.example.internal
+    cause: No network, a VPN or internal DNS that is not connected, a typo, or a container without working DNS.
+    fixes:
+      - title: Check network and DNS
+        steps:
+          - Test with nslookup <host>
+          - Connect to the VPN for internal names
+          - In Docker, check the daemon's DNS settings
+        limits: None.
+    tags: [dns, network, curl, vpn]
+
+  - slug: port-in-use-generic
+    title: Address already in use (any server)
+    summary: A server could not start because another process holds the port.
+    fallback: true
+    match:
+      - '[Aa]ddress already in use'
+    example: |
+      Error starting userland proxy: listen tcp4 0.0.0.0:8080: bind: address already in use
+    cause: An earlier run is still alive (often in another terminal or as an orphan from an agent session), or another app uses the port.
+    fixes:
+      - title: Find and stop the process
+        steps:
+          - macOS and Linux, lsof -i :8080; Windows, netstat -ano | findstr :8080
+          - Stop it, or start on another port
+        limits: None.
+    tags: [port, bind, server, lsof]
+
+  - slug: windows-execution-policy
+    title: Running scripts is disabled on this system (PowerShell)
+    summary: PowerShell blocked a script such as npm.ps1 or a venv Activate.ps1.
+    match:
+      - 'cannot be loaded because running scripts is disabled on this system'
+    example: |
+      npm : File C:\Program Files\nodejs\npm.ps1 cannot be loaded because running scripts is disabled on this system. For more information, see about_Execution_Policies.
+    cause: The default PowerShell execution policy on Windows clients is Restricted.
+    fixes:
+      - title: Allow local scripts for your user
+        steps:
+          - Run Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+          - Or call npm.cmd, or use Command Prompt
+        limits: None.
+    tags: [windows, powershell, execution-policy, npm, venv]
+
+  - slug: windows-path-too-long
+    title: Windows path too long
+    summary: A file path exceeded Windows' 260-character limit.
+    match:
+      - 'Filename too long'
+      - 'The specified path, file name, or both are too long'
+      - 'does not have Windows Long Path support enabled'
+    example: |
+      error: unable to create file node_modules/@scope/package/dist/very/deep/path/file.js: Filename too long
+    cause: Long paths are disabled by default in Windows and in git for Windows.
+    fixes:
+      - title: Turn on long paths
+        steps:
+          - For git, run git config --global core.longpaths true
+          - For pip and other programs, turn on LongPathsEnabled in Windows (group policy or registry), then restart
+          - Or keep projects in a short folder like C:\src
+        limits: Needs admin rights for the Windows setting.
+    tags: [windows, path, git, long-paths]
+
+  - slug: windows-not-recognized-command
+    title: is not recognized as an internal or external command
+    summary: Windows could not find the program on PATH.
+    fallback: true
+    match:
+      - '''[\w.-]+'' is not recognized as an internal or external command'
+      - 'The term ''[\w.-]+'' is not recognized as the name of a cmdlet'
+    example: |
+      'node' is not recognized as an internal or external command,
+      operable program or batch file.
+    cause: The program is not installed, or its folder is not on PATH, or the terminal was opened before the install.
+    fixes:
+      - title: Install and reopen the terminal
+        steps:
+          - Install it (winget, the official installer) and open a new terminal
+          - Check PATH with where <command>
+        limits: None.
+    tags: [windows, path, cmd, powershell]
+
+  - slug: wsl-slow-or-missing-files
+    title: WSL cannot see Windows files or is very slow on /mnt/c
+    summary: Projects on the Windows drive accessed from WSL are slow, and file watching may not work.
+    match:
+      - 'wsl: (A localhost proxy configuration was detected|Failed to translate)'
+    example: |
+      wsl: Failed to translate 'C:\Users\dev\AppData\Local\Programs\Microsoft VS Code\bin'
+    cause: Crossing between the Windows and Linux filesystems is slow and does not forward file-change events reliably.
+    fixes:
+      - title: Keep the project inside the Linux filesystem
+        steps:
+          - Clone the project into ~/ inside WSL, and open it with code . from WSL
+        limits: None.
+    tags: [wsl, windows, filesystem, performance]
+
+  - slug: env-file-not-loaded
+    title: Environment variable is undefined (.env not loaded)
+    summary: The app reads a variable from a .env file that nothing loads in this context.
+    match:
+      - 'Environment variable not found: \w+'
+      - 'Missing required environment variable:? \w+'
+      - 'Error: \w+_(URL|KEY|SECRET|TOKEN) is not (set|defined)'
+    example: |
+      Error: DATABASE_URL is not set
+          at Object.<anonymous> (/app/src/db.ts:4:9)
+    cause: Plain node, Python and scripts do not read .env by themselves; tools like Next.js and Vite only load specific file names; CI, Docker and deploy platforms need the variables set separately.
+    fixes:
+      - title: Load or set the variable where the code runs
+        steps:
+          - Node 20.6+, node --env-file=.env; Python, python-dotenv; or the framework's own loader
+          - Set the variable in CI secrets, docker compose env_file, or the hosting dashboard
+          - Never commit real .env files; commit .env.example
+        limits: None.
+    tags: [env, dotenv, config, secrets]
+
+  - slug: agent-interactive-prompt-hangs
+    title: Command waits for input that an agent cannot give
+    summary: A command opened an interactive prompt or pager in a non-interactive agent or CI shell, so it hangs or exits.
+    match:
+      - 'Need to install the following packages:[\s\S]{0,200}Ok to proceed\? \(y\)'
+      - '(Inappropriate ioctl for device|not a terminal|stdin is not a tty|Input is not a TTY)'
+      - 'Error: Prompts can not be meaningfully rendered in non-TTY environments'
+    example: |
+      Need to install the following packages:
+      create-vite@6.1.0
+      Ok to proceed? (y)
+    cause: Scaffolders, npx, git (editor and pager), and login commands expect a human at a terminal.
+    fixes:
+      - title: Use the non-interactive flags
+        steps:
+          - Add --yes or -y (npx --yes, npm init -y, apt-get -y), and scaffolder flags like --template and --no-git
+          - For git, set GIT_EDITOR=true for merges, use git --no-pager, and git commit -m
+          - For logins, ask the user to run them, or use tokens in environment variables
+        limits: None.
+    tags: [agent, non-interactive, tty, ci, npx, claude-code]
+
+  - slug: agent-dev-server-blocks
+    title: Long-running dev server blocks the agent's command
+    summary: A dev server or watcher was started in the foreground, so the command never returns and times out.
+    match:
+      - 'Command timed out after \d+(ms|s|m)'
+      - 'Command running in background with ID'
+    example: |
+      Command timed out after 2m 0s
+      > next dev
+      ▲ Next.js 15.1.0
+      - Local:        http://localhost:3000
+      ✓ Ready in 1.8s
+    cause: Servers and watch modes (dev, test --watch, tsc --watch) run until stopped.
+    fixes:
+      - title: Run it in the background or in run-once mode
+        steps:
+          - Start servers as background tasks and check the port or logs instead of waiting
+          - Use run-once flags, for example vitest run, jest --watchAll=false, CI=true
+          - Stop background servers when finished so ports are free
+        limits: None.
+    tags: [agent, dev-server, timeout, background, claude-code]
+
+  - slug: agent-nvm-node-version-mismatch
+    title: Agent shell uses a different Node or Python version than your terminal
+    summary: The agent's shell does not load version managers configured in interactive shell files.
+    match:
+      - 'You are using Node\.js [\d.]+\. .+ requires Node\.js version'
+      - 'Node\.js v\d+\.\d+\.\d+ is not supported'
+    example: |
+      You are using Node.js 18.19.0. Vite requires Node.js version 20.19+ or 22.12+. Please upgrade your Node.js version.
+    cause: nvm, fnm, pyenv and asdf set up PATH in .zshrc or .bashrc, which non-interactive shells skip, so an older system version runs.
+    fixes:
+      - title: Make the version available to every shell
+        steps:
+          - Put the version manager setup in .zshenv (zsh) or the shell's non-interactive file, or set a default version (nvm alias default 22)
+          - Add a .nvmrc or engines field and run the manager's use command in scripts
+          - Restart the agent session after changing shell files
+        limits: None.
+    tags: [agent, nvm, node-version, path, claude-code]
+
+  - slug: agent-ripgrep-missing
+    title: rg (ripgrep) not found
+    summary: A tool or agent expects ripgrep, which is not installed or not on PATH.
+    match:
+      - 'command not found: rg$'
+      - 'rg: command not found'
+      - 'spawn rg ENOENT'
+    example: |
+      Error: spawn rg ENOENT
+    cause: ripgrep is not installed, or the bundled copy is blocked or not on PATH.
+    fixes:
+      - title: Install ripgrep
+        steps:
+          - brew install ripgrep, apt install ripgrep, or winget install BurntSushi.ripgrep.MSVC
+        limits: None.
+    tags: [ripgrep, rg, agent, search]
+
+  - slug: agent-file-modified-since-read
+    title: File was modified since it was last read
+    summary: An editing tool refused to change a file that changed on disk after it was read.
+    match:
+      - 'File has been (unexpectedly )?modified since (it was )?(last )?read'
+      - 'File has not been read yet\. Read it first before writing to it'
+    example: |
+      Error: File has been modified since read, either by the user or by a linter. Read it again before attempting to write it.
+    cause: A formatter, watcher, git operation or the user changed the file between the read and the edit.
+    fixes:
+      - title: Read the file again, then edit
+        steps:
+          - Re-read the current content and reapply the change to it
+          - If a format-on-save tool keeps changing it, expect formatting and match the new text
+        limits: None.
+    tags: [agent, edit, claude-code, file]
+
+  - slug: agent-string-not-found-edit
+    title: Edit failed because the text to replace was not found or not unique
+    summary: A find-and-replace edit tool could not match the old text exactly once.
+    match:
+      - 'String to replace not found in file'
+      - 'Found \d+ matches of the string to replace'
+    example: |
+      Error: Found 3 matches of the string to replace, but replace_all is false. To replace all occurrences, set replace_all to true. To replace only one occurrence, please provide more context to uniquely identify the instance.
+    cause: Whitespace, tabs or line endings differ, the file changed, or the snippet appears more than once.
+    fixes:
+      - title: Match exactly and uniquely
+        steps:
+          - Re-read the lines and copy them exactly, including indentation
+          - Include more surrounding lines so the match is unique, or replace all if that is intended
+        limits: None.
+    tags: [agent, edit, claude-code, replace]
+
+  - slug: agent-mcp-server-failed
+    title: MCP server failed to start or connect
+    summary: An AI coding tool could not start or connect to a configured MCP server.
+    match:
+      - 'MCP server "[^"]+" (failed|failed to start|connection failed)'
+      - 'MCP error -32000: Connection closed'
+      - 'Failed to connect to MCP server'
+    example: |
+      MCP server "github" failed to start: MCP error -32000: Connection closed
+    cause: The command is not installed or not on the agent's PATH (npx, uvx, docker), required environment variables are missing, the server crashed on start, or it prints non-protocol text to stdout.
+    fixes:
+      - title: Run the server command yourself
+        steps:
+          - Run the configured command in a terminal to see its error
+          - Use absolute paths for commands, and pass env vars in the MCP config
+          - Make sure the server logs to stderr, never stdout
+          - Check status with the tool's MCP list command (for example claude mcp list)
+        limits: None.
+    tags: [mcp, agent, claude-code, server, stdio]
+
+  - slug: agent-hook-error
+    title: Agent hook command failed
+    summary: A configured hook in an AI coding tool exited with an error or returned bad output.
+    match:
+      - '(PreToolUse|PostToolUse|UserPromptSubmit|Stop|SessionStart) (hook|operation) (error|failed|blocked)'
+      - 'hook returned invalid JSON'
+    example: |
+      PostToolUse hook error: Failed with non-blocking status code: /bin/sh: jq: command not found
+    cause: The hook calls a tool that is not on the agent's PATH, prints non-JSON to stdout, times out, or exits with code 2 (which blocks the action).
+    fixes:
+      - title: Test the hook by hand
+        steps:
+          - Pipe a sample JSON payload to the hook command and check stdout and the exit code
+          - Use absolute paths and install missing tools
+          - Print diagnostics to stderr only
+        limits: None.
+    tags: [agent, hooks, claude-code, json]
+
+  - slug: agent-api-overloaded
+    title: AI API overloaded or 529 error
+    summary: The model provider is temporarily overloaded and rejected the request.
+    match:
+      - 'overloaded_error'
+      - '529 \{"type":"error"'
+      - 'API Error: 529'
+    example: |
+      API Error: 529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}
+    cause: Temporary high demand at the provider, not a problem with your code.
+    fixes:
+      - title: Retry with backoff
+        steps:
+          - Wait and retry; SDKs and CLIs retry a few times by themselves
+          - For apps, use exponential backoff and a queue
+        limits: None.
+    tags: [agent, api, overloaded, 529, retry]

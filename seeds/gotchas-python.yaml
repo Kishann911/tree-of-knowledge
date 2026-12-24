@@ -1,0 +1,332 @@
+namespace: gotcha/python
+area: Removed and changed APIs
+cards:
+  - slug: gotcha-pandas2-append
+    kind: gotcha
+    title: DataFrame.append was removed in pandas 2
+    summary: append on a DataFrame or Series raises AttributeError in pandas 2.
+    files: ['\.(?:py|ipynb)$']
+    code: ['\.append\([^\n]*\bignore_index\s*=']
+    example: df = df.append(row, ignore_index=True)
+    ok: df = pd.concat([df, row], ignore_index=True)
+    applies_if: { all: [{ dep: { name: pandas, range: '>=2' } }] }
+    cause: append copied all the data on each call. It was deprecated in 1.4 and removed in 2.0.
+    fixes:
+      - title: Use pd.concat
+        steps:
+          - 'For one row: df = pd.concat([df, pd.DataFrame([row])], ignore_index=True)'
+          - In a loop, collect the rows in a list and build the DataFrame once at the end, which is much faster
+    tags: [pandas, append, concat, dataframe]
+    refs: [https://pandas.pydata.org/docs/whatsnew/v2.0.0.html]
+
+  - slug: gotcha-pandas2-iteritems
+    kind: gotcha
+    title: iteritems was removed in pandas 2
+    summary: DataFrame.iteritems and Series.iteritems raise AttributeError in pandas 2.
+    files: ['\.(?:py|ipynb)$']
+    code: ['\.iteritems\(\)']
+    example: 'for name, col in df.iteritems():'
+    ok: 'for name, col in df.items():'
+    applies_if: { all: [{ dep: { name: pandas, range: '>=2' } }] }
+    cause: It was an old name for items() and was removed in 2.0.
+    fixes:
+      - title: Use items
+        steps:
+          - Replace .iteritems() with .items()
+    tags: [pandas, iteritems, items]
+    refs: [https://pandas.pydata.org/docs/whatsnew/v2.0.0.html]
+
+  - slug: gotcha-numpy124-type-aliases
+    kind: gotcha
+    title: np.int, np.float and np.object were removed in NumPy 1.24
+    summary: These aliases of Python types raise AttributeError.
+    files: ['\.(?:py|ipynb)$']
+    code: ['\bnp\.(?:int|float|object|complex|str)\b']
+    example: a = np.zeros(3, dtype=np.int)
+    ok:
+      - a = np.zeros(3, dtype=np.int64)
+      - x = np.float64(1)
+    applies_if: { all: [{ dep: { name: numpy, range: '>=1.24' } }] }
+    cause: They were only other names for int, float and object, and were removed after deprecation in 1.20.
+    fixes:
+      - title: Use the Python type or a sized NumPy type
+        steps:
+          - Write int, float, object, complex or str for the same behavior as before
+          - Write np.int64 or np.float64 when the size matters
+    tags: [numpy, np.int, np.float, dtype, alias]
+    refs: [https://numpy.org/doc/stable/release/1.24.0-notes.html]
+
+  - slug: gotcha-numpy2-removed-names
+    kind: gotcha
+    title: NumPy 2 removed np.NaN, np.Inf, np.float_ and np.product
+    summary: NumPy 2 cleaned up its namespace, so these names raise AttributeError.
+    files: ['\.(?:py|ipynb)$']
+    code: ['\bnp\.(?:NaN|NAN|Inf|Infinity|infty|PINF|NINF|float_|complex_|string_|unicode_|product|cumproduct|alltrue|sometrue)\b']
+    example: x = np.where(mask, np.NaN, x)
+    ok:
+      - x = np.where(mask, np.nan, x)
+      - y = np.prod(x) + np.inf
+    applies_if: { all: [{ dep: { name: numpy, range: '>=2' } }] }
+    cause: About 100 aliases were removed in NumPy 2.0.
+    fixes:
+      - title: Use the main name
+        steps:
+          - np.NaN becomes np.nan, np.Inf and np.PINF become np.inf, and np.NINF becomes -np.inf
+          - np.float_ becomes np.float64, np.complex_ becomes np.complex128, np.string_ becomes np.bytes_ and np.unicode_ becomes np.str_
+          - np.product becomes np.prod, np.cumproduct becomes np.cumprod, np.alltrue becomes np.all and np.sometrue becomes np.any
+    tags: [numpy, numpy-2, nan, inf, alias]
+    refs: [https://numpy.org/doc/stable/numpy_2_0_migration_guide.html]
+
+  - slug: gotcha-pydantic2-basesettings
+    kind: gotcha
+    title: BaseSettings moved out of Pydantic 2
+    summary: Importing BaseSettings from pydantic raises an error in version 2.
+    files: ['\.(?:py|ipynb)$']
+    code: ['^\s*from\s+pydantic\s+import\s[^\n]*\bBaseSettings\b']
+    example: from pydantic import BaseModel, BaseSettings
+    ok: from pydantic_settings import BaseSettings
+    applies_if: { all: [{ dep: { name: pydantic, range: '>=2' } }] }
+    cause: Settings became the separate package pydantic-settings.
+    fixes:
+      - title: Install and import pydantic-settings
+        steps:
+          - Add pydantic-settings to the project's dependencies
+          - Write from pydantic_settings import BaseSettings, SettingsConfigDict
+    tags: [pydantic, basesettings, pydantic-settings, pydantic-2]
+    refs: [https://docs.pydantic.dev/latest/migration/]
+
+  - slug: gotcha-pydantic2-field-regex
+    kind: gotcha
+    title: Pydantic 2 renamed Field(regex=...) to pattern
+    summary: Field raises an error for regex in version 2. min_items and max_items changed too.
+    files: ['\.(?:py|ipynb)$']
+    code: ['\b(?:Field|constr)\([^\n]*\bregex\s*=']
+    example: 'code: str = Field(..., regex="^[A-Z]{3}$")'
+    ok: 'code: str = Field(..., pattern="^[A-Z]{3}$")'
+    applies_if: { all: [{ dep: { name: pydantic, range: '>=2' } }] }
+    cause: Version 2 uses the JSON Schema names.
+    fixes:
+      - title: Use pattern
+        steps:
+          - Replace regex= with pattern= in Field and constr
+          - Replace min_items and max_items with min_length and max_length
+        limits: The default regex engine has no lookarounds or backreferences. Set regex_engine="python-re" in the model config if you need them.
+    tags: [pydantic, field, regex, pattern, pydantic-2]
+    refs: [https://docs.pydantic.dev/latest/migration/]
+
+  - slug: gotcha-pydantic2-orm-mode
+    kind: gotcha
+    title: Pydantic 2 ignores orm_mode
+    summary: orm_mode only prints a warning in version 2, and reading from ORM objects then fails.
+    files: ['\.(?:py|ipynb)$']
+    code: ['\borm_mode\s*=\s*True']
+    example: "class Config:\n    orm_mode = True"
+    ok: model_config = ConfigDict(from_attributes=True)
+    applies_if: { all: [{ dep: { name: pydantic, range: '>=2' } }] }
+    cause: The setting was renamed to from_attributes.
+    fixes:
+      - title: Use from_attributes
+        steps:
+          - 'Replace the Config class with model_config = ConfigDict(from_attributes=True), imported from pydantic'
+          - Replace Model.from_orm(obj) with Model.model_validate(obj)
+    tags: [pydantic, orm_mode, from_attributes, sqlalchemy, pydantic-2]
+    refs: [https://docs.pydantic.dev/latest/migration/]
+
+  - slug: gotcha-sqlalchemy2-engine-execute
+    kind: gotcha
+    title: SQLAlchemy 2 removed engine.execute
+    summary: The Engine has no execute method in version 2.
+    files: ['\.(?:py|ipynb)$']
+    code: ['\bengine\.execute\(']
+    example: rows = engine.execute("SELECT 1")
+    ok: 'with engine.connect() as conn: rows = conn.execute(text("SELECT 1"))'
+    applies_if: { all: [{ dep: { name: sqlalchemy, range: '>=2' } }] }
+    cause: Version 2 always runs SQL on an explicit connection.
+    fixes:
+      - title: Run it on a connection
+        steps:
+          - 'Write with engine.connect() as conn: result = conn.execute(text("SELECT 1"))'
+          - For changes use with engine.begin() as conn, which commits at the end
+    tags: [sqlalchemy, engine, execute, connection, sqlalchemy-2]
+    refs: [https://docs.sqlalchemy.org/en/20/changelog/migration_20.html]
+
+  - slug: gotcha-sqlalchemy2-raw-sql
+    kind: gotcha
+    title: SQLAlchemy 2 needs text() around raw SQL
+    summary: Passing a plain string to execute raises ObjectNotExecutableError.
+    files: ['\.(?:py|ipynb)$']
+    code: ['\b(?:conn|connection|session|db\.session)\.execute\(\s*f?(?:"|'')']
+    example: session.execute("SELECT 1")
+    ok: session.execute(text("SELECT 1"))
+    applies_if: { all: [{ dep: { name: sqlalchemy, range: '>=2' } }] }
+    cause: Version 2 no longer turns strings into SQL by itself.
+    fixes:
+      - title: Wrap the SQL in text
+        steps:
+          - 'from sqlalchemy import text, then session.execute(text("SELECT * FROM users WHERE id = :id"), {"id": user_id})'
+          - Pass values as parameters, not with an f-string, which allows SQL injection
+    tags: [sqlalchemy, text, raw-sql, execute, sqlalchemy-2]
+    refs: [https://docs.sqlalchemy.org/en/20/changelog/migration_20.html]
+
+  - slug: gotcha-openai1-chatcompletion
+    kind: gotcha
+    title: openai.ChatCompletion was removed in openai 1.0 for Python
+    summary: The module-level ChatCompletion, Completion and Embedding calls raise APIRemovedInV1.
+    files: ['\.(?:py|ipynb)$']
+    code: ['\bopenai\.(?:ChatCompletion|Completion|Embedding|Image|Moderation)\.a?create\(']
+    example: r = openai.ChatCompletion.create(model=model, messages=messages)
+    ok: r = client.chat.completions.create(model=model, messages=messages)
+    applies_if: { all: [{ dep: { name: openai, range: '>=1' } }] }
+    cause: Version 1 is a rewrite with a client object.
+    fixes:
+      - title: Use the client
+        steps:
+          - 'from openai import OpenAI, then client = OpenAI(), which reads OPENAI_API_KEY from the environment'
+          - 'client.chat.completions.create(...), and read r.choices[0].message.content instead of r["choices"][0]["message"]["content"]'
+          - For async code use AsyncOpenAI and await the same calls
+    tags: [openai, chatcompletion, sdk, client]
+    refs: [https://github.com/openai/openai-python/discussions/742]
+
+  - slug: gotcha-flask23-before-first-request
+    kind: gotcha
+    title: Flask 2.3 removed before_first_request
+    summary: The decorator no longer exists, so the app fails when it starts.
+    files: ['\.(?:py|ipynb)$']
+    code: ['^\s*@\w+\.before_(?:app_)?first_request\b']
+    example: '@app.before_first_request'
+    ok: '@app.before_request'
+    applies_if: { all: [{ dep: { name: flask, range: '>=2.3' } }] }
+    cause: It was deprecated in 2.2 and removed in 2.3.
+    fixes:
+      - title: Run the code when the app is created
+        steps:
+          - 'Call it in the app factory or after app = Flask(__name__), inside with app.app_context():'
+    tags: [flask, before_first_request, startup]
+    refs: [https://flask.palletsprojects.com/en/stable/changes/]
+
+  - slug: gotcha-django4-removed-imports
+    kind: gotcha
+    title: Django 4 removed url(), ugettext and force_text
+    summary: Importing these names raises ImportError in Django 4 and later.
+    files: ['\.py$']
+    code:
+      - 'from\s+django\.conf\.urls\s+import\s[^\n]*\burl\b'
+      - 'from\s+django\.utils\.translation\s+import\s[^\n]*\bu(?:n?gettext)(?:_lazy|_noop)?\b'
+      - 'from\s+django\.utils\.encoding\s+import\s[^\n]*\b(?:force_text|smart_text)\b'
+    example: from django.conf.urls import url
+    ok:
+      - from django.urls import path, re_path
+      - from django.utils.translation import gettext_lazy as _
+    applies_if: { all: [{ dep: { name: django, range: '>=4' } }] }
+    cause: They were deprecated in Django 3 and removed in 4.0.
+    fixes:
+      - title: Use the current names
+        steps:
+          - 'url(r"^x/$", view) becomes path("x/", view), or re_path(r"^x/$", view) to keep the regex'
+          - ugettext and ugettext_lazy become gettext and gettext_lazy
+          - force_text and smart_text become force_str and smart_str
+    tags: [django, url, re_path, ugettext, force_text]
+    refs: [https://docs.djangoproject.com/en/5.2/releases/4.0/]
+
+  - slug: gotcha-httpx028-proxies
+    kind: gotcha
+    title: httpx 0.28 removed the proxies argument
+    summary: Client(proxies=...) raises TypeError. Older versions of SDKs that pass it fail as well.
+    files: ['\.(?:py|ipynb)$']
+    code: ['\bhttpx\.(?:(?:Async)?Client|get|post|request)\([^\n]*\bproxies\s*=']
+    example: 'client = httpx.Client(proxies="http://localhost:8080")'
+    ok: 'client = httpx.Client(proxy="http://localhost:8080")'
+    applies_if: { all: [{ dep: { name: httpx, range: '>=0.28' } }] }
+    cause: It was deprecated in 0.26 and removed in 0.28.
+    fixes:
+      - title: Use proxy or mounts
+        steps:
+          - 'For one proxy: httpx.Client(proxy="http://localhost:8080")'
+          - 'For different proxies: httpx.Client(mounts={"https://": httpx.HTTPTransport(proxy=url)})'
+    tags: [httpx, proxies, proxy, client]
+    refs: [https://github.com/encode/httpx/blob/master/CHANGELOG.md]
+
+  - slug: gotcha-matplotlib39-get-cmap
+    kind: gotcha
+    title: Matplotlib 3.9 removed matplotlib.cm.get_cmap
+    summary: cm.get_cmap raises AttributeError in Matplotlib 3.9 and later.
+    files: ['\.(?:py|ipynb)$']
+    code: ['\bcm\.get_cmap\(']
+    example: colors = plt.cm.get_cmap("viridis", 5)
+    ok:
+      - colors = plt.get_cmap("viridis", 5)
+      - 'colors = matplotlib.colormaps["viridis"]'
+    applies_if: { all: [{ dep: { name: matplotlib, range: '>=3.9' } }] }
+    cause: The colormap registry replaced it. It was deprecated in 3.7.
+    fixes:
+      - title: Use the registry or plt.get_cmap
+        steps:
+          - 'Write matplotlib.colormaps["viridis"], and add .resampled(5) for a fixed number of colors'
+          - plt.get_cmap("viridis", 5) also still works
+    tags: [matplotlib, get_cmap, colormap]
+    refs: [https://matplotlib.org/stable/api/prev_api_changes/api_changes_3.9.0.html]
+
+  - slug: gotcha-scipy114-simps
+    kind: gotcha
+    title: SciPy 1.14 removed simps, trapz and cumtrapz
+    summary: These names in scipy.integrate raise an error in SciPy 1.14 and later.
+    files: ['\.(?:py|ipynb)$']
+    code:
+      - 'from\s+scipy\.integrate\s+import\s[^\n]*\b(?:simps|trapz|cumtrapz)\b'
+      - '\bintegrate\.(?:simps|trapz|cumtrapz)\('
+    example: from scipy.integrate import simps
+    ok: from scipy.integrate import simpson
+    applies_if: { all: [{ dep: { name: scipy, range: '>=1.14' } }] }
+    cause: They were old names, deprecated in 1.12.
+    fixes:
+      - title: Use the full names
+        steps:
+          - simps becomes simpson, trapz becomes trapezoid and cumtrapz becomes cumulative_trapezoid
+          - Pass x by name, as in simpson(y, x=x)
+    tags: [scipy, simps, trapz, integrate]
+    refs: [https://github.com/scipy/scipy/releases/tag/v1.14.0]
+
+  - slug: gotcha-sklearn12-removed
+    kind: gotcha
+    title: scikit-learn removed load_boston, plot_confusion_matrix and OneHotEncoder(sparse=)
+    summary: These raise an error in current scikit-learn versions.
+    files: ['\.(?:py|ipynb)$']
+    code:
+      - '\bload_boston\b'
+      - '\bplot_(?:confusion_matrix|roc_curve|precision_recall_curve)\b'
+      - '\bOneHotEncoder\([^\n]*\bsparse\s*='
+    example:
+      - from sklearn.datasets import load_boston
+      - enc = OneHotEncoder(sparse=False)
+    ok:
+      - from sklearn.datasets import fetch_california_housing
+      - enc = OneHotEncoder(sparse_output=False)
+    applies_if: { all: [{ dep: { name: scikit-learn, range: '>=1.4' } }] }
+    cause: load_boston and the plot functions were removed in 1.2, and sparse in 1.4.
+    fixes:
+      - title: Use the replacements
+        steps:
+          - load_boston has no direct replacement. Use fetch_california_housing or load_diabetes
+          - plot_confusion_matrix(model, X, y) becomes ConfusionMatrixDisplay.from_estimator(model, X, y)
+          - OneHotEncoder(sparse=False) becomes OneHotEncoder(sparse_output=False)
+    tags: [scikit-learn, sklearn, load_boston, onehotencoder]
+    refs: [https://scikit-learn.org/stable/whats_new/v1.2.html]
+
+  - slug: gotcha-pytest8-nose-setup
+    kind: gotcha
+    title: pytest 8 never calls setup() and teardown() in test classes
+    summary: The nose-style names are ignored without an error, so the tests run without their setup.
+    files: ['(?:^|/)(?:test_[^/]*|[^/]*_test)\.py$']
+    code: ['^[ \t]+def\s+(?:setup|teardown)\(self\)']
+    example: "class TestUser:\n    def setup(self):\n        self.user = User()"
+    ok: "class TestUser:\n    def setup_method(self):\n        self.user = User()"
+    applies_if: { all: [{ dep: { name: pytest, range: '>=8' } }] }
+    cause: Support for nose tests was removed in pytest 8.
+    fixes:
+      - title: Use the pytest names
+        steps:
+          - Rename setup to setup_method and teardown to teardown_method
+          - Or use a fixture with @pytest.fixture(autouse=True)
+        limits: In a unittest.TestCase the names are setUp and tearDown.
+    tags: [pytest, setup, teardown, nose, setup_method]
+    refs: [https://docs.pytest.org/en/stable/deprecations.html]

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "tree",
+  "displayName": "Tree of Knowledge",
+  "version": "0.2.0",
+  "description": "Matches command errors to known fixes and gives the fix to your AI coding agent. Runs locally.",
+  "author": {
+    "name": "Kishann911",
+    "url": "https://github.com/Kishann911"
+  },
+  "homepage": "https://tree-of-knowledge.vercel.app/",
+  "repository": "https://github.com/Kishann911/tree-of-knowledge",
+  "license": "Apache-2.0",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Search Tree of Knowledge for a fix to this error",
+    "Save the fix you just found to Tree of Knowledge"
+  ]
+}

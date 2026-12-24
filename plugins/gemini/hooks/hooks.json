@@ -1,0 +1,64 @@
+{
+  "hooks": {
+    "BeforeAgent": [
+      {
+        "hooks": [
+          {
+            "name": "tree-prompt",
+            "type": "command",
+            "command": "node \"${extensionPath}/bin/tree-of-knowledge\" hook prompt gemini",
+            "timeout": 10000
+          }
+        ]
+      }
+    ],
+    "AfterTool": [
+      {
+        "matcher": "run_shell_command",
+        "hooks": [
+          {
+            "name": "tree-failure",
+            "type": "command",
+            "command": "node \"${extensionPath}/bin/tree-of-knowledge\" hook failure gemini",
+            "timeout": 10000
+          }
+        ]
+      },
+      {
+        "matcher": "write_file|replace",
+        "hooks": [
+          {
+            "name": "tree-edit",
+            "type": "command",
+            "command": "node \"${extensionPath}/bin/tree-of-knowledge\" hook edit gemini",
+            "timeout": 10000
+          }
+        ]
+      }
+    ],
+    "AfterAgent": [
+      {
+        "hooks": [
+          {
+            "name": "tree-stop",
+            "type": "command",
+            "command": "node \"${extensionPath}/bin/tree-of-knowledge\" hook stop gemini",
+            "timeout": 10000
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "name": "tree-end",
+            "type": "command",
+            "command": "node \"${extensionPath}/bin/tree-of-knowledge\" hook end gemini",
+            "timeout": 10000
+          }
+        ]
+      }
+    ]
+  }
+}

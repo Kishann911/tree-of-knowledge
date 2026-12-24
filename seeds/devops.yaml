@@ -1,0 +1,654 @@
+namespace: tool/devops
+area: DevOps and containers
+cards:
+  - slug: nginx-502-bad-gateway
+    title: Nginx 502 Bad Gateway, connect() failed upstream
+    summary: Nginx could not reach the app it proxies to.
+    match:
+      - 'connect\(\) failed \(111: Connection refused\) while connecting to upstream'
+    example: |
+      2026/03/02 10:11:12 [error] 31#31: *4 connect() failed (111: Connection refused) while connecting to upstream, client: 10.0.0.5, server: example.com, request: "GET / HTTP/1.1", upstream: "http://127.0.0.1:3000/", host: "example.com"
+    cause: The app is down, listens on another port, or listens only on another interface; in Docker, 127.0.0.1 means the Nginx container itself.
+    fixes:
+      - title: Point Nginx at a running app
+        steps:
+          - Check the app is up and listening (ss -ltnp) on the port in proxy_pass
+          - In Docker Compose, proxy to the service name, for example http://app:3000
+          - Make the app listen on 0.0.0.0 when Nginx is in another container
+        limits: None.
+    tags: [nginx, 502, upstream, proxy_pass]
+
+  - slug: nginx-504-upstream-timed-out
+    title: Nginx upstream timed out (504)
+    summary: The app took longer to answer than Nginx waits.
+    match:
+      - 'upstream timed out \(110: (Connection timed out|Operation timed out)\) while reading response header from upstream'
+    example: |
+      [error] 29#29: *51 upstream timed out (110: Connection timed out) while reading response header from upstream, client: 10.0.0.9, server: api.example.com, request: "POST /export HTTP/1.1"
+    cause: The request does slow work; proxy_read_timeout defaults to 60 seconds.
+    fixes:
+      - title: Make it faster or raise the timeout for that route
+        steps:
+          - Move slow work to a background job and return quickly
+          - Raise proxy_read_timeout only for the location that needs it
+        limits: None.
+    tags: [nginx, 504, timeout, upstream]
+
+  - slug: nginx-config-test-failed
+    title: nginx configuration file test failed
+    summary: nginx -t found a syntax or directive error.
+    match:
+      - 'nginx: configuration file [^ ]+ test failed'
+      - 'nginx: \[emerg\] (unknown directive|unexpected|invalid number of arguments|"[^"]+" directive is not allowed here)'
+    example: |
+      nginx: [emerg] unknown directive "proxy_passs" in /etc/nginx/conf.d/app.conf:12
+      nginx: configuration file /etc/nginx/nginx.conf test failed
+    cause: A typo, a missing semicolon or brace, or a directive in the wrong block.
+    fixes:
+      - title: Fix the line it names, then reload
+        steps:
+          - Open the file at the line number, fix it, and run nginx -t again
+          - Reload with nginx -s reload (or systemctl reload nginx) only after the test passes
+        limits: None.
+    tags: [nginx, config, syntax]
+
+  - slug: nginx-bind-address-in-use
+    title: nginx bind to 0.0.0.0:80 failed, address already in use
+    summary: Nginx could not take port 80 or 443 because something else has it.
+    match:
+      - 'nginx: \[emerg\] bind\(\) to [\d.:\[\]]+ failed \(98: Address already in use\)'
+    example: |
+      nginx: [emerg] bind() to 0.0.0.0:80 failed (98: Address already in use)
+    cause: Another Nginx, Apache or a container already listens there.
+    fixes:
+      - title: Find and stop the other listener
+        steps:
+          - sudo ss -ltnp | grep ':80 ' to see the process
+          - Stop it (often apache2) or change one of the ports
+        limits: None.
+    tags: [nginx, port-80, address-in-use, apache]
+
+  - slug: nginx-permission-denied-static
+    title: Nginx 403 Forbidden, permission denied on files
+    summary: Nginx cannot read the files or folders it should serve.
+    match:
+      - 'open\(\) "[^"]+" failed \(13: Permission denied\)'
+      - 'directory index of "[^"]+" is forbidden'
+    example: |
+      [error] 1234#1234: *1 open() "/home/deploy/site/index.html" failed (13: Permission denied), client: 10.0.0.2, server: _, request: "GET / HTTP/1.1"
+    cause: The Nginx user cannot traverse a parent folder (home folders are often 750), SELinux blocks it, or there is no index file.
+    fixes:
+      - title: Give read access along the path
+        steps:
+          - Serve from /var/www, or give execute permission on each parent folder
+          - On SELinux systems, label the folder with httpd_sys_content_t
+          - Add an index.html, or an index directive that matches your file
+        limits: None.
+    tags: [nginx, 403, permissions, selinux]
+
+  - slug: certbot-challenge-failed
+    title: Certbot challenge failed, could not verify the domain
+    summary: Let's Encrypt could not reach the HTTP-01 challenge file for the domain.
+    match:
+      - 'Certbot failed to authenticate some domains'
+      - 'Invalid response from https?://[^ ]+/\.well-known/acme-challenge/'
+    example: |
+      Certbot failed to authenticate some domains (authenticator: nginx). The Certificate Authority reported these problems:
+        Domain: example.com
+        Type:   unauthorized
+        Detail: 203.0.113.9: Invalid response from http://example.com/.well-known/acme-challenge/abc123: 404
+    cause: DNS points elsewhere, port 80 is blocked, a proxy or CDN intercepts the path, or the server block does not match the domain.
+    fixes:
+      - title: Make port 80 reach this server
+        steps:
+          - Check the A and AAAA records point to this server (a stale AAAA is a common cause)
+          - Open port 80 in the firewall and cloud security group
+          - Pause CDN proxying, or use the DNS challenge
+        limits: None.
+    tags: [certbot, letsencrypt, ssl, acme, dns]
+
+  - slug: letsencrypt-rate-limit
+    title: Let's Encrypt too many certificates already issued
+    summary: Let's Encrypt refused a new certificate because of its rate limits.
+    match:
+      - 'too many certificates \(\d+\) already issued for this exact set of (domains|identifiers)'
+      - 'too many failed authorizations recently'
+    example: |
+      An unexpected error occurred:
+      Error creating new order :: too many certificates (5) already issued for this exact set of identifiers in the last 168h0m0s, retry after 2026-03-04T10:00:00Z
+    cause: Repeated issuing, often from containers that request a new certificate on each start without keeping the old one.
+    fixes:
+      - title: Persist certificates and test on staging
+        steps:
+          - Store /etc/letsencrypt on a volume so certificates survive restarts
+          - Use --staging while testing, and wait until the retry-after time
+        limits: None.
+    tags: [letsencrypt, certbot, rate-limit, ssl]
+
+  - slug: ssl-cert-name-mismatch
+    title: SSL certificate name does not match the host
+    summary: The certificate served does not cover the domain name in the URL.
+    match:
+      - 'ERR_CERT_COMMON_NAME_INVALID'
+      - 'Hostname/IP does not match certificate''s altnames'
+      - 'no alternative certificate subject name matches target host name'
+    example: |
+      Error [ERR_TLS_CERT_ALTNAME_INVALID]: Hostname/IP does not match certificate's altnames: Host: api.example.com. is not in the cert's altnames: DNS:example.com, DNS:www.example.com
+    cause: The certificate lacks this name (subdomain missing), the wrong server block answers, or the client connects by IP.
+    fixes:
+      - title: Issue a certificate that covers the name
+        steps:
+          - Add the name to the certificate (certbot -d api.example.com) or use a wildcard
+          - Check server_name so the right certificate is served
+        limits: None.
+    tags: [ssl, tls, certificate, hostname]
+
+  - slug: ssl-incomplete-chain
+    title: Unable to verify the first certificate (missing intermediate)
+    summary: The server sends its certificate without the intermediate chain.
+    match:
+      - 'unable to verify the first certificate'
+      - 'UNABLE_TO_VERIFY_LEAF_SIGNATURE'
+    example: |
+      Error: unable to verify the first certificate
+        code: 'UNABLE_TO_VERIFY_LEAF_SIGNATURE'
+    cause: The server is configured with cert.pem instead of fullchain.pem; browsers may hide this, but other clients fail.
+    fixes:
+      - title: Serve the full chain
+        steps:
+          - Point ssl_certificate at fullchain.pem (Nginx) and reload
+          - Check with openssl s_client -connect host:443 -showcerts
+        limits: None.
+    tags: [ssl, tls, certificate-chain, nginx]
+
+  - slug: caddy-acme-failed
+    title: Caddy could not obtain a certificate
+    summary: Caddy's automatic HTTPS failed to get a certificate.
+    match:
+      - 'could not get certificate from issuer'
+      - 'obtaining certificate: \[[^\]]+\]'
+    example: |
+      {"level":"error","logger":"tls.obtain","msg":"could not get certificate from issuer","identifier":"example.com","issuer":"acme-v02.api.letsencrypt.org-directory","error":"HTTP 400 urn:ietf:params:acme:error:connection - Fetching http://example.com/.well-known/acme-challenge/x: Timeout during connect (likely firewall problem)"}
+    cause: Ports 80 and 443 are not reachable from the internet, or DNS does not point to this machine.
+    fixes:
+      - title: Open ports and check DNS
+        steps:
+          - Allow inbound 80 and 443, and point DNS to the server
+          - For internal hosts, use tls internal or the DNS challenge
+        limits: None.
+    tags: [caddy, https, acme, letsencrypt]
+
+  - slug: systemd-unit-failed
+    title: systemd service failed to start
+    summary: A systemd unit exited with an error; the reason is in the journal.
+    match:
+      - 'Job for [\w@.-]+\.service failed because the control process exited with error code'
+      - '[\w@.-]+\.service: Main process exited, code=exited, status=\d+'
+    example: |
+      Job for myapp.service failed because the control process exited with error code.
+      See "systemctl status myapp.service" and "journalctl -xeu myapp.service" for details.
+    cause: The command fails, a path or user is wrong, or environment variables from your shell are missing under systemd.
+    fixes:
+      - title: Read the journal
+        steps:
+          - journalctl -xeu myapp.service --no-pager | tail -50
+          - Use absolute paths in ExecStart, and set WorkingDirectory, User and EnvironmentFile
+          - Run systemctl daemon-reload after editing the unit
+        limits: None.
+    tags: [systemd, systemctl, journalctl, linux]
+
+  - slug: systemd-start-limit-hit
+    title: systemd start request repeated too quickly
+    summary: systemd stopped restarting a crashing service.
+    match:
+      - 'Start request repeated too quickly'
+      - 'Failed with result ''start-limit-hit'''
+    example: |
+      myapp.service: Start request repeated too quickly.
+      myapp.service: Failed with result 'start-limit-hit'.
+    cause: The service crashes on start and Restart=always restarts it until the limit.
+    fixes:
+      - title: Fix the crash, then reset
+        steps:
+          - Look further up in journalctl -u myapp for the real error
+          - After fixing, run systemctl reset-failed myapp and start it again
+        limits: None.
+    tags: [systemd, restart, crash-loop]
+
+  - slug: ufw-port-blocked
+    title: Port open in the app but blocked by the firewall
+    summary: The service runs, but other machines cannot connect because of firewall rules.
+    match:
+      - '\[UFW BLOCK\]'
+    example: |
+      kernel: [UFW BLOCK] IN=eth0 OUT= MAC=... SRC=198.51.100.7 DST=203.0.113.9 PROTO=TCP SPT=51515 DPT=8080
+    cause: ufw, firewalld, iptables, or the cloud provider's security group drops the traffic.
+    fixes:
+      - title: Allow the port in every layer
+        steps:
+          - sudo ufw allow 8080/tcp (or firewall-cmd --add-port=8080/tcp --permanent and reload)
+          - Also allow it in the cloud security group or firewall rules
+        limits: Open only what you need.
+    tags: [ufw, firewall, iptables, security-group]
+
+  - slug: k8s-oomkilled
+    title: Kubernetes container OOMKilled
+    summary: A pod's container was killed for using more memory than its limit.
+    match:
+      - 'Reason:\s+OOMKilled'
+      - 'Last State:\s+Terminated\s+Reason:\s+OOMKilled'
+      - '\bOOMKilled\b'
+    example: |
+      Last State:     Terminated
+        Reason:       OOMKilled
+        Exit Code:    137
+    cause: The memory limit is too low for the workload, or the app leaks or ignores the container limit (old JVM or Node heap settings).
+    fixes:
+      - title: Right-size memory and the runtime heap
+        steps:
+          - Check real usage with kubectl top pod and raise resources.limits.memory
+          - Size the runtime heap below the limit (for Node, --max-old-space-size; for Java, -XX:MaxRAMPercentage)
+        limits: None.
+    tags: [kubernetes, oomkilled, memory, limits]
+
+  - slug: k8s-createcontainerconfigerror
+    title: Kubernetes CreateContainerConfigError
+    summary: A pod cannot start because a referenced Secret or ConfigMap key is missing.
+    match:
+      - 'CreateContainerConfigError'
+      - 'Error: (secret|configmap) "[^"]+" not found'
+      - 'couldn''t find key [\w.-]+ in (Secret|ConfigMap)'
+    example: |
+      Warning  Failed  12s  kubelet  Error: secret "db-credentials" not found
+    cause: The Secret or ConfigMap is in another namespace, is not created yet, or the key name differs.
+    fixes:
+      - title: Create the object in the same namespace
+        steps:
+          - kubectl get secret -n <namespace> and create or fix it
+          - Match key names exactly in env valueFrom
+        limits: None.
+    tags: [kubernetes, secret, configmap, pod]
+
+  - slug: k8s-readiness-probe-failed
+    title: Kubernetes readiness or liveness probe failed
+    summary: The kubelet's health check against the container failed.
+    match:
+      - '(Readiness|Liveness|Startup) probe failed: (HTTP probe failed with statuscode|Get "http)'
+    example: |
+      Warning  Unhealthy  5s (x12 over 2m)  kubelet  Readiness probe failed: Get "http://10.1.2.3:8080/healthz": dial tcp 10.1.2.3:8080: connect: connection refused
+    cause: The path or port is wrong, the app listens only on localhost, or it starts slower than the probe allows.
+    fixes:
+      - title: Match the probe to the app
+        steps:
+          - Check the probe path and containerPort, and listen on 0.0.0.0
+          - Add a startupProbe or raise initialDelaySeconds for slow starts
+        limits: None.
+    tags: [kubernetes, probe, readiness, liveness]
+
+  - slug: k8s-service-no-endpoints
+    title: Kubernetes Service has no endpoints
+    summary: Traffic to a Service fails because its selector matches no ready pods.
+    match:
+      - 'no endpoints available for service "[^"]+"'
+    example: |
+      Error: 503 Service Unavailable: no endpoints available for service "api"
+    cause: The Service selector labels do not match the pod labels, or the pods are not ready.
+    fixes:
+      - title: Match labels and readiness
+        steps:
+          - Compare kubectl get svc api -o yaml selector with kubectl get pods --show-labels
+          - kubectl get endpoints api should list pod IPs once pods are ready
+        limits: None.
+    tags: [kubernetes, service, endpoints, selector]
+
+  - slug: k8s-immutable-field
+    title: Kubernetes field is immutable
+    summary: kubectl apply tried to change a field that cannot change after creation.
+    match:
+      - 'field is immutable'
+    example: |
+      The Deployment "api" is invalid: spec.selector: Invalid value: v1.LabelSelector{MatchLabels:map[string]string{"app":"api-v2"}}: field is immutable
+    cause: Fields like a Deployment selector or a Job template cannot be edited in place.
+    fixes:
+      - title: Recreate the object
+        steps:
+          - Delete and recreate it (kubectl replace --force), or keep the old selector
+        limits: Recreating causes a brief outage unless done carefully.
+    tags: [kubernetes, kubectl, immutable, deployment]
+
+  - slug: k8s-no-matches-for-kind
+    title: no matches for kind in version
+    summary: The cluster does not know the resource kind or API version in the manifest.
+    match:
+      - 'no matches for kind "?[\w.-]+"? in version "?[\w./-]+"?'
+      - 'resource mapping not found for name'
+    example: |
+      error: resource mapping not found for name: "web" namespace: "" from "ingress.yaml": no matches for kind "Ingress" in version "extensions/v1beta1"
+    cause: The API version was removed in newer Kubernetes, or the CRD is not installed.
+    fixes:
+      - title: Use a current API version or install the CRD
+        steps:
+          - Check kubectl api-resources for the kind and its version, and update apiVersion
+          - Install the operator or CRD before applying its resources
+        limits: None.
+    tags: [kubernetes, apiversion, crd, manifest]
+
+  - slug: kubeconfig-context-missing
+    title: kubectl context or current-context not set
+    summary: kubectl has no cluster context to use.
+    match:
+      - 'error: current-context is not set'
+      - 'error: context "[^"]+" does not exist'
+    example: |
+      error: current-context is not set
+    cause: The kubeconfig is empty, KUBECONFIG points elsewhere, or the cluster credentials were never fetched.
+    fixes:
+      - title: Load and select a context
+        steps:
+          - Fetch credentials (aws eks update-kubeconfig, gcloud container clusters get-credentials, or kind or minikube)
+          - kubectl config get-contexts, then kubectl config use-context <name>
+        limits: None.
+    tags: [kubectl, kubeconfig, context]
+
+  - slug: helm-cannot-reuse-name
+    title: Helm cannot re-use a name that is still in use
+    summary: helm install failed because a release with that name exists.
+    match:
+      - 'cannot re-use a name that is still in use'
+    example: |
+      Error: INSTALLATION FAILED: cannot re-use a name that is still in use
+    cause: The release exists (maybe in a failed state) in that namespace.
+    fixes:
+      - title: Upgrade instead of install
+        steps:
+          - Use helm upgrade --install so it works in both cases
+          - Remove a release that never deployed correctly with helm uninstall, if needed
+        limits: helm uninstall deletes the release's resources, and can delete volumes and the data in them. Check what the release owns first.
+    tags: [helm, release, install]
+
+  - slug: helm-resource-exists-ownership
+    title: Helm resource exists and cannot be imported
+    summary: A resource Helm wants to create already exists without Helm ownership labels.
+    match:
+      - 'exists and cannot be imported into the current release: invalid ownership metadata'
+    example: |
+      Error: rendered manifests contain a resource that already exists. Unable to continue with install: ServiceAccount "api" in namespace "prod" exists and cannot be imported into the current release: invalid ownership metadata; label validation error: missing key "app.kubernetes.io/managed-by": must be set to "Helm"
+    cause: It was created by kubectl or another release.
+    fixes:
+      - title: Delete it or adopt it
+        steps:
+          - Delete the resource and let Helm create it
+          - Or add the label app.kubernetes.io/managed-by=Helm and annotations meta.helm.sh/release-name and release-namespace
+        limits: None.
+    tags: [helm, ownership, kubernetes]
+
+  - slug: terraform-provider-version-constraint
+    title: Terraform no available releases match the given constraints
+    summary: terraform init could not pick a provider version that satisfies every constraint.
+    match:
+      - 'no available releases match the given constraints'
+      - 'locked provider [^ ]+ does not match configured version constraint'
+    example: |
+      Error: Failed to query available provider packages
+      Could not retrieve the list of available versions for provider hashicorp/aws: no available releases match the given constraints ~> 4.0, >= 5.0
+    cause: Modules require different provider versions, or the lock file pins an old one.
+    fixes:
+      - title: Align constraints and upgrade the lock
+        steps:
+          - Find the conflicting module constraints and update the modules
+          - Run terraform init -upgrade to refresh .terraform.lock.hcl
+        limits: None.
+    tags: [terraform, provider, version, lockfile]
+
+  - slug: terraform-resource-already-exists
+    title: Terraform resource already exists
+    summary: Terraform tried to create something that already exists outside its state.
+    match:
+      - 'Error: creating [^:]+: .*(EntityAlreadyExists|BucketAlreadyOwnedByYou|ResourceAlreadyExists|already exists)'
+    example: |
+      Error: creating IAM Role (app-role): operation error IAM: CreateRole, https response error StatusCode: 409, EntityAlreadyExists: Role with name app-role already exists.
+    cause: It was made by hand or by another state, or the state lost track after a failed apply.
+    fixes:
+      - title: Import it into state
+        steps:
+          - Add an import block (or run terraform import) for the existing resource, then plan
+          - Or rename the resource in config if it should be separate
+        limits: None.
+    tags: [terraform, import, state, already-exists]
+
+  - slug: terraform-cycle
+    title: Terraform Error Cycle
+    summary: Resources depend on each other in a loop.
+    match:
+      - 'Error: Cycle: '
+    example: |
+      Error: Cycle: aws_security_group.app, aws_security_group.db
+    cause: Two resources reference each other directly (common with security groups).
+    fixes:
+      - title: Break the loop with separate rules
+        steps:
+          - Move the cross references into separate rule resources (aws_vpc_security_group_ingress_rule)
+          - Draw it with terraform graph to see the loop
+        limits: None.
+    tags: [terraform, cycle, dependencies]
+
+  - slug: terraform-unsupported-argument
+    title: Terraform unsupported argument or block
+    summary: The config uses an argument the provider version does not know.
+    match:
+      - 'Error: Unsupported (argument|block type)'
+    example: |
+      Error: Unsupported argument
+        on main.tf line 14, in resource "aws_s3_bucket" "site":
+        14:   acl = "private"
+      An argument named "acl" is not expected here.
+    cause: The provider changed between major versions (for example S3 bucket settings moved to separate resources in AWS provider 4).
+    fixes:
+      - title: Follow the provider's upgrade guide
+        steps:
+          - Check the docs for your provider version and move the setting to its new resource or block
+        limits: None.
+    tags: [terraform, provider, upgrade, hcl]
+
+  - slug: ansible-unreachable
+    title: Ansible host UNREACHABLE
+    summary: Ansible could not connect to a host over SSH.
+    match:
+      - 'UNREACHABLE! => \{'
+    example: |
+      web1 | UNREACHABLE! => {
+          "changed": false,
+          "msg": "Data could not be sent to remote host \"203.0.113.10\". Make sure this host can be reached over ssh: ",
+          "unreachable": true
+      }
+    cause: Wrong host or user, SSH key not loaded, port 22 blocked, or host key not accepted.
+    fixes:
+      - title: Check plain SSH first
+        steps:
+          - Run ssh -i <key> user@host with the same values as the inventory
+          - Set ansible_user, ansible_host and ansible_ssh_private_key_file in the inventory
+        limits: None.
+    tags: [ansible, ssh, inventory]
+
+  - slug: ansible-python-interpreter
+    title: Ansible could not find a Python interpreter on the target
+    summary: The managed host has no Python where Ansible looks.
+    match:
+      - '/usr/bin/python: not found'
+      - 'The module failed to execute correctly, you probably need to set the interpreter'
+    example: |
+      web1 | FAILED! => {
+          "msg": "The module failed to execute correctly, you probably need to set the interpreter.\nSee stdout/stderr for the exact error",
+          "module_stderr": "/bin/sh: 1: /usr/bin/python: not found\n"
+      }
+    cause: Minimal images have no python, or only python3.
+    fixes:
+      - title: Install Python or point to it
+        steps:
+          - Set ansible_python_interpreter=/usr/bin/python3 in the inventory
+          - For hosts without Python, bootstrap with the raw module first
+        limits: None.
+    tags: [ansible, python, interpreter]
+
+  - slug: ansible-vault-no-password
+    title: Ansible attempting to decrypt but no vault secrets found
+    summary: A playbook uses vault-encrypted data, but no vault password was given.
+    match:
+      - 'Attempting to decrypt but no vault secrets found'
+    example: |
+      ERROR! Attempting to decrypt but no vault secrets found
+    cause: The run lacks --ask-vault-pass or --vault-password-file.
+    fixes:
+      - title: Provide the vault password
+        steps:
+          - Pass --ask-vault-pass, or --vault-password-file with a file kept outside the repo
+        limits: None.
+    tags: [ansible, vault, secrets]
+
+  - slug: docker-compose-variable-not-set
+    title: Docker Compose variable is not set, defaulting to a blank string
+    summary: Compose found a ${VAR} with no value.
+    match:
+      - 'The "?\w+"? variable is not set\. Defaulting to a blank string'
+    example: |
+      WARN[0000] The "POSTGRES_PASSWORD" variable is not set. Defaulting to a blank string.
+    cause: Compose reads .env from the project folder (not the service's env_file) for ${} substitution.
+    fixes:
+      - title: Put the value where Compose reads it
+        steps:
+          - Add it to .env next to compose.yaml, or export it in the shell, or pass --env-file
+          - Use ${VAR:?message} to fail loudly when it is required
+        limits: None.
+    tags: [docker-compose, env, variables]
+
+  - slug: docker-network-not-found
+    title: Docker network not found
+    summary: A container or compose file refers to a network that does not exist.
+    match:
+      - 'network [\w.-]+ (declared as external, but )?(could not be found|not found)'
+    example: |
+      network proxy declared as external, but could not be found
+    cause: External networks must be created first, or the network was removed.
+    fixes:
+      - title: Create the network
+        steps:
+          - docker network create proxy, then start again
+        limits: None.
+    tags: [docker, network, compose]
+
+  - slug: docker-buildx-platform
+    title: Docker image built for the wrong platform
+    summary: The image's architecture does not match the host.
+    match:
+      - 'The requested image''s platform \([\w/]+\) does not match the detected host platform \([\w/]+\)'
+    example: |
+      WARNING: The requested image's platform (linux/amd64) does not match the detected host platform (linux/arm64/v8) and no specific platform was requested
+    cause: The image was built on Apple silicon for arm64 and runs on amd64 servers, or the reverse.
+    fixes:
+      - title: Build for the target platform
+        steps:
+          - docker buildx build --platform linux/amd64,linux/arm64 -t <image> --push .
+          - Or set platform in compose for local runs
+        limits: Emulated builds are slower.
+    tags: [docker, buildx, platform, arm64]
+
+  - slug: docker-login-unauthorized
+    title: docker push denied, requested access to the resource is denied
+    summary: The registry rejected the push because of login or naming.
+    match:
+      - 'denied: requested access to the resource is denied'
+      - 'unauthorized: authentication required'
+    example: |
+      denied: requested access to the resource is denied
+    cause: Not logged in to that registry, or the image name lacks the right namespace (user/repo or the registry host).
+    fixes:
+      - title: Log in and tag correctly
+        steps:
+          - docker login <registry>, then tag as <registry>/<namespace>/<name>:<tag>
+          - For GitHub Container Registry, use ghcr.io/<owner>/<name> and a token with write packages
+        limits: None.
+    tags: [docker, registry, push, ghcr]
+
+  - slug: pm-port-forward-cloud
+    title: App works on the server but not from outside (listening on localhost)
+    summary: The server process listens only on 127.0.0.1, so remote clients cannot connect.
+    match:
+      - '(listening (on|at)|running on|Local:)\s+(https?://)?(127\.0\.0\.1|localhost):\d+[\s\S]{0,3000}(Connection reset by peer|Empty reply from server|ERR_(CONNECTION_REFUSED|CONNECTION_RESET|EMPTY_RESPONSE))'
+      - '(Connection reset by peer|Empty reply from server|ERR_(CONNECTION_REFUSED|CONNECTION_RESET|EMPTY_RESPONSE))[\s\S]{0,3000}(listening (on|at)|running on|Local:)\s+(https?://)?(127\.0\.0\.1|localhost):\d+'
+    example: |
+      api-1  | Listening on http://127.0.0.1:8000
+      curl: (52) Empty reply from server
+    cause: Many dev servers bind to 127.0.0.1 by default, so only clients on the same machine, or in the same container, can connect.
+    fixes:
+      - title: Bind to all interfaces
+        steps:
+          - Start with --host 0.0.0.0 (or HOST=0.0.0.0), and open the port in the firewall
+          - In containers, this is required for port publishing to work
+        limits: Do not expose dev servers to the public internet.
+    tags: [server, host, 0.0.0.0, docker, port]
+
+  - slug: cron-job-not-running
+    title: Cron job does not run or fails silently
+    summary: A crontab entry never runs, or runs with a different environment.
+    match:
+      - '\(CRON\) info \(No MTA installed, discarding output\)'
+    example: |
+      CRON[2211]: (CRON) info (No MTA installed, discarding output)
+    cause: Cron has a tiny PATH and no shell profile, the job fails, and its output is thrown away.
+    fixes:
+      - title: Use absolute paths and log output
+        steps:
+          - Use full paths for commands and files, and set needed variables in the crontab
+          - Append >> /var/log/myjob.log 2>&1 to see errors
+        limits: None.
+    tags: [cron, crontab, linux, scheduling]
+
+  - slug: ssh-too-many-auth-failures
+    title: SSH Too many authentication failures
+    summary: The SSH agent offered too many keys and the server closed the connection.
+    match:
+      - 'Received disconnect from [\d.:a-f]+ port \d+:2: Too many authentication failures'
+    example: |
+      Received disconnect from 203.0.113.10 port 22:2: Too many authentication failures
+    cause: The server allows a few attempts, and the agent tries every loaded key first.
+    fixes:
+      - title: Offer only the right key
+        steps:
+          - Add IdentitiesOnly yes and IdentityFile for that host in ~/.ssh/config
+        limits: None.
+    tags: [ssh, ssh-agent, keys]
+
+  - slug: rsync-command-not-found-remote
+    title: rsync not found on the remote host
+    summary: rsync fails because the other machine does not have it installed.
+    match:
+      - 'rsync: (command not found|not found)\s+rsync: connection unexpectedly closed'
+      - 'rsync error: error in rsync protocol data stream'
+    example: |
+      bash: rsync: command not found
+      rsync: connection unexpectedly closed (0 bytes received so far) [sender]
+      rsync error: error in rsync protocol data stream (code 12) at io.c(232) [sender=3.2.7]
+    cause: rsync must be installed on both ends; shell startup output can also break the protocol.
+    fixes:
+      - title: Install rsync on both machines
+        steps:
+          - Install rsync on the remote host
+          - Remove echo output from the remote shell's startup files
+        limits: None.
+    tags: [rsync, ssh, deploy]
+
+  - slug: nginx-websocket-upgrade
+    title: WebSocket fails behind Nginx (400 or 101 never returned)
+    summary: Nginx does not pass WebSocket upgrade headers to the app.
+    match:
+      - 'Error during WebSocket handshake: Unexpected response code: (400|404|502)'
+    example: |
+      WebSocket connection to 'wss://app.example.com/ws' failed: Error during WebSocket handshake: Unexpected response code: 400
+    cause: Without proxy_http_version 1.1 and the Upgrade and Connection headers, Nginx turns the request into plain HTTP.
+    fixes:
+      - title: Forward the upgrade
+        steps:
+          - Add proxy_http_version 1.1, proxy_set_header Upgrade $http_upgrade, and proxy_set_header Connection "upgrade" in that location
+          - Raise proxy_read_timeout for long-lived connections
+        limits: None.
+    tags: [nginx, websocket, proxy, upgrade]

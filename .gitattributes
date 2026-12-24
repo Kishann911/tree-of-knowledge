@@ -1,0 +1,9 @@
+# Keep LF everywhere so generated plugin files are identical on every OS.
+* text=auto eol=lf
+*.png binary
+*.gif binary
+*.webp binary
+# Generated from the rest of the repository.
+plugins/*/bin/** linguist-generated
+plugins/*/packs/** linguist-generated
+plugins/*/skills/** linguist-generated

@@ -1,0 +1,424 @@
+namespace: tool/ci
+area: Git, GitHub and CI
+cards:
+  - slug: gha-process-exit-code
+    title: GitHub Actions Process completed with exit code 1
+    summary: A workflow step failed; this line is only the summary, the cause is above it.
+    fallback: true
+    match:
+      - 'Error: Process completed with exit code \d+\.'
+    example: |
+      Error: Process completed with exit code 1.
+    cause: The step's last command returned non-zero.
+    fixes:
+      - title: Read the lines above
+        steps:
+          - Expand the step and find the first error line above this one
+          - Re-run with debug logging (secret ACTIONS_STEP_DEBUG true) if the output is not enough
+        limits: None.
+    tags: [github-actions, ci, exit-code]
+
+  - slug: gha-push-denied-bot
+    title: Permission to repo denied to github-actions[bot]
+    summary: A workflow tried to push with a token that only has read access.
+    match:
+      - 'Permission to [\w.-]+/[\w.-]+\.git denied to github-actions\[bot\]'
+    example: |
+      remote: Permission to octo/app.git denied to github-actions[bot].
+      fatal: unable to access 'https://github.com/octo/app/': The requested URL returned error: 403
+    cause: The default GITHUB_TOKEN is read-only unless the workflow asks for more.
+    fixes:
+      - title: Grant contents write to that job
+        steps:
+          - Add permissions with contents write to the job or workflow
+          - Pushes to protected branches may still need a ruleset bypass or a pull request
+        limits: Pushes made with GITHUB_TOKEN do not trigger other workflows.
+    tags: [github-actions, permissions, github_token, push]
+
+  - slug: gha-setup-node-lockfile-missing
+    title: setup-node dependencies lock file is not found
+    summary: actions/setup-node was asked to cache, but found no lockfile.
+    match:
+      - 'Dependencies lock file is not found in [^ ]+\. Supported file patterns'
+    example: |
+      Error: Dependencies lock file is not found in /home/runner/work/app/app. Supported file patterns: package-lock.json,npm-shrinkwrap.json,yarn.lock
+    cause: The lockfile is in a subfolder, is not committed, or the cache type does not match the package manager.
+    fixes:
+      - title: Point to the lockfile
+        steps:
+          - Set cache-dependency-path to the lockfile path (for example web/pnpm-lock.yaml)
+          - Use cache pnpm for pnpm, and commit the lockfile
+        limits: None.
+    tags: [github-actions, setup-node, cache, lockfile]
+
+  - slug: gha-pnpm-version-not-specified
+    title: pnpm/action-setup no pnpm version is specified
+    summary: The pnpm setup action does not know which pnpm to install.
+    match:
+      - 'No pnpm version is specified'
+      - 'Multiple versions of pnpm specified'
+    example: |
+      Error: No pnpm version is specified.
+      Please specify it by one of the following ways:
+        - in the GitHub Action config with the key "version"
+        - in the package.json with the key "packageManager"
+    cause: Neither the version input nor packageManager is set, or both are set to different values.
+    fixes:
+      - title: Use one source of truth
+        steps:
+          - Add packageManager pnpm@<version> to package.json and drop the version input
+          - In a monorepo subfolder, pass package_json_file
+        limits: None.
+    tags: [github-actions, pnpm, packagemanager]
+
+  - slug: gha-deprecated-artifact-action
+    title: Workflow failed because it uses a deprecated actions version
+    summary: GitHub fails jobs that use retired versions of upload-artifact, download-artifact or cache.
+    match:
+      - 'This request has been automatically failed because it uses a deprecated version of `actions/[\w-]+: v\d+`'
+    example: |
+      Error: This request has been automatically failed because it uses a deprecated version of `actions/upload-artifact: v3`. Learn more: https://github.blog/changelog/2024-04-16-deprecation-notice-v3-of-the-artifact-actions/
+    cause: Old action versions were shut down.
+    fixes:
+      - title: Bump the action
+        steps:
+          - Use actions/upload-artifact@v4 and download-artifact@v4 together (artifact names must be unique per run in v4)
+        limits: None.
+    tags: [github-actions, artifacts, deprecation]
+
+  - slug: gha-runner-disk-full
+    title: GitHub runner No space left on device
+    summary: The hosted runner ran out of disk space.
+    match:
+      - 'System\.IO\.IOException: No space left on device'
+      - 'You are running out of disk space\. The runner will stop working when the machine runs out of disk space'
+    example: |
+      System.IO.IOException: No space left on device : '/home/runner/runners/2.321.0/_diag/Worker_20260302.log'
+    cause: Large Docker images, caches or build outputs fill the runner's disk.
+    fixes:
+      - title: Free space early in the job
+        steps:
+          - Remove unused toolchains at the start (for example /usr/share/dotnet and /opt/ghc) and prune Docker
+          - Avoid caching huge folders
+        limits: None.
+    tags: [github-actions, runner, disk-space]
+
+  - slug: gha-job-max-time
+    title: GitHub Actions job exceeded the maximum execution time
+    summary: A job ran until it hit its time limit.
+    match:
+      - 'has exceeded the maximum execution time of \d+ minutes'
+    example: |
+      Error: The job running on runner GitHub Actions 12 has exceeded the maximum execution time of 360 minutes.
+    cause: A command waits for input, a server started in the foreground never exits, or a test hangs.
+    fixes:
+      - title: Find the hanging step
+        steps:
+          - Set timeout-minutes on jobs, run servers in the background, and pass non-interactive flags (CI=true, -y)
+        limits: None.
+    tags: [github-actions, timeout, hang]
+
+  - slug: gha-environment-protection
+    title: Branch is not allowed to deploy due to environment protection rules
+    summary: A deploy job targets an environment that does not allow this branch.
+    match:
+      - 'Branch "[^"]+" is not allowed to deploy to [\w-]+ due to environment protection rules'
+    example: |
+      Branch "feature/x" is not allowed to deploy to github-pages due to environment protection rules.
+    cause: The environment only allows certain branches or tags.
+    fixes:
+      - title: Deploy from an allowed branch, or change the rule
+        steps:
+          - Settings, Environments, pick the environment and edit deployment branches and tags
+        limits: None.
+    tags: [github-actions, environments, deploy, github-pages]
+
+  - slug: gha-set-output-deprecated
+    title: The set-output command is deprecated
+    summary: A workflow or action uses the old set-output workflow command.
+    match:
+      - 'The `(set-output|save-state)` command is deprecated and will be disabled soon'
+    example: |
+      Warning: The `set-output` command is deprecated and will be disabled soon. Please upgrade to using Environment Files.
+    cause: Workflow commands moved to environment files.
+    fixes:
+      - title: Write to GITHUB_OUTPUT
+        steps:
+          - Replace echo "::set-output name=x::value" with echo "x=value" >> "$GITHUB_OUTPUT"
+          - Update third-party actions that print the warning
+        limits: None.
+    tags: [github-actions, set-output, deprecation]
+
+  - slug: gha-concurrency-cancelled
+    title: Canceling since a higher priority waiting request exists
+    summary: A run was cancelled by the workflow's concurrency settings.
+    match:
+      - 'Canceling since a higher priority waiting request for ''[^'']+'' exists'
+    example: |
+      Canceling since a higher priority waiting request for 'deploy-refs/heads/main' exists
+    cause: Another run in the same concurrency group started; this is intended behaviour.
+    fixes:
+      - title: Adjust the group if it is not wanted
+        steps:
+          - Set cancel-in-progress false, or include more of the ref or event in the group name
+        limits: None.
+    tags: [github-actions, concurrency, cancelled]
+
+  - slug: gha-composite-shell-required
+    title: Composite action step is missing shell
+    summary: A run step in a composite action has no shell set.
+    match:
+      - 'Required property is missing: shell'
+    example: |
+      Error: /home/runner/work/app/app/./.github/actions/setup/action.yml (Line: 8, Col: 7): Required property is missing: shell
+    cause: Composite actions do not inherit a default shell.
+    fixes:
+      - title: Add shell to each run step
+        steps:
+          - Add shell bash (or pwsh) to every run step in the action
+        limits: None.
+    tags: [github-actions, composite-action, shell]
+
+  - slug: gha-unable-to-resolve-action
+    title: Unable to resolve action, unable to find version
+    summary: A uses line points to an action version that does not exist.
+    match:
+      - 'Unable to resolve action `[^`]+`, (unable to find version|repository not found)'
+    example: |
+      Error: Unable to resolve action `actions/setup-node@v9`, unable to find version `v9`
+    cause: A typo in the tag, or the version is not released.
+    fixes:
+      - title: Use a real tag or commit
+        steps:
+          - Check the action's releases and use an existing tag, or pin a full commit SHA
+        limits: None.
+    tags: [github-actions, uses, version]
+
+  - slug: gha-aws-oidc-not-authorized
+    title: Could not assume role with OIDC
+    summary: GitHub Actions could not get AWS credentials through OIDC.
+    match:
+      - 'Could not assume role with OIDC: Not authorized to perform sts:AssumeRoleWithWebIdentity'
+      - 'Credentials could not be loaded, please check your action inputs'
+    example: |
+      Error: Could not assume role with OIDC: Not authorized to perform sts:AssumeRoleWithWebIdentity
+    cause: The role's trust policy does not match this repository, branch or environment, or the job lacks id-token write.
+    fixes:
+      - title: Match the trust policy and permissions
+        steps:
+          - Add permissions id-token write and contents read to the job
+          - Make the trust policy's sub condition match repo:<owner>/<repo>:ref:refs/heads/<branch> (or the environment)
+        limits: None.
+    tags: [github-actions, aws, oidc, iam]
+
+  - slug: npm-provenance-id-token
+    title: npm provenance requires id-token write permission
+    summary: npm publish with provenance needs an OIDC token in GitHub Actions.
+    match:
+      - 'Provenance generation in GitHub Actions requires "write" access to the "id-token" permission'
+    example: |
+      npm error code EUSAGE
+      npm error Provenance generation in GitHub Actions requires "write" access to the "id-token" permission
+    cause: The job does not grant id-token write.
+    fixes:
+      - title: Grant the permission
+        steps:
+          - Add permissions id-token write to the publish job
+        limits: None.
+    tags: [npm, publish, provenance, github-actions]
+
+  - slug: semantic-release-no-token
+    title: semantic-release ENOGHTOKEN no GitHub token specified
+    summary: semantic-release cannot publish the GitHub release without a token.
+    match:
+      - 'ENOGHTOKEN'
+      - 'No GitHub token specified'
+    example: |
+      [semantic-release] › ✘  ENOGHTOKEN No GitHub token specified.
+    cause: GITHUB_TOKEN or GH_TOKEN is not in the step's environment.
+    fixes:
+      - title: Pass the token as an env var
+        steps:
+          - Add env GITHUB_TOKEN set to the workflow's token, and contents write permission
+        limits: None.
+    tags: [semantic-release, github-actions, token]
+
+  - slug: husky-git-not-found-ci
+    title: husky .git can't be found
+    summary: The husky install script ran where there is no git repository.
+    match:
+      - 'husky - \.git can''t be found'
+    example: |
+      > prepare
+      > husky
+      husky - .git can't be found
+    cause: Installs in Docker images or published packages run the prepare script without a .git folder.
+    fixes:
+      - title: Skip husky where hooks are not needed
+        steps:
+          - Use "prepare" set to "husky || true", or set HUSKY=0 in CI and Docker builds
+        limits: None.
+    tags: [husky, git-hooks, docker, ci]
+
+  - slug: gitlab-job-stuck-no-runners
+    title: GitLab job is stuck, no runners online
+    summary: A GitLab CI job waits forever because no runner can pick it up.
+    match:
+      - 'This job is stuck because (the project doesn''t have any runners online assigned to it|you don''t have any active runners)'
+    example: |
+      This job is stuck because the project doesn't have any runners online assigned to it.
+    cause: No shared runners are enabled, or the job's tags match no runner.
+    fixes:
+      - title: Enable or match a runner
+        steps:
+          - Settings, CI/CD, Runners, turn on instance runners, or register a project runner
+          - Remove or fix tags on the job so a runner matches
+        limits: None.
+    tags: [gitlab, ci, runners]
+
+  - slug: gitlab-ci-unknown-keys
+    title: GitLab CI config contains unknown keys
+    summary: .gitlab-ci.yml has a misspelled or misplaced keyword.
+    match:
+      - 'jobs:[\w:-]+ config contains unknown keys: \w+'
+    example: |
+      This GitLab CI configuration is invalid: jobs:build config contains unknown keys: scripts
+    cause: A typo such as scripts instead of script, or a keyword at the wrong level.
+    fixes:
+      - title: Validate the file
+        steps:
+          - Use the pipeline editor's validation, fix the key and indentation
+        limits: None.
+    tags: [gitlab, ci, yaml]
+
+  - slug: gitlab-dind-cannot-connect
+    title: GitLab Docker-in-Docker cannot connect to tcp://docker:2375
+    summary: A GitLab job running docker cannot reach the dind service.
+    match:
+      - 'Cannot connect to the Docker daemon at tcp://docker:237[56]'
+    example: |
+      Cannot connect to the Docker daemon at tcp://docker:2375. Is the docker daemon running?
+    cause: The docker:dind service is missing, TLS settings do not match, or the runner is not privileged.
+    fixes:
+      - title: Configure dind consistently
+        steps:
+          - Add services docker:dind, set DOCKER_HOST tcp://docker:2376 and DOCKER_TLS_CERTDIR "/certs"
+          - The runner must run in privileged mode
+        limits: None.
+    tags: [gitlab, docker, dind, ci]
+
+  - slug: jenkins-missing-property
+    title: Jenkins MissingPropertyException no such property
+    summary: A Jenkinsfile references a variable that does not exist.
+    match:
+      - 'groovy\.lang\.MissingPropertyException: No such property: \w+ for class'
+    example: |
+      groovy.lang.MissingPropertyException: No such property: BRANCH for class: groovy.lang.Binding
+    cause: A typo, a variable used outside its scope, or an env var accessed without env.
+    fixes:
+      - title: Reference it correctly
+        steps:
+          - Use env.BRANCH_NAME for environment variables, and params.NAME for parameters
+          - Define variables before the stage that uses them
+        limits: None.
+    tags: [jenkins, groovy, pipeline]
+
+  - slug: jenkins-script-not-permitted
+    title: Jenkins scripts not permitted to use method
+    summary: The Groovy sandbox blocked a method in the pipeline.
+    match:
+      - 'Scripts not permitted to use (method|staticMethod|new)'
+    example: |
+      org.jenkinsci.plugins.scriptsecurity.sandbox.RejectedAccessException: Scripts not permitted to use method groovy.json.JsonSlurperClassic parseText java.lang.String
+    cause: Pipelines run in a sandbox, and each sensitive call must be approved.
+    fixes:
+      - title: Use a step, or approve deliberately
+        steps:
+          - Prefer pipeline steps such as readJSON from Pipeline Utility Steps
+          - An admin can approve the signature in In-process Script Approval
+        limits: Approving broad methods weakens the sandbox.
+    tags: [jenkins, sandbox, groovy]
+
+  - slug: pre-commit-files-modified
+    title: pre-commit hook failed, files were modified by this hook
+    summary: A pre-commit formatter changed files, so the commit stopped.
+    match:
+      - 'files were modified by this hook'
+    example: |
+      black....................................................................Failed
+      - hook id: black
+      - files were modified by this hook
+    cause: That is how pre-commit reports formatting fixes; the changes are left unstaged.
+    fixes:
+      - title: Stage the fixes and commit again
+        steps:
+          - git add the changed files and commit again
+          - Run pre-commit run --all-files once to format the whole repo
+        limits: None.
+    tags: [pre-commit, formatting, git-hooks]
+
+  - slug: dependabot-cannot-resolve
+    title: Dependabot can't resolve dependency files
+    summary: Dependabot could not run the package manager to update dependencies.
+    match:
+      - 'Dependabot can''t resolve your [\w#.]+ dependency files'
+    example: |
+      Dependabot can't resolve your JavaScript dependency files
+      Dependabot failed to update your dependencies because there was an error resolving your JavaScript dependency files.
+    cause: Private registries need credentials, peer conflicts break the install, or the lockfile is out of date.
+    fixes:
+      - title: Make a clean install work
+        steps:
+          - Check a fresh install with the lockfile works locally
+          - Add registries and credentials to dependabot.yml for private packages
+        limits: None.
+    tags: [dependabot, dependencies, github]
+
+  - slug: codeql-no-code-found
+    title: CodeQL detected no code to analyze
+    summary: CodeQL finished without finding source files for the chosen language.
+    match:
+      - 'CodeQL detected code written in [\w/#+]+ but could not process any of it'
+      - 'No code found during the build'
+    example: |
+      Error: CodeQL detected code written in Java/Kotlin but could not process any of it. For more information, review our troubleshooting guide at https://gh.io/troubleshooting-code-scanning/no-source-code-seen-during-build.
+    cause: Compiled languages need a working build, or the languages list does not match the repo.
+    fixes:
+      - title: Build the code during analysis
+        steps:
+          - Use build-mode none where supported, or add manual build steps between init and analyze
+          - Remove languages the repo does not use
+        limits: None.
+    tags: [codeql, code-scanning, github-actions]
+
+  - slug: gha-docker-buildx-cache
+    title: Docker build cache export not supported for the docker driver
+    summary: A Docker build in CI asked for cache export with the default driver.
+    match:
+      - 'Cache export is not supported for the docker driver'
+    example: |
+      ERROR: Cache export is not supported for the docker driver.
+      Switch to a different driver, or turn on the containerd image store, and try again.
+    cause: The cache-to option needs the docker-container driver.
+    fixes:
+      - title: Set up buildx first
+        steps:
+          - Add docker/setup-buildx-action before docker/build-push-action, then use cache-from and cache-to type gha
+        limits: None.
+    tags: [docker, buildx, cache, github-actions]
+
+  - slug: gha-hashfiles-failed
+    title: hashFiles failed or returned an empty key
+    summary: A cache key built with hashFiles fails or does not change.
+    match:
+      - 'hashFiles\(''[^'']+''\) failed'
+      - 'The template is not valid\. .+hashFiles'
+    example: |
+      Error: The template is not valid. .github/workflows/ci.yml (Line: 25, Col: 14): hashFiles('**/package-lock.json') failed. Fail to hash files under directory '/home/runner/work/app/app'
+    cause: The pattern matches files outside the workspace, or files are not checked out yet.
+    fixes:
+      - title: Check out first and narrow the pattern
+        steps:
+          - Run actions/checkout before the cache step and use a precise path such as web/package-lock.json
+        limits: None.
+    tags: [github-actions, cache, hashfiles]

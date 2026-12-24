@@ -1,0 +1,779 @@
+namespace: rt/node-backend
+area: Node.js and backend
+cards:
+  - slug: express-req-body-undefined
+    title: Express req.body is undefined
+    summary: An Express route reads req.body, but no body parser ran for that request.
+    match:
+      - 'Cannot (read|destructure) propert(y|ies) .{0,40}of .?req\.body.? as it is undefined'
+      - 'req\.body is undefined'
+    example: |
+      TypeError: Cannot destructure property 'email' of 'req.body' as it is undefined.
+          at /app/routes/auth.js:8:11
+    cause: express.json() is missing or registered after the routes, or the client does not send Content-Type application/json.
+    fixes:
+      - title: Add the parser before the routes
+        steps:
+          - Add app.use(express.json()) (and express.urlencoded for forms) before app.use(routes)
+          - Send the header Content-Type application/json from the client
+          - For multipart uploads, use multer instead
+        limits: None.
+    tags: [express, body-parser, req.body, json]
+
+  - slug: express-cannot-get
+    title: Express Cannot GET /path
+    summary: Express has no route for that method and path.
+    match:
+      - '<pre>Cannot (GET|POST|PUT|PATCH|DELETE) /[^<]*</pre>'
+      - '^Cannot (GET|POST|PUT|PATCH|DELETE) /\S*$'
+    example: |
+      <!DOCTYPE html>
+      <html lang="en">
+      <body>
+      <pre>Cannot POST /api/users</pre>
+      </body>
+      </html>
+    cause: The route is not registered for that method, a router is mounted under a different prefix, or a trailing path differs.
+    fixes:
+      - title: Match method and prefix
+        steps:
+          - Check the method (router.post vs router.get) and the prefix in app.use('/api', router)
+          - Log registered routes, or add a catch-all 404 handler that prints req.method and req.path
+        limits: None.
+    tags: [express, routing, 404]
+
+  - slug: express-path-to-regexp-v8
+    title: Express 5 path-to-regexp error, missing parameter name
+    summary: Express 5 rejects old route patterns like * or optional ? parameters.
+    match:
+      - 'TypeError: Missing parameter name at (index|\d)'
+      - 'PathError \[TypeError\]: Missing parameter name'
+    example: |
+      TypeError: Missing parameter name at index 1: *; visit https://git.new/pathToRegexpError for info
+    cause: Express 5 uses path-to-regexp 8, where wildcards need names and optional parts use braces.
+    fixes:
+      - title: Update route patterns
+        steps:
+          - Replace '*' with '/*splat' (or '/{*splat}' to include the root)
+          - Replace '/:id?' with '/{:id}'
+        limits: None.
+    tags: [express, express5, routing, path-to-regexp]
+
+  - slug: express-async-error-unhandled
+    title: Express async route error never reaches the error handler
+    summary: An async route throws, and Express 4 does not catch rejected promises.
+    match:
+      - 'UnhandledPromiseRejection[\s\S]{0,300}(router|express|routes)'
+    example: |
+      node:internal/process/promises:394
+          triggerUncaughtError(err, true /* fromPromise */);
+      [UnhandledPromiseRejection: This error originated either by throwing inside of an async function without a catch block, or by rejecting a promise which was not handled with .catch(). The promise rejected with the reason "Order not found".] at /app/routes/orders.js:14:11 (express router)
+    cause: Express 4 only handles errors passed to next() or thrown synchronously.
+    fixes:
+      - title: Forward async errors
+        steps:
+          - Upgrade to Express 5, which handles rejected promises
+          - Or wrap handlers so errors go to next(err)
+        limits: None.
+    tags: [express, async, error-handling]
+
+  - slug: express-trust-proxy
+    title: Express sees the proxy IP or http behind a load balancer
+    summary: Behind a proxy, req.ip, req.protocol and secure cookies are wrong until trust proxy is set.
+    match:
+      - 'ERR_ERL_UNEXPECTED_X_FORWARDED_FOR'
+      - 'The ''X-Forwarded-For'' header is set but the Express ''trust proxy'' setting is false'
+    example: |
+      ValidationError: The 'X-Forwarded-For' header is set but the Express 'trust proxy' setting is false (default). This could indicate a misconfiguration which would prevent express-rate-limit from accurately identifying users. See https://express-rate-limit.github.io/ERR_ERL_UNEXPECTED_X_FORWARDED_FOR/ for more information.
+    cause: Express ignores X-Forwarded-* headers unless told the proxy is trusted.
+    fixes:
+      - title: Trust the proxy you run behind
+        steps:
+          - app.set('trust proxy', 1) for one proxy hop (match your setup)
+        limits: Trusting too many hops lets clients fake their IP.
+    tags: [express, proxy, rate-limit, x-forwarded-for]
+
+  - slug: fastify-reply-already-sent
+    title: Fastify Reply was already sent
+    summary: A Fastify handler sent a response twice.
+    match:
+      - 'Reply was already sent'
+      - 'FST_ERR_REP_ALREADY_SENT'
+    example: |
+      {"level":40,"msg":"Reply was already sent, did you forget to \"return reply\" in the \"/users\" (GET) route?"}
+    cause: An async handler both returns a value and calls reply.send, or sends in a callback after returning.
+    fixes:
+      - title: Send once
+        steps:
+          - In async handlers, return the data or return reply.send(...), not both
+        limits: None.
+    tags: [fastify, reply, async]
+
+  - slug: fastify-plugin-timeout
+    title: Fastify plugin did not start in time
+    summary: A Fastify plugin never called done or never resolved.
+    match:
+      - 'FST_ERR_PLUGIN_TIMEOUT'
+      - 'Plugin did not start in time'
+    example: |
+      AvvioError [Error]: Plugin did not start in time: 'dbConnector'. You may have forgotten to call 'done' function or to resolve a Promise
+    cause: A callback-style plugin forgot done(), or an async plugin waits on something that hangs (often a database connection).
+    fixes:
+      - title: Finish the plugin
+        steps:
+          - Use async plugins and await connections, or call done()
+          - Check the database is reachable
+        limits: None.
+    tags: [fastify, plugin, startup]
+
+  - slug: nestjs-cant-resolve-dependencies
+    title: Nest can't resolve dependencies of a provider
+    summary: NestJS could not inject a constructor argument.
+    match:
+      - 'Nest can''t resolve dependencies of the \w+'
+    example: |
+      Error: Nest can't resolve dependencies of the UsersService (?). Please make sure that the argument UserRepository at index [0] is available in the UsersModule context.
+    cause: The provider is not in the module's providers or imports, it is not exported from its module, or a circular import makes it undefined.
+    fixes:
+      - title: Provide and export it
+        steps:
+          - Add the provider to the module, or import the module that exports it
+          - For TypeORM repositories, add TypeOrmModule.forFeature([User]) to imports
+          - For circular imports, use forwardRef
+        limits: None.
+    tags: [nestjs, dependency-injection, module]
+
+  - slug: nestjs-validation-pipe-whitelist
+    title: NestJS property should not exist (ValidationPipe)
+    summary: ValidationPipe rejected a request field that the DTO does not declare.
+    match:
+      - 'property \w+ should not exist'
+    example: |
+      {"message":["property nickname should not exist"],"error":"Bad Request","statusCode":400}
+    cause: ValidationPipe runs with whitelist and forbidNonWhitelisted, and the DTO lacks that field or its decorator.
+    fixes:
+      - title: Declare the field in the DTO
+        steps:
+          - Add the property with a class-validator decorator, such as IsOptional and IsString
+        limits: None.
+    tags: [nestjs, validation, dto, class-validator]
+
+  - slug: jwt-expired
+    title: jsonwebtoken TokenExpiredError jwt expired
+    summary: The JWT's exp time has passed.
+    match:
+      - 'TokenExpiredError: jwt expired'
+    example: |
+      TokenExpiredError: jwt expired
+          at /app/node_modules/jsonwebtoken/verify.js:190:21 {
+        expiredAt: 2026-03-02T09:14:00.000Z
+      }
+    cause: The access token is older than its lifetime and was not refreshed.
+    fixes:
+      - title: Refresh tokens and return 401
+        steps:
+          - Return 401 on expiry, and have the client use a refresh token to get a new one
+          - Allow small clock differences with clockTolerance
+        limits: None.
+    tags: [jwt, jsonwebtoken, auth, expired]
+
+  - slug: jwt-invalid-signature
+    title: JsonWebTokenError invalid signature or malformed
+    summary: The token was signed with another secret or is not a valid JWT.
+    match:
+      - 'JsonWebTokenError: (invalid signature|jwt malformed|invalid token|jwt must be provided)'
+    example: |
+      JsonWebTokenError: invalid signature
+    cause: Signing and verifying use different secrets (environment differs), the header sends "Bearer" twice or not at all, or a non-JWT string is passed.
+    fixes:
+      - title: Check secret and header parsing
+        steps:
+          - Make sure both sides load the same secret
+          - Strip the "Bearer " prefix before verify
+        limits: None.
+    tags: [jwt, jsonwebtoken, auth, signature]
+
+  - slug: jwt-secret-required
+    title: secretOrPrivateKey must have a value
+    summary: jwt.sign was called with an undefined secret.
+    match:
+      - 'secretOrPrivateKey must have a value'
+    example: |
+      Error: secretOrPrivateKey must have a value
+          at module.exports [as sign] (/app/node_modules/jsonwebtoken/sign.js:111:20)
+    cause: The environment variable with the secret is not loaded.
+    fixes:
+      - title: Load the secret
+        steps:
+          - Load .env before importing the auth module, and check the variable name
+          - Fail at startup if it is missing
+        limits: None.
+    tags: [jwt, env, secret]
+
+  - slug: bcrypt-native-build
+    title: bcrypt native module failed to load
+    summary: The bcrypt package's compiled binary does not match this platform or Node version.
+    match:
+      - 'bcrypt_lib\.node'
+      - 'Cannot find module .+bcrypt.+napi'
+    example: |
+      Error: dlopen(/app/node_modules/bcrypt/lib/binding/napi-v3/bcrypt_lib.node, 0x0001): tried: '/app/node_modules/bcrypt/lib/binding/napi-v3/bcrypt_lib.node' (mach-o file, but is an incompatible architecture (have 'x86_64', need 'arm64'))
+    cause: node_modules was copied from another machine or container, or the install skipped build scripts.
+    fixes:
+      - title: Reinstall here, or use bcryptjs
+        steps:
+          - Delete node_modules and reinstall on the machine or image that runs the app
+          - Or switch to bcryptjs (pure JavaScript, no build step)
+        limits: bcryptjs is slower.
+    tags: [bcrypt, native, node-gyp, docker]
+
+  - slug: multer-unexpected-field
+    title: Multer Unexpected field
+    summary: The uploaded file's form field name differs from the one multer expects.
+    match:
+      - 'MulterError: Unexpected field'
+    example: |
+      MulterError: Unexpected field
+          at wrappedFileFilter (/app/node_modules/multer/index.js:40:19)
+    cause: upload.single('avatar') expects the field avatar, but the client sends file (or sends more files than allowed).
+    fixes:
+      - title: Match the field name
+        steps:
+          - Use the same name in FormData.append and upload.single
+          - For several fields use upload.fields
+        limits: None.
+    tags: [multer, upload, express, formdata]
+
+  - slug: payload-too-large
+    title: request entity too large (413)
+    summary: The request body is larger than the server's limit.
+    match:
+      - 'PayloadTooLargeError: request entity too large'
+      - '413 Request Entity Too Large'
+    example: |
+      PayloadTooLargeError: request entity too large
+          at readStream (/app/node_modules/raw-body/index.js:163:17)
+    cause: express.json defaults to 100 kb; Nginx defaults to 1 MB (client_max_body_size).
+    fixes:
+      - title: Raise the limit where it applies
+        steps:
+          - "express.json({ limit: '5mb' }) for JSON bodies"
+          - "For Nginx, set client_max_body_size, for example 20m"
+          - Upload large files directly to storage with signed URLs
+        limits: None.
+    tags: [express, nginx, upload, 413]
+
+  - slug: socketio-cors-or-transport
+    title: Socket.IO connection error (CORS or transport)
+    summary: The Socket.IO client could not connect to the server.
+    match:
+      - 'connect_error.{0,40}(xhr poll error|websocket error)'
+      - 'Error: (xhr poll error|websocket error)'
+    example: |
+      Error: xhr poll error
+          at Socket.onError (socket.io-client/build/esm/socket.js:450:17)
+    cause: The server lacks CORS settings for the client origin, the path or port is wrong, or a proxy blocks WebSocket upgrades.
+    fixes:
+      - title: Configure CORS and the proxy
+        steps:
+          - "Create the server with cors: { origin: 'https://app.example.com' }"
+          - Check the client URL and path match the server
+          - Forward Upgrade headers in the reverse proxy
+        limits: None.
+    tags: [socket.io, websocket, transport]
+
+  - slug: axios-network-error
+    title: AxiosError Network Error
+    summary: Axios got no response at all, usually CORS, a wrong URL, or the server being down.
+    match:
+      - 'AxiosError: Network Error'
+      - 'code: ''ERR_NETWORK'''
+    example: |
+      AxiosError: Network Error
+          at XMLHttpRequest.handleError (axios.js:1590:14)
+        code: 'ERR_NETWORK'
+    cause: In browsers it is most often CORS or mixed content; elsewhere the host is unreachable.
+    fixes:
+      - title: Check the browser console and network tab
+        steps:
+          - Look for a CORS or mixed-content message next to it and fix that
+          - Check baseURL, port and that the server is running
+        limits: None.
+    tags: [axios, network, http, err-network]
+
+  - slug: axios-status-error
+    title: AxiosError Request failed with status code
+    summary: The server answered with an error status; the body usually says why.
+    fallback: true
+    match:
+      - 'AxiosError: Request failed with status code (\d{3})'
+    example: |
+      AxiosError: Request failed with status code 422
+    cause: Axios throws on any non-2xx status. The useful detail is in error.response.data.
+    fixes:
+      - title: Read the response body
+        steps:
+          - Log error.response.status and error.response.data
+          - Fix the request (fields, auth header) based on that message
+        limits: None.
+    tags: [axios, http, status]
+
+  - slug: puppeteer-chrome-not-found
+    title: Puppeteer could not find Chrome
+    summary: Puppeteer's browser download is missing.
+    match:
+      - 'Could not find Chrome \(ver\. [\d.]+\)'
+      - 'Could not find expected browser \(chrome\) locally'
+    example: |
+      Error: Could not find Chrome (ver. 131.0.6778.204). This can occur if either
+       1. you did not perform an installation before running the script (e.g. `npx puppeteer browsers install chrome`) or
+       2. your cache path is incorrectly configured (which is: /home/app/.cache/puppeteer).
+    cause: The postinstall download was skipped (CI cache, Docker layers, ignored scripts) or the cache folder differs at run time.
+    fixes:
+      - title: Install the browser where it runs
+        steps:
+          - npx puppeteer browsers install chrome in the same environment
+          - In Docker, keep the cache path the same between build and run, or set PUPPETEER_CACHE_DIR
+        limits: None.
+    tags: [puppeteer, chrome, docker, ci]
+
+  - slug: puppeteer-no-sandbox
+    title: Chrome failed to launch, running as root without --no-sandbox
+    summary: Headless Chrome refuses to start as root without disabling its sandbox.
+    match:
+      - 'Running as root without --no-sandbox is not supported'
+      - 'Failed to launch the browser process!'
+    example: |
+      Error: Failed to launch the browser process!
+      [0101/000000.000000:ERROR:zygote_host_impl_linux.cc(100)] Running as root without --no-sandbox is not supported. See https://crbug.com/638180.
+    cause: Docker containers often run as root, and Chrome's sandbox needs extra kernel features.
+    fixes:
+      - title: Run as a normal user, or disable the sandbox in trusted containers
+        steps:
+          - Run the container as a non-root user
+          - Or launch with args ['--no-sandbox'] when the content is trusted
+        limits: Disabling the sandbox weakens isolation for untrusted pages.
+    tags: [puppeteer, chrome, docker, sandbox]
+
+  - slug: node-canvas-build
+    title: canvas package fails to build
+    summary: The canvas npm package needs Cairo and other system libraries to compile.
+    match:
+      - 'Package pangocairo was not found in the pkg-config search path'
+      - 'node-pre-gyp.+canvas'
+    example: |
+      Package pangocairo was not found in the pkg-config search path.
+      Perhaps you should add the directory containing `pangocairo.pc'
+      gyp: Call to 'pkg-config pangocairo --libs' returned exit status 1 while in binding.gyp. while trying to load binding.gyp
+    cause: No prebuilt binary exists for this Node version or platform, so it compiles and the system libraries are missing.
+    fixes:
+      - title: Install the system libraries
+        steps:
+          - macOS, brew install pkg-config cairo pango libpng jpeg giflib librsvg
+          - Debian, apt install build-essential libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev
+          - Or use @napi-rs/canvas, which ships prebuilt binaries
+        limits: None.
+    tags: [canvas, node-gyp, cairo, native]
+
+  - slug: nodemailer-auth-failed
+    title: Nodemailer Invalid login (535)
+    summary: The SMTP server rejected the username or password.
+    match:
+      - 'Invalid login: 535'
+      - 'Username and Password not accepted'
+    example: |
+      Error: Invalid login: 535-5.7.8 Username and Password not accepted. For more information, go to
+      535 5.7.8  https://support.google.com/mail/?p=BadCredentials
+    cause: Gmail and many providers do not accept the account password for SMTP; they need an app password or OAuth.
+    fixes:
+      - title: Use an app password or a mail API
+        steps:
+          - Create an app password (needs 2-step verification) and use it instead of the account password
+          - Or use a transactional email service with an API key
+        limits: None.
+    tags: [nodemailer, smtp, gmail, email-sending]
+
+  - slug: pm2-errored
+    title: PM2 app keeps restarting or shows errored
+    summary: PM2 restarted the app until it gave up.
+    match:
+      - 'PM2\s+\| App \[[\w-]+:\d+\] (exited with code|starting in -fork mode-)'
+      - 'errored\s+│'
+    example: |
+      PM2        | App [api:0] exited with code [1] via signal [SIGINT]
+      PM2        | App [api:0] starting in -fork mode-
+    cause: The app crashes on start; the reason is in the error log, not the PM2 list.
+    fixes:
+      - title: Read the app's error log
+        steps:
+          - pm2 logs api --err --lines 100
+          - Check the working directory and environment variables in the ecosystem file
+        limits: None.
+    tags: [pm2, process-manager, crash]
+
+  - slug: node-worker-cannot-clone
+    title: DataCloneError could not be cloned
+    summary: A value sent to a worker or structuredClone cannot be copied.
+    match:
+      - 'DataCloneError: .+ could not be cloned'
+    example: |
+      DataCloneError: function () { [native code] } could not be cloned.
+    cause: Functions, class instances with methods, sockets and similar values cannot be copied between threads.
+    fixes:
+      - title: Send plain data
+        steps:
+          - Send plain objects, arrays, strings and buffers; recreate behaviour on the other side
+        limits: None.
+    tags: [worker-threads, structuredclone, postmessage]
+
+  - slug: node-stream-write-after-end
+    title: write after end
+    summary: Code wrote to a stream or response after it was closed.
+    match:
+      - 'Error \[ERR_STREAM_WRITE_AFTER_END\]: write after end'
+    example: |
+      Error [ERR_STREAM_WRITE_AFTER_END]: write after end
+          at new NodeError (node:internal/errors:405:5)
+    cause: A response is ended in one branch while another callback still writes.
+    fixes:
+      - title: End once, after all writes
+        steps:
+          - Track when the stream ends and return early afterwards
+          - Use stream.pipeline to manage ending and errors
+        limits: None.
+    tags: [node, streams, response]
+
+  - slug: node-premature-close
+    title: Premature close
+    summary: A stream closed before it finished, often a client disconnect or an upstream reset.
+    match:
+      - 'Error \[ERR_STREAM_PREMATURE_CLOSE\]: Premature close'
+    example: |
+      Error [ERR_STREAM_PREMATURE_CLOSE]: Premature close
+    cause: The other side went away (user cancelled a download, upstream closed early).
+    fixes:
+      - title: Handle client disconnects
+        steps:
+          - Use pipeline with an error callback and treat client aborts as normal
+          - Retry upstream downloads if they close early
+        limits: None.
+    tags: [node, streams, pipeline]
+
+  - slug: node-err-require-cycle
+    title: Accessing a non-existent property inside a circular dependency
+    summary: Node warns that a module is used before it finished loading because of a require cycle.
+    match:
+      - 'Accessing non-existent property ''[^'']+'' of module exports inside circular dependency'
+    example: |
+      (node:4812) Warning: Accessing non-existent property 'User' of module exports inside circular dependency
+    cause: Two modules require each other, so one sees the other's exports half-built.
+    fixes:
+      - title: Break the cycle
+        steps:
+          - Move shared code into a third module, or require lazily inside functions
+          - Find cycles with npx madge --circular src
+        limits: None.
+    tags: [node, circular, require, modules]
+
+  - slug: node-max-listeners
+    title: MaxListenersExceededWarning possible memory leak
+    summary: More than 10 listeners were added to one event, often in a loop or on every request.
+    match:
+      - 'MaxListenersExceededWarning: Possible EventEmitter memory leak detected'
+    example: |
+      (node:2231) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 close listeners added to [Socket]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+    cause: Listeners are added repeatedly and never removed.
+    fixes:
+      - title: Add listeners once, remove when done
+        steps:
+          - Register listeners at setup, or use once()
+          - Remove them with off() on cleanup
+        limits: Raising the limit only hides a real leak.
+    tags: [node, eventemitter, memory-leak]
+
+  - slug: node-punycode-deprecated
+    title: The punycode module is deprecated
+    summary: Node warns that a dependency uses the built-in punycode module.
+    match:
+      - '\[DEP0040\] DeprecationWarning: The `punycode` module is deprecated'
+    example: |
+      (node:1234) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+    cause: An older dependency (often via whatwg-url, tr46 or node-fetch 2) imports it.
+    fixes:
+      - title: Update the dependency, or ignore the warning
+        steps:
+          - Find who uses it with node --trace-deprecation
+          - Update that package; the warning is harmless until then
+        limits: None.
+    tags: [node, deprecation, punycode]
+
+  - slug: node-experimental-warning
+    title: ExperimentalWarning in Node.js output
+    summary: Node prints a warning when code uses an experimental feature.
+    match:
+      - 'ExperimentalWarning: [\w .]+ is an experimental feature'
+    example: |
+      (node:4410) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+    cause: The feature works but its behaviour may change between versions.
+    fixes:
+      - title: Accept it or silence it knowingly
+        steps:
+          - It is not an error; keep it, or hide it with --no-warnings=ExperimentalWarning
+        limits: None.
+    tags: [node, experimental, warning]
+
+  - slug: dotenv-not-loading
+    title: dotenv loaded but variables are still undefined
+    summary: dotenv runs, yet process.env lacks the values.
+    match:
+      - '\[dotenv@[\d.]+\] injecting env \(0\) from \.env'
+    example: |
+      [dotenv@16.4.7] injecting env (0) from .env
+    cause: dotenv reads .env from the current working directory; the file is elsewhere, has a different name, or variables are already set (dotenv does not override).
+    fixes:
+      - title: Point dotenv at the file
+        steps:
+          - "Use dotenv.config({ path: path.resolve(__dirname, '../.env') })"
+          - Import 'dotenv/config' first, before modules that read env
+        limits: None.
+    tags: [dotenv, env, config]
+
+  - slug: bun-module-not-found
+    title: Bun error Cannot find module or package
+    summary: Bun could not resolve an import.
+    match:
+      - 'error: Cannot find (module|package) "[^"]+" from "[^"]+"'
+    example: |
+      error: Cannot find package "zod" from "/app/src/index.ts"
+    cause: The package is not installed for this project, or the path or tsconfig alias is wrong.
+    fixes:
+      - title: Install or fix the path
+        steps:
+          - bun add <package>
+          - Check paths in tsconfig, which Bun reads for aliases
+        limits: None.
+    tags: [bun, resolve, import]
+
+  - slug: deno-permission-denied
+    title: Deno requires permission
+    summary: Deno blocked file, network or environment access that was not granted.
+    match:
+      - 'NotCapable: Requires (read|write|net|env|run|sys|ffi) access to'
+      - 'PermissionDenied: Requires (read|write|net|env|run) access to'
+    example: |
+      error: Uncaught (in promise) NotCapable: Requires net access to "api.example.com:443", run again with the --allow-net flag
+    cause: Deno denies access by default.
+    fixes:
+      - title: Grant only what is needed
+        steps:
+          - Add the specific flag, for example --allow-net=api.example.com, or set permissions in deno.json tasks
+        limits: None.
+    tags: [deno, permissions, security]
+
+  - slug: deno-npm-specifier
+    title: Deno cannot resolve a bare import
+    summary: Deno needs npm specifiers or an import map for packages.
+    match:
+      - 'Relative import path "[^"]+" not prefixed with / or \./ or \.\./'
+      - 'Import "[^"]+" not a dependency and not in import map'
+    example: |
+      error: Relative import path "zod" not prefixed with / or ./ or ../ and not in import map from "file:///app/main.ts"
+    cause: Deno does not look in node_modules for bare names unless configured.
+    fixes:
+      - title: Use npm specifiers or deno add
+        steps:
+          - Import 'npm:zod', or run deno add npm:zod to add it to deno.json imports
+        limits: None.
+    tags: [deno, npm, imports]
+
+  - slug: graphql-cannot-query-field
+    title: GraphQL Cannot query field on type
+    summary: A GraphQL query asks for a field the schema does not have.
+    match:
+      - 'Cannot query field \\?"\w+\\?" on type \\?"\w+'
+    example: |
+      {"errors":[{"message":"Cannot query field \"fullName\" on type \"User\". Did you mean \"firstName\"?","locations":[{"line":3,"column":5}]}]}
+    cause: The field name is wrong, not deployed yet, or the client's schema is outdated.
+    fixes:
+      - title: Match the schema
+        steps:
+          - Check the schema (introspection or the API explorer) and fix the field name
+          - Regenerate client types after schema changes
+        limits: None.
+    tags: [graphql, schema, query]
+
+  - slug: graphql-variable-type
+    title: GraphQL variable got invalid value
+    summary: A variable passed to a GraphQL operation does not match its declared type.
+    match:
+      - 'Variable \\?"\$\w+\\?" got invalid value'
+      - 'Variable \\?"\$\w+\\?" of required type \\?"[\w!\[\]]+\\?" was not provided'
+    example: |
+      {"errors":[{"message":"Variable \"$id\" of required type \"ID!\" was not provided."}]}
+    cause: The variable is missing, null for a required type, or the wrong shape.
+    fixes:
+      - title: Send variables that match
+        steps:
+          - Pass variables as a separate object with the same names as the operation
+          - Match nullability and input object fields
+        limits: None.
+    tags: [graphql, variables, types]
+
+  - slug: apollo-client-no-client
+    title: Could not find client in the context (Apollo)
+    summary: An Apollo hook ran without ApolloProvider above it.
+    match:
+      - 'Could not find "client" in the context or passed in as an option'
+    example: |
+      Invariant Violation: Could not find "client" in the context or passed in as an option. Wrap the root component in an <ApolloProvider>, or pass an ApolloClient instance in via options.
+    cause: The provider is missing or below the component.
+    fixes:
+      - title: Wrap the app
+        steps:
+          - Wrap the root in ApolloProvider client={client}, also in tests (MockedProvider)
+        limits: None.
+    tags: [apollo, graphql, react, provider]
+
+  - slug: trpc-procedure-not-found
+    title: tRPC No procedure found on path
+    summary: The client called a tRPC procedure that the server router does not have.
+    match:
+      - 'No "?(query|mutation|subscription)?"?-?procedure (found )?on path "[^"]+"'
+    example: |
+      TRPCClientError: No "query"-procedure on path "user.byId"
+    cause: The router key is spelled differently, the procedure is a mutation not a query, or the server is older than the client.
+    fixes:
+      - title: Match router and call
+        steps:
+          - Check the path in appRouter and use query or mutation accordingly
+          - Restart the server after adding procedures
+        limits: None.
+    tags: [trpc, router, api]
+
+  - slug: zod-validation-error
+    title: ZodError validation failed
+    summary: Data did not match a Zod schema.
+    fallback: true
+    match:
+      - 'ZodError: \['
+    example: |
+      ZodError: [
+        {
+          "code": "invalid_type",
+          "expected": "string",
+          "received": "undefined",
+          "path": ["DATABASE_URL"],
+          "message": "Required"
+        }
+      ]
+    cause: A field is missing or has the wrong type; for env schemas, a variable is not set.
+    fixes:
+      - title: Read path and code
+        steps:
+          - path names the field and code says what is wrong
+          - Use safeParse to handle errors without throwing, and error.flatten() for readable messages
+        limits: None.
+    tags: [zod, validation, schema]
+
+  - slug: stripe-invalid-api-key
+    title: Stripe Invalid API Key provided
+    summary: Stripe rejected the secret key.
+    match:
+      - 'Invalid API Key provided: (sk|rk|pk)_'
+    example: |
+      StripeAuthenticationError: Invalid API Key provided: sk_test_********************1234
+    cause: The key is missing, from another account, live vs test mixed up, or a publishable key is used on the server.
+    fixes:
+      - title: Use the right secret key on the server
+        steps:
+          - Use the secret key (sk_) from the same mode (test or live) as the objects you access
+          - Load it from environment variables; never ship it to the browser
+        limits: None.
+    tags: [stripe, api-key, payments]
+
+  - slug: stripe-no-such-resource
+    title: Stripe No such customer or price
+    summary: Stripe could not find an object ID.
+    match:
+      - 'No such (customer|price|product|payment_intent|subscription|checkout\.session): ''[^'']+'''
+    example: |
+      StripeInvalidRequestError: No such price: 'price_1Qx2abcDEF'
+    cause: The ID belongs to the other mode (test vs live) or another account.
+    fixes:
+      - title: Match mode and account
+        steps:
+          - Use IDs created with the same key's mode and account
+          - Store IDs per environment rather than hardcoding them
+        limits: None.
+    tags: [stripe, payments, test-mode]
+
+  - slug: openai-sdk-key-missing
+    title: OpenAI or Anthropic SDK API key is missing
+    summary: The SDK client was created without an API key in the environment.
+    match:
+      - 'The OPENAI_API_KEY environment variable is missing or empty'
+      - 'Could not resolve authentication method\. Expected either apiKey or authToken to be set'
+    example: |
+      Error: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+    cause: The variable (ANTHROPIC_API_KEY or OPENAI_API_KEY) is not set in this process, or .env is not loaded.
+    fixes:
+      - title: Provide the key to the process
+        steps:
+          - Export the variable or load .env before creating the client
+          - In serverless and CI, add it as a secret
+        limits: Keep keys on the server.
+    tags: [llm, api-key, anthropic, openai, sdk]
+
+  - slug: node-fetch-esm-only
+    title: node-fetch v3 cannot be required
+    summary: node-fetch 3 is ESM-only, so require('node-fetch') fails.
+    match:
+      - 'require\(\) of ES Module .+node-fetch'
+    example: |
+      Error [ERR_REQUIRE_ESM]: require() of ES Module /app/node_modules/node-fetch/src/index.js from /app/api.js not supported.
+    cause: node-fetch 3 only ships ES modules.
+    fixes:
+      - title: Use the built-in fetch
+        steps:
+          - Node 18+ has fetch built in; remove node-fetch
+          - Or pin node-fetch@2 for CommonJS code
+        limits: None.
+    tags: [node-fetch, esm, require, fetch]
+
+  - slug: undici-headers-timeout
+    title: undici HeadersTimeoutError or UND_ERR_CONNECT_TIMEOUT
+    summary: Node's fetch timed out waiting for a connection or response headers.
+    match:
+      - 'UND_ERR_HEADERS_TIMEOUT'
+      - 'UND_ERR_CONNECT_TIMEOUT'
+    example: |
+      TypeError: fetch failed
+        [cause]: ConnectTimeoutError: Connect Timeout Error (attempted address: api.example.com:443, timeout: 10000ms)
+          code: 'UND_ERR_CONNECT_TIMEOUT'
+    cause: The server is slow or unreachable, IPv6 is preferred but broken, or a proxy is needed.
+    fixes:
+      - title: Check reachability and timeouts
+        steps:
+          - Test the host with curl from the same machine
+          - Try node --dns-result-order=ipv4first when IPv6 is broken
+          - Set an explicit timeout with AbortSignal.timeout(ms)
+        limits: None.
+    tags: [undici, fetch, timeout, node]
+
+  - slug: http-proxy-econnrefused-dev
+    title: Dev server proxy error, could not proxy request
+    summary: The frontend dev server could not forward an API request to the backend.
+    match:
+      - '\[vite\] http proxy error'
+      - 'Proxy error: Could not proxy request [^ ]+ from [^ ]+ to [^ ]+'
+    example: |
+      Proxy error: Could not proxy request /api/users from localhost:3000 to http://localhost:5000.
+      See https://nodejs.org/api/errors.html#errors_common_system_errors for more information (ECONNREFUSED).
+    cause: The backend is not running, listens on another port, or only on IPv6 or IPv4 while the proxy uses the other.
+    fixes:
+      - title: Start the backend and match the target
+        steps:
+          - Start the API and check its port
+          - Use 127.0.0.1 instead of localhost in the proxy target to avoid IPv6 mismatches
+        limits: None.
+    tags: [proxy, vite, dev-server, econnrefused]

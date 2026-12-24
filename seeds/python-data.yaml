@@ -1,0 +1,542 @@
+namespace: py/python-data
+area: Python and data
+cards:
+  - slug: pandas-append-removed
+    title: DataFrame object has no attribute append
+    summary: pandas 2 removed DataFrame.append.
+    match:
+      - '''DataFrame'' object has no attribute ''append'''
+    example: |
+      AttributeError: 'DataFrame' object has no attribute 'append'
+    cause: append was deprecated in 1.4 and removed in 2.0.
+    fixes:
+      - title: Use concat
+        steps:
+          - df = pd.concat([df, new_rows], ignore_index=True)
+          - In loops, collect rows in a list and build the DataFrame once
+        limits: None.
+    tags: [pandas, dataframe, append, concat]
+
+  - slug: pandas-tokenizing-error
+    title: pandas ParserError error tokenizing data
+    summary: read_csv found a row with more fields than the header.
+    match:
+      - 'Error tokenizing data\. C error: Expected \d+ fields in line \d+, saw \d+'
+    example: |
+      pandas.errors.ParserError: Error tokenizing data. C error: Expected 3 fields in line 5, saw 4
+    cause: A value contains the separator without quotes, the separator is different (semicolon), or there are footer lines.
+    fixes:
+      - title: Tell read_csv the format
+        steps:
+          - Set sep (for example sep=";"), and check quoting in the file
+          - Skip bad rows with on_bad_lines="warn" while you investigate
+        limits: Skipping rows loses data.
+    tags: [pandas, csv, read_csv, parsing]
+
+  - slug: pandas-missing-optional-dependency
+    title: pandas missing optional dependency
+    summary: A pandas reader or writer needs an extra package.
+    match:
+      - 'Missing optional dependency ''[\w-]+''\.'
+    example: |
+      ImportError: Missing optional dependency 'openpyxl'.  Use pip or conda to install openpyxl.
+    cause: Excel, Parquet and other formats use separate libraries (openpyxl, pyarrow, xlrd).
+    fixes:
+      - title: Install the named package
+        steps:
+          - pip install openpyxl (or the package named) in the same environment
+        limits: None.
+    tags: [pandas, excel, parquet, openpyxl, pyarrow]
+
+  - slug: pandas-merge-dtype-mismatch
+    title: pandas trying to merge on object and int64 columns
+    summary: The join keys have different types in the two DataFrames.
+    match:
+      - 'You are trying to merge on \w+ and \w+ columns'
+    example: |
+      ValueError: You are trying to merge on object and int64 columns for key 'id'. If you wish to proceed you should use pd.concat
+    cause: One side read ids as strings (from CSV or JSON), the other as integers.
+    fixes:
+      - title: Convert keys to one type
+        steps:
+          - df["id"] = df["id"].astype("int64") (or both to str) before merging
+        limits: None.
+    tags: [pandas, merge, dtype]
+
+  - slug: pandas-duplicate-labels-reindex
+    title: pandas cannot reindex on an axis with duplicate labels
+    summary: An operation that aligns by index found duplicate index values.
+    match:
+      - 'cannot reindex on an axis with duplicate labels'
+    example: |
+      ValueError: cannot reindex on an axis with duplicate labels
+    cause: Assigning a Series or concatenating aligns by index, and the index has repeats.
+    fixes:
+      - title: Reset or deduplicate the index
+        steps:
+          - Use reset_index(drop=True), or assign with .to_numpy() to skip alignment
+          - Find repeats with df.index.duplicated()
+        limits: None.
+    tags: [pandas, index, duplicates]
+
+  - slug: python-datetime-format-mismatch
+    title: time data does not match format
+    summary: A date string does not follow the format given to strptime or to_datetime.
+    match:
+      - 'time data ''[^'']*'' does not match format ''[^'']+'''
+    example: |
+      ValueError: time data '03/02/2026' does not match format '%Y-%m-%d'
+    cause: The data uses another layout, has extra spaces, or mixes formats.
+    fixes:
+      - title: Match or infer the format
+        steps:
+          - Use the right format (here '%m/%d/%Y'), strip whitespace first
+          - For mixed data, use pd.to_datetime(..., format="mixed", errors="coerce") and inspect NaT rows
+        limits: None.
+    tags: [python, pandas, datetime, strptime]
+
+  - slug: numpy-float-nan-to-int
+    title: cannot convert float NaN to integer
+    summary: Missing values were converted to an integer type.
+    match:
+      - 'cannot convert float NaN to integer'
+      - 'Cannot convert non-finite values \(NA or inf\) to integer'
+    example: |
+      pandas.errors.IntCastingNaNError: Cannot convert non-finite values (NA or inf) to integer
+    cause: Integer arrays cannot hold NaN.
+    fixes:
+      - title: Fill or use a nullable type
+        steps:
+          - Fill missing values first (fillna), or use the nullable Int64 dtype
+        limits: None.
+    tags: [numpy, pandas, nan, dtype]
+
+  - slug: numpy-array-element-sequence
+    title: setting an array element with a sequence
+    summary: NumPy got lists of different lengths, so it cannot build a regular array.
+    match:
+      - 'setting an array element with a sequence'
+    example: |
+      ValueError: setting an array element with a sequence. The requested array has an inhomogeneous shape after 1 dimensions. The detected shape was (3,) + inhomogeneous part.
+    cause: Rows have different lengths, or a column holds lists.
+    fixes:
+      - title: Make rows equal length
+        steps:
+          - Pad or truncate rows to one length, or keep them as a list instead of an array
+        limits: None.
+    tags: [numpy, arrays, shape]
+
+  - slug: numpy-deprecated-alias
+    title: numpy has no attribute float (deprecated alias)
+    summary: Code uses np.float, np.int or np.bool, which NumPy removed.
+    match:
+      - '`np\.\w+` was a deprecated alias for the builtin `\w+`'
+    example: |
+      AttributeError: module 'numpy' has no attribute 'float'.
+      `np.float` was a deprecated alias for the builtin `float`. To avoid this error in existing code, use `float` by itself.
+    cause: The aliases were removed in NumPy 1.24.
+    fixes:
+      - title: Use the builtin or a sized type
+        steps:
+          - Replace np.float with float (or np.float64), np.int with int, np.bool with bool
+          - For old libraries, upgrade them or pin numpy<1.24
+        limits: None.
+    tags: [numpy, deprecation, alias]
+
+  - slug: sklearn-not-fitted
+    title: scikit-learn NotFittedError, instance is not fitted yet
+    summary: A model or transformer was used before fit.
+    match:
+      - 'NotFittedError: This \w+ instance is not fitted yet'
+    example: |
+      sklearn.exceptions.NotFittedError: This StandardScaler instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.
+    cause: fit was called on a different object, or a new object was created after loading.
+    fixes:
+      - title: Fit once and reuse
+        steps:
+          - Call fit on the training data, then transform on the same object; save the fitted object with joblib
+          - Use a Pipeline to keep steps together
+        limits: None.
+    tags: [scikit-learn, sklearn, fit, pipeline]
+
+  - slug: sklearn-input-contains-nan
+    title: scikit-learn Input X contains NaN
+    summary: The model got missing values it cannot handle.
+    match:
+      - 'Input (X|y) contains (NaN|infinity)'
+    example: |
+      ValueError: Input X contains NaN.
+      LogisticRegression does not accept missing values encoded as NaN natively.
+    cause: Missing values in the features or labels.
+    fixes:
+      - title: Impute or drop
+        steps:
+          - Add SimpleImputer to the pipeline, or drop rows with missing values
+          - Use a model that accepts NaN (HistGradientBoosting)
+        limits: None.
+    tags: [scikit-learn, nan, imputation]
+
+  - slug: sklearn-feature-count-mismatch
+    title: scikit-learn X has N features but is expecting M
+    summary: Prediction data has a different number of columns than training data.
+    match:
+      - 'X has \d+ features, but \w+ is expecting \d+ features as input'
+    example: |
+      ValueError: X has 10 features, but StandardScaler is expecting 12 features as input.
+    cause: One-hot encoding made different columns, or columns were dropped or reordered.
+    fixes:
+      - title: Use the same preprocessing
+        steps:
+          - Put encoding in a Pipeline with OneHotEncoder(handle_unknown="ignore"), fit once, and reuse for predictions
+        limits: None.
+    tags: [scikit-learn, features, preprocessing]
+
+  - slug: sklearn-pypi-name
+    title: The sklearn PyPI package is deprecated, use scikit-learn
+    summary: pip install sklearn fails because the package name is scikit-learn.
+    match:
+      - 'The ''sklearn'' PyPI package is deprecated, use ''scikit-learn'''
+    example: |
+      The 'sklearn' PyPI package is deprecated, use 'scikit-learn'
+      rather than 'sklearn' for pip commands.
+    cause: The import name (sklearn) differs from the install name.
+    fixes:
+      - title: Install scikit-learn
+        steps:
+          - pip install scikit-learn, and replace sklearn in requirements files
+        limits: None.
+    tags: [scikit-learn, pip, install]
+
+  - slug: tensorflow-cuda-library
+    title: TensorFlow could not load dynamic library libcudart
+    summary: TensorFlow cannot find the CUDA libraries, so it runs on CPU.
+    match:
+      - 'Could not load dynamic library ''lib\w+\.so[\d.]*''; dlerror'
+    example: |
+      W tensorflow/stream_executor/platform/default/dso_loader.cc:64] Could not load dynamic library 'libcudart.so.11.0'; dlerror: libcudart.so.11.0: cannot open shared object file: No such file or directory
+    cause: CUDA and cuDNN versions do not match what this TensorFlow build needs, or they are not installed.
+    fixes:
+      - title: Install the matching CUDA libraries
+        steps:
+          - On Linux, pip install tensorflow[and-cuda] to get matching libraries
+          - Check the tested version table for your TensorFlow version
+        limits: Native Windows GPU support ended after TensorFlow 2.10; use WSL2.
+    tags: [tensorflow, cuda, gpu]
+
+  - slug: tensorflow-onednn-notice
+    title: TensorFlow oneDNN custom operations are on
+    summary: TensorFlow prints an info message about oneDNN that is not an error.
+    match:
+      - 'oneDNN custom operations are on'
+    example: |
+      I tensorflow/core/util/port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+    cause: Informational output on CPU builds.
+    fixes:
+      - title: Ignore or silence it
+        steps:
+          - It is safe to ignore; set TF_CPP_MIN_LOG_LEVEL=2 to hide info logs, or TF_ENABLE_ONEDNN_OPTS=0 to turn it off
+        limits: None.
+    tags: [tensorflow, onednn, logging]
+
+  - slug: torch-scalar-type-mismatch
+    title: PyTorch expected scalar type Float but found Double
+    summary: Tensors in one operation have different data types.
+    match:
+      - 'expected scalar type \w+ but found \w+'
+      - 'expected (mat1 and mat2|m1 and m2) to have the same dtype'
+    example: |
+      RuntimeError: expected scalar type Float but found Double
+    cause: NumPy arrays become float64 tensors while model weights are float32.
+    fixes:
+      - title: Convert inputs
+        steps:
+          - Use torch.tensor(x, dtype=torch.float32) or x.float()
+        limits: None.
+    tags: [pytorch, dtype, tensors]
+
+  - slug: torch-mat-shapes
+    title: PyTorch mat1 and mat2 shapes cannot be multiplied
+    summary: A linear layer's input size does not match the data.
+    match:
+      - 'mat1 and mat2 shapes cannot be multiplied \(\d+x\d+ and \d+x\d+\)'
+    example: |
+      RuntimeError: mat1 and mat2 shapes cannot be multiplied (32x512 and 256x10)
+    cause: in_features of a Linear layer differs from the flattened size coming in.
+    fixes:
+      - title: Match in_features
+        steps:
+          - Print x.shape before the layer and set in_features to the last dimension (512 here), or use nn.LazyLinear
+        limits: None.
+    tags: [pytorch, linear, shapes]
+
+  - slug: torch-numpy-requires-grad
+    title: PyTorch can't call numpy() on Tensor that requires grad
+    summary: A tensor that is part of the gradient graph was converted to NumPy.
+    match:
+      - 'Can''t call numpy\(\) on Tensor that requires grad'
+    example: |
+      RuntimeError: Can't call numpy() on Tensor that requires grad. Use tensor.detach().numpy() instead.
+    cause: NumPy cannot track gradients.
+    fixes:
+      - title: Detach first
+        steps:
+          - Use t.detach().cpu().numpy(), or run inference inside torch.no_grad()
+        limits: None.
+    tags: [pytorch, numpy, autograd]
+
+  - slug: torch-inplace-modified
+    title: PyTorch variable needed for gradient computation was modified by an inplace operation
+    summary: An in-place change broke backpropagation.
+    match:
+      - 'one of the variables needed for gradient computation has been modified by an inplace operation'
+    example: |
+      RuntimeError: one of the variables needed for gradient computation has been modified by an inplace operation: [torch.FloatTensor [64, 10]], which is output 0 of ReluBackward0, is at version 1; expected version 0 instead.
+    cause: Operations like x += 1, relu(inplace=True) or slice assignment changed a tensor autograd still needs.
+    fixes:
+      - title: Use out-of-place operations
+        steps:
+          - Replace x += y with x = x + y, and set inplace False
+          - Turn on torch.autograd.set_detect_anomaly(True) to find the line
+        limits: None.
+    tags: [pytorch, autograd, inplace]
+
+  - slug: torch-mps-not-implemented
+    title: PyTorch operator is not implemented for the MPS device
+    summary: An operation has no Apple GPU (MPS) kernel yet.
+    match:
+      - 'The operator ''[\w:.]+'' is not currently implemented for the MPS device'
+    example: |
+      NotImplementedError: The operator 'aten::_linalg_eigh' is not currently implemented for the MPS device. If you want this op to be added in priority during the prototype phase of this feature, please comment on https://github.com/pytorch/pytorch/issues/77764. As a temporary fix, you can set the environment variable `PYTORCH_ENABLE_MPS_FALLBACK=1` to use the CPU as a fallback for this op.
+    cause: MPS support is incomplete for some operations.
+    fixes:
+      - title: Fall back to CPU for that op
+        steps:
+          - Set PYTORCH_ENABLE_MPS_FALLBACK=1 before starting Python, or upgrade PyTorch
+        limits: The fallback is slower.
+    tags: [pytorch, mps, apple-silicon, gpu]
+
+  - slug: torch-weights-only-load
+    title: PyTorch Weights only load failed
+    summary: torch.load refused a checkpoint that contains objects other than tensors.
+    match:
+      - 'Weights only load failed'
+    example: |
+      _pickle.UnpicklingError: Weights only load failed. This file can still be loaded, to do so you have two options, do those steps only if you trust the source of the checkpoint.
+    cause: PyTorch 2.6 changed weights_only to True by default for safety.
+    fixes:
+      - title: Allow the types or trust the file
+        steps:
+          - Add safe globals with torch.serialization.add_safe_globals for the named classes
+          - For trusted files only, pass weights_only=False
+        limits: Loading untrusted pickles can run code.
+    tags: [pytorch, checkpoint, torch-load, security]
+
+  - slug: nvidia-driver-too-old
+    title: The NVIDIA driver on your system is too old
+    summary: The installed GPU driver is older than the CUDA version the framework was built with.
+    match:
+      - 'The NVIDIA driver on your system is too old'
+    example: |
+      RuntimeError: The NVIDIA driver on your system is too old (found version 11040). Please update your GPU driver by downloading and installing a new version from the URL: http://www.nvidia.com/Download/index.aspx
+    cause: The PyTorch build targets a newer CUDA than the driver supports.
+    fixes:
+      - title: Update the driver or pick an older build
+        steps:
+          - Update the NVIDIA driver, or install a PyTorch build for an older CUDA (see the install selector)
+          - nvidia-smi shows the highest CUDA version the driver supports
+        limits: None.
+    tags: [cuda, nvidia, driver, pytorch]
+
+  - slug: dataloader-worker-exited
+    title: PyTorch DataLoader worker exited unexpectedly
+    summary: A data loading subprocess crashed.
+    match:
+      - 'DataLoader worker \(pid\(s\) [\d, ]+\) exited unexpectedly'
+    example: |
+      RuntimeError: DataLoader worker (pid(s) 4123) exited unexpectedly
+    cause: Out of shared memory (common in Docker), out of RAM, or an error inside the dataset code.
+    fixes:
+      - title: Find the real error
+        steps:
+          - Set num_workers=0 to see the error in the main process
+          - In Docker, raise shared memory with --shm-size=2g
+        limits: None.
+    tags: [pytorch, dataloader, docker, shm]
+
+  - slug: jupyter-iprogress-not-found
+    title: IProgress not found, update jupyter and ipywidgets
+    summary: tqdm progress bars cannot render in the notebook.
+    match:
+      - 'IProgress not found\. Please update jupyter and ipywidgets'
+    example: |
+      TqdmWarning: IProgress not found. Please update jupyter and ipywidgets. See https://ipywidgets.readthedocs.io/en/stable/user_install.html
+    cause: ipywidgets is missing in the kernel's environment.
+    fixes:
+      - title: Install ipywidgets
+        steps:
+          - pip install ipywidgets in the kernel's environment, then restart the kernel
+          - Or use from tqdm import tqdm instead of tqdm.notebook
+        limits: None.
+    tags: [jupyter, tqdm, ipywidgets]
+
+  - slug: opencv-libgl-missing
+    title: OpenCV libGL.so.1 cannot open shared object file
+    summary: OpenCV needs GUI libraries that a server or container does not have.
+    match:
+      - 'ImportError: libGL\.so\.1: cannot open shared object file'
+      - 'ImportError: libgthread-2\.0\.so\.0'
+    example: |
+      ImportError: libGL.so.1: cannot open shared object file: No such file or directory
+    cause: opencv-python links GUI libraries.
+    fixes:
+      - title: Use the headless build
+        steps:
+          - pip uninstall opencv-python, then pip install opencv-python-headless
+          - Or install libgl1 and libglib2.0-0 in the image
+        limits: The headless build has no imshow.
+    tags: [opencv, docker, libgl, headless]
+
+  - slug: opencv-imshow-not-implemented
+    title: OpenCV imshow function is not implemented
+    summary: cv2.imshow ran with a build that has no GUI support.
+    match:
+      - 'The function is not implemented\. Rebuild the library with Windows, GTK\+ 2\.x or Cocoa support'
+    example: |
+      cv2.error: OpenCV(4.10.0) /io/opencv/modules/highgui/src/window.cpp:1301: error: (-2:Unspecified error) The function is not implemented. Rebuild the library with Windows, GTK+ 2.x or Cocoa support.
+    cause: opencv-python-headless is installed, or there is no display.
+    fixes:
+      - title: Show images another way
+        steps:
+          - Save with cv2.imwrite, or show with matplotlib in notebooks
+          - On a desktop, install opencv-python (not both packages)
+        limits: None.
+    tags: [opencv, imshow, headless, gui]
+
+  - slug: requests-max-retries
+    title: requests ConnectionError max retries exceeded
+    summary: Python requests could not connect to the host.
+    match:
+      - 'HTTPS?ConnectionPool\(host=''[^'']+'', port=\d+\): Max retries exceeded with url'
+    example: |
+      requests.exceptions.ConnectionError: HTTPSConnectionPool(host='api.example.com', port=443): Max retries exceeded with url: /v1/items (Caused by NameResolutionError("<urllib3.connection.HTTPSConnection object at 0x7f>: Failed to resolve 'api.example.com' ([Errno -2] Name or service not known)"))
+    cause: The part after Caused by says why, such as DNS failure, refused connection, TLS error, or timeout.
+    fixes:
+      - title: Read the Caused by part
+        steps:
+          - Fix that cause (host name, port, proxy, server down), and set timeouts on requests
+          - Add retries with backoff for flaky services
+        limits: None.
+    tags: [requests, python, http, urllib3]
+
+  - slug: bs4-tree-builder-missing
+    title: BeautifulSoup couldn't find a tree builder (lxml)
+    summary: BeautifulSoup was asked to use a parser that is not installed.
+    match:
+      - 'Couldn''t find a tree builder with the features you requested: [\w-]+'
+    example: |
+      bs4.exceptions.FeatureNotFound: Couldn't find a tree builder with the features you requested: lxml. Do you need to install a parser library?
+    cause: lxml or html5lib is a separate package.
+    fixes:
+      - title: Install the parser or use the built-in one
+        steps:
+          - pip install lxml, or use BeautifulSoup(html, "html.parser")
+        limits: None.
+    tags: [beautifulsoup, scraping, lxml]
+
+  - slug: selenium-session-not-created
+    title: Selenium session not created, ChromeDriver version mismatch
+    summary: ChromeDriver does not match the installed Chrome.
+    match:
+      - 'session not created: This version of ChromeDriver only supports Chrome version \d+'
+    example: |
+      selenium.common.exceptions.SessionNotCreatedException: Message: session not created: This version of ChromeDriver only supports Chrome version 114
+      Current browser version is 131.0.6778.86
+    cause: Chrome updated itself while an old driver stays on PATH.
+    fixes:
+      - title: Let Selenium manage the driver
+        steps:
+          - Upgrade Selenium (4.6+) and remove old chromedriver files from PATH; Selenium Manager downloads the right one
+        limits: None.
+    tags: [selenium, chromedriver, chrome]
+
+  - slug: selenium-no-such-element
+    title: Selenium NoSuchElementException unable to locate element
+    summary: Selenium could not find an element on the page.
+    match:
+      - 'NoSuchElementException: Message: no such element: Unable to locate element'
+    example: |
+      selenium.common.exceptions.NoSuchElementException: Message: no such element: Unable to locate element: {"method":"css selector","selector":"#submit"}
+    cause: The element is not loaded yet, is inside an iframe, or the selector is wrong.
+    fixes:
+      - title: Wait and switch frames
+        steps:
+          - Use WebDriverWait with expected_conditions instead of sleep
+          - Switch to the iframe first when the element is inside one
+        limits: None.
+    tags: [selenium, scraping, waits, selectors]
+
+  - slug: xgboost-libomp-missing
+    title: XGBoost library could not be loaded, install OpenMP
+    summary: XGBoost on macOS needs the OpenMP runtime.
+    match:
+      - 'XGBoost Library \(libxgboost\.dylib\) could not be loaded'
+    example: |
+      xgboost.core.XGBoostError: XGBoost Library (libxgboost.dylib) could not be loaded.
+      Likely causes:
+        * OpenMP runtime is not installed
+          - vcomp140.dll or libgomp-1.dll for Windows
+          - libomp.dylib for Mac OSX
+    cause: libomp is not installed.
+    fixes:
+      - title: Install libomp
+        steps:
+          - brew install libomp
+        limits: None.
+    tags: [xgboost, macos, openmp]
+
+  - slug: polars-column-not-found
+    title: Polars ColumnNotFoundError
+    summary: A Polars expression refers to a column that does not exist.
+    match:
+      - 'ColumnNotFoundError: (unable to find column )?"?[\w ]+"?'
+    example: |
+      polars.exceptions.ColumnNotFoundError: unable to find column "Price"; valid columns: ["price", "qty"]
+    cause: Names are case-sensitive, or the column was renamed or dropped earlier.
+    fixes:
+      - title: Match the column name
+        steps:
+          - Print df.columns and fix the name, or normalize names with rename
+        limits: None.
+    tags: [polars, dataframe, columns]
+
+  - slug: pandas-fillna-downcasting
+    title: pandas FutureWarning downcasting object dtype arrays
+    summary: pandas warns that fillna, replace or similar will stop changing dtypes silently.
+    match:
+      - 'FutureWarning: Downcasting (object dtype arrays on|behavior in) .{0,40}is deprecated'
+    example: |
+      FutureWarning: Downcasting object dtype arrays on .fillna, .ffill, .bfill is deprecated and will change in a future version. Call result.infer_objects(copy=False) instead.
+    cause: The column has object dtype, and the result would be cast to another type.
+    fixes:
+      - title: Make dtypes explicit
+        steps:
+          - Call .infer_objects(copy=False) after fillna, or convert the column with astype first
+        limits: None.
+    tags: [pandas, futurewarning, dtype]
+
+  - slug: hdf5-file-signature-not-found
+    title: Unable to open file (file signature not found)
+    summary: h5py, Keras or pandas read a file as HDF5, but it is not a valid HDF5 file.
+    match:
+      - 'Unable to (synchronously )?open file \(file signature not found\)'
+    example: |
+      OSError: Unable to synchronously open file (file signature not found)
+    cause: The file is not HDF5. It may be a partial or failed download, a Git LFS pointer committed in place of the model, an HTML error page saved under the model's name, or another format with an .h5 name, such as a Keras 3 .keras file, which is a zip archive.
+    fixes:
+      - title: Check what the file really is
+        steps:
+          - Look at its size and first bytes. A file of about 130 bytes that starts with version https://git-lfs.github.com/spec/v1 is a Git LFS pointer, so run git lfs pull
+          - Download the file again and compare its size with the source
+          - Load the file with the library and format that saved it, for example keras.models.load_model for .keras files
+        limits: None.
+    tags: [h5py, hdf5, keras, git-lfs]

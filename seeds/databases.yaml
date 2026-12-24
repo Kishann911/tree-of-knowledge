@@ -1,0 +1,866 @@
+namespace: db/common
+area: Databases and queues
+cards:
+  - slug: pg-on-conflict-no-constraint
+    id: 2e4a4f9d-51ff-420d-9426-b3eb82214595
+    family: tree:db/postgres/42P10
+    title: ON CONFLICT target has no matching unique constraint
+    summary: An upsert names columns in ON CONFLICT that have no unique index or constraint.
+    match:
+      - 'there is no unique or exclusion constraint matching the ON CONFLICT specification'
+    example: |
+      ERROR:  there is no unique or exclusion constraint matching the ON CONFLICT specification
+      STATEMENT:  INSERT INTO subscriptions (user_id, plan) VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET plan = EXCLUDED.plan
+    cause: PostgreSQL needs an exact unique index on the conflict columns (same columns; for partial indexes, the same WHERE clause).
+    fixes:
+      - title: Add the unique constraint
+        steps:
+          - Add a migration with ALTER TABLE subscriptions ADD CONSTRAINT subscriptions_user_id_key UNIQUE (user_id)
+          - Remove duplicate rows first if the constraint fails to build
+        limits: None.
+      - title: Match the existing index
+        steps:
+          - List indexes with \d subscriptions in psql and use exactly those columns, or ON CONFLICT ON CONSTRAINT <name>
+        limits: None.
+    tags: [postgres, upsert, on-conflict, unique, constraint]
+
+  - slug: pg-duplicate-key
+    id: 5001f7e5-3b36-427f-8d46-4ee204a4152f
+    family: tree:db/postgres/23505
+    title: Duplicate key violates a unique constraint
+    summary: An insert or update would create a second row with a value that must be unique.
+    match:
+      - 'duplicate key value violates unique constraint'
+    example: |
+      ERROR:  duplicate key value violates unique constraint "users_email_key"
+      DETAIL:  Key (email)=(sam@example.com) already exists.
+    cause: The row already exists (retries, double submits, imports), or the id sequence is behind the table after rows were inserted with explicit ids.
+    fixes:
+      - title: Upsert or handle the conflict
+        steps:
+          - Use INSERT ... ON CONFLICT (email) DO NOTHING or DO UPDATE
+          - Or catch error 23505 and return a clear "already exists" response
+        limits: None.
+      - title: Reset a sequence that fell behind
+        steps:
+          - If the key is the primary key id, run SELECT setval(pg_get_serial_sequence('users','id'), (SELECT MAX(id) FROM users))
+        limits: Only for serial and identity columns.
+    tags: [postgres, unique, duplicate, sequence, 23505]
+
+  - slug: pg-relation-does-not-exist
+    id: dc7ca9f0-8770-4b65-9da0-dad06f410d31
+    family: tree:db/postgres/42P01
+    title: Relation does not exist
+    summary: A query refers to a table or view that PostgreSQL cannot find.
+    match:
+      - 'relation "[^"]+" does not exist'
+    example: |
+      ERROR:  relation "orders" does not exist at character 15
+      STATEMENT:  SELECT * FROM orders WHERE id = $1
+    cause: Migrations were not run on this database, the table is in another schema than search_path, the name was created with quotes and different case ("Orders"), or the app connects to another database than you think.
+    fixes:
+      - title: Check database, schema and case
+        steps:
+          - Run migrations on this database
+          - In psql, \dt *.* to find the table and its schema; quote mixed-case names
+          - Print the connection string the app really uses
+        limits: None.
+    tags: [postgres, relation, table, migrations, schema]
+
+  - slug: pg-too-many-clients
+    id: 0111c230-dc19-4694-a86a-6911fb700a97
+    family: tree:db/postgres/53300
+    title: Too many clients already
+    summary: PostgreSQL reached max_connections and refused new connections.
+    match:
+      - 'sorry, too many clients already'
+      - 'remaining connection slots are reserved for'
+    example: |
+      FATAL:  sorry, too many clients already
+    cause: Each app instance, serverless function or dev hot reload opens its own pool, and together they exceed max_connections.
+    fixes:
+      - title: Share one pool per process
+        steps:
+          - Create the client or pool once and reuse it (in dev, store it on globalThis so hot reload does not create new ones)
+          - Lower the pool size per instance
+        limits: None.
+      - title: Put a pooler in front
+        steps:
+          - Use PgBouncer or the provider's pooled connection string (transaction mode) for serverless
+        limits: Transaction pooling does not support session features like prepared statements in some drivers.
+    tags: [postgres, connections, pool, serverless, pgbouncer]
+
+  - slug: pg-column-does-not-exist
+    family: tree:db/postgres/42703
+    title: Column does not exist
+    summary: A query names a column that is not in the table.
+    match:
+      - 'column "[^"]+" (of relation "[^"]+" )?does not exist'
+    example: |
+      ERROR:  column "createdAt" does not exist at character 34
+      HINT:  Perhaps you meant to reference the column "orders.createdat".
+    cause: Unquoted identifiers are folded to lower case, so createdAt becomes createdat; or a migration did not run; or double quotes were used for a string value.
+    fixes:
+      - title: Match the real column name
+        steps:
+          - Quote mixed-case names, for example "createdAt", or use snake_case columns
+          - Use single quotes for string values; double quotes mean identifiers
+          - Run pending migrations
+        limits: None.
+    tags: [postgres, column, case, quotes]
+
+  - slug: pg-not-null-violation
+    family: tree:db/postgres/23502
+    title: Null value violates not-null constraint
+    summary: An insert or update left a required column empty.
+    match:
+      - 'null value in column "[^"]+" (of relation "[^"]+" )?violates not-null constraint'
+    example: |
+      ERROR:  null value in column "user_id" of relation "orders" violates not-null constraint
+      DETAIL:  Failing row contains (17, null, 49.00, 2026-02-01 10:00:00).
+    cause: The application did not send the value, or a new NOT NULL column was added without a default.
+    fixes:
+      - title: Send the value or give a default
+        steps:
+          - Set the field in the insert
+          - When adding a NOT NULL column to existing rows, add a DEFAULT or backfill first
+        limits: None.
+    tags: [postgres, not-null, constraint, migration]
+
+  - slug: pg-foreign-key-violation
+    family: tree:db/postgres/23503
+    title: Insert or update violates foreign key constraint
+    summary: A row refers to a parent row that does not exist, or a delete would leave children pointing nowhere.
+    match:
+      - 'violates foreign key constraint'
+    example: |
+      ERROR:  insert or update on table "orders" violates foreign key constraint "orders_user_id_fkey"
+      DETAIL:  Key (user_id)=(42) is not present in table "users".
+    cause: The parent was not created first, was deleted, or tests insert data in the wrong order.
+    fixes:
+      - title: Create parents first, or define delete behaviour
+        steps:
+          - Insert the parent row before the child, in one transaction
+          - For deletes, choose ON DELETE CASCADE or SET NULL deliberately, or delete children first
+        limits: None.
+    tags: [postgres, foreign-key, constraint, 23503]
+
+  - slug: pg-password-auth-failed
+    family: tree:db/postgres/28P01
+    title: Password authentication failed for user
+    summary: PostgreSQL rejected the username and password.
+    match:
+      - 'password authentication failed for user "[^"]+"'
+    example: |
+      FATAL:  password authentication failed for user "postgres"
+    cause: Wrong password, special characters not URL-encoded in the connection string, or the Docker volume kept an old password (POSTGRES_PASSWORD only applies when the data folder is first created).
+    fixes:
+      - title: Check the credentials the server has
+        steps:
+          - URL-encode special characters in the password inside connection URLs
+          - If a Docker volume exists, either use the old password or recreate the volume (deletes data)
+          - Reset with ALTER USER postgres PASSWORD '...' as a superuser
+        limits: None.
+    tags: [postgres, password, auth, docker]
+
+  - slug: pg-role-does-not-exist
+    title: Role does not exist
+    summary: PostgreSQL has no user with the name used to connect.
+    match:
+      - 'role "[^"]+" does not exist'
+    example: |
+      psql: error: connection to server on socket "/tmp/.s.PGSQL.5432" failed: FATAL:  role "dev" does not exist
+    cause: psql defaults to your OS username. Homebrew installs create a role named after your user, Docker images create postgres.
+    fixes:
+      - title: Connect as a role that exists, or create it
+        steps:
+          - Connect with -U postgres (or your installer's default)
+          - Create the role with createuser -s <name>
+        limits: None.
+    tags: [postgres, role, user, psql]
+
+  - slug: pg-database-does-not-exist
+    title: Database does not exist
+    summary: The server is running but the named database has not been created.
+    match:
+      - 'database "[^"]+" does not exist'
+    example: |
+      FATAL:  database "shop_dev" does not exist
+    cause: The database was never created, or the name in the URL differs.
+    fixes:
+      - title: Create it
+        steps:
+          - createdb shop_dev, or CREATE DATABASE shop_dev
+          - Many frameworks have a command for this (for example prisma migrate dev, rails db:create)
+        limits: None.
+    tags: [postgres, database, create]
+
+  - slug: pg-nul-character
+    title: String literal cannot contain NUL (0x00) characters
+    summary: The text being saved contains NUL characters, which PostgreSQL text cannot store.
+    match:
+      - 'cannot contain NUL \(0x00\) (characters|bytes)'
+      - '\\u0000 cannot be converted to text'
+      - 'invalid byte sequence for encoding "UTF8": 0x00'
+    example: |
+      ValueError: A string literal cannot contain NUL (0x00) characters.
+    cause: The data has NUL characters (\x00), often from scraped pages, PDFs or binary files read as text. PostgreSQL text, varchar and jsonb cannot hold them in any encoding, so psycopg2 refuses the value and the server rejects it.
+    avoid:
+      - tried: Changing the database or client encoding
+        why: No PostgreSQL encoding allows NUL in text
+    fixes:
+      - title: Remove NUL characters before saving
+        steps:
+          - Strip them in code, for example value.replace("\x00", "") in Python or value.replaceAll("\u0000", "") in JavaScript
+          - Clean nested values too, such as strings inside dicts or JSON, before inserting
+        limits: The NUL characters are lost; if they carry meaning, the data is binary.
+      - title: Store binary data as bytea
+        steps:
+          - If the value is really binary, use a bytea column and pass bytes, not text
+        limits: None.
+    tags: [postgres, psycopg2, encoding, nul]
+
+  - slug: pg-connection-refused
+    title: Could not connect to PostgreSQL (connection refused on 5432)
+    summary: Nothing accepted the connection on the PostgreSQL port.
+    match:
+      - 'connect ECONNREFUSED (127\.0\.0\.1|::1|localhost):5432'
+      - 'Is the server running (locally|on that host) and accepting\s+(TCP/IP )?connections'
+    example: |
+      psql: error: connection to server at "localhost" (127.0.0.1), port 5432 failed: Connection refused
+              Is the server running on that host and accepting TCP/IP connections?
+    cause: PostgreSQL is not running, listens on another port or socket, or runs in Docker without the port published.
+    fixes:
+      - title: Start it and check where it listens
+        steps:
+          - Start the service (brew services start postgresql@17, sudo systemctl start postgresql, or docker compose up db)
+          - With Docker, publish the port, for example 5432:5432
+          - Check the port in postgresql.conf and the connection string
+        limits: None.
+    tags: [postgres, connection, econnrefused, 5432]
+
+  - slug: pg-no-pg-hba-entry
+    title: no pg_hba.conf entry for host
+    summary: The server's access rules do not allow this host, user or encryption type.
+    match:
+      - 'no pg_hba\.conf entry for host'
+    example: |
+      FATAL:  no pg_hba.conf entry for host "10.0.3.7", user "app", database "shop", no encryption
+    cause: Cloud databases require SSL, so a connection without encryption is refused; or self-hosted rules do not allow that network.
+    fixes:
+      - title: Connect with SSL
+        steps:
+          - Add sslmode=require to the connection string (or ssl true in the driver)
+        limits: None.
+      - title: Allow the network on self-hosted servers
+        steps:
+          - Add a hostssl line for the client network to pg_hba.conf and reload
+        limits: Keep rules narrow.
+    tags: [postgres, pg_hba, ssl, network]
+
+  - slug: pg-peer-auth-failed
+    title: Peer authentication failed for user
+    summary: Local connections use peer authentication, which requires the OS user to match the database role.
+    match:
+      - 'Peer authentication failed for user "[^"]+"'
+    example: |
+      psql: error: connection to server on socket "/var/run/postgresql/.s.PGSQL.5432" failed: FATAL:  Peer authentication failed for user "app"
+    cause: On Debian and Ubuntu, local socket connections use peer auth by default.
+    fixes:
+      - title: Connect over TCP or as the matching user
+        steps:
+          - Use -h localhost so password auth applies
+          - Or run as that OS user (sudo -u postgres psql)
+          - Or change the local line in pg_hba.conf to scram-sha-256 and reload
+        limits: None.
+    tags: [postgres, peer, auth, ubuntu]
+
+  - slug: pg-permission-denied-schema-public
+    title: permission denied for schema public
+    summary: The role cannot create tables in the public schema.
+    match:
+      - 'permission denied for schema public'
+    example: |
+      ERROR:  permission denied for schema public at character 14
+      STATEMENT:  CREATE TABLE _prisma_migrations (...)
+    cause: PostgreSQL 15 removed the default CREATE permission on public for all users.
+    fixes:
+      - title: Grant rights or give ownership
+        steps:
+          - As the owner, GRANT ALL ON SCHEMA public TO app, or ALTER DATABASE shop OWNER TO app
+        limits: Needs an admin connection.
+    tags: [postgres, permission, schema, pg15]
+
+  - slug: pg-permission-denied-table
+    family: tree:db/postgres/42501
+    title: permission denied for table
+    summary: The database role lacks rights on the table.
+    match:
+      - 'permission denied for (table|relation|sequence) \w+'
+    example: |
+      ERROR:  permission denied for table orders
+    cause: Tables were created by another role (migration user) and the app role was never granted access.
+    fixes:
+      - title: Grant the app role
+        steps:
+          - GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app (and sequences with USAGE)
+          - Use ALTER DEFAULT PRIVILEGES so future tables are covered
+        limits: None.
+    tags: [postgres, permission, grant, role]
+
+  - slug: pg-deadlock-detected
+    family: tree:db/postgres/40P01
+    title: Deadlock detected
+    summary: Two transactions waited on each other's locks, so PostgreSQL cancelled one.
+    match:
+      - 'deadlock detected'
+    example: |
+      ERROR:  deadlock detected
+      DETAIL:  Process 4812 waits for ShareLock on transaction 99211; blocked by process 4817.
+      Process 4817 waits for ShareLock on transaction 99210; blocked by process 4812.
+    cause: Transactions update the same rows in different orders.
+    fixes:
+      - title: Lock in a consistent order and retry
+        steps:
+          - Update rows in a fixed order (for example by id)
+          - Keep transactions short
+          - Retry the cancelled transaction
+        limits: None.
+    tags: [postgres, deadlock, locks, transactions]
+
+  - slug: pg-statement-timeout
+    family: tree:db/postgres/57014
+    title: canceling statement due to statement timeout
+    summary: A query ran longer than statement_timeout and was cancelled.
+    match:
+      - 'canceling statement due to statement timeout'
+    example: |
+      ERROR:  canceling statement due to statement timeout
+    cause: A slow query (missing index, large scan) or a lock wait.
+    fixes:
+      - title: Make the query faster
+        steps:
+          - Run EXPLAIN ANALYZE to find the slow part and add an index
+          - Check pg_stat_activity for locks it waits on
+        limits: Raising the timeout only hides slow queries.
+    tags: [postgres, timeout, performance, index]
+
+  - slug: pg-invalid-input-syntax
+    family: tree:db/postgres/22P02
+    title: invalid input syntax for type
+    summary: A value could not be converted to the column's type.
+    match:
+      - 'invalid input syntax for type (uuid|integer|bigint|numeric|json|boolean|timestamp)'
+    example: |
+      ERROR:  invalid input syntax for type uuid: "undefined"
+    cause: The application sent a placeholder like undefined, an empty string, or a number as text where a uuid or integer is needed.
+    fixes:
+      - title: Validate before querying
+        steps:
+          - Check route parameters and request fields before using them
+          - Return 400 for bad ids instead of letting the database fail
+        limits: None.
+    tags: [postgres, type, uuid, validation]
+
+  - slug: pg-extension-not-available
+    title: Postgres extension is not available
+    summary: CREATE EXTENSION failed because the extension is not installed on the server.
+    match:
+      - 'extension "[^"]+" is not available'
+      - 'could not open extension control file'
+    example: |
+      ERROR:  extension "vector" is not available
+      DETAIL:  Could not open extension control file "/usr/share/postgresql/16/extension/vector.control": No such file or directory.
+    cause: The extension's files are not on the server. The plain postgres Docker image does not include pgvector or PostGIS.
+    fixes:
+      - title: Use an image or package that ships it
+        steps:
+          - Use pgvector/pgvector or postgis/postgis images, or install the OS package for your Postgres version
+          - On managed services, enable it in the provider settings
+        limits: None.
+    tags: [postgres, extension, pgvector, postgis, docker]
+
+  - slug: pg-prepared-statement-exists
+    title: prepared statement already exists (pooler)
+    summary: A transaction-mode connection pooler mixed prepared statements between clients.
+    match:
+      - 'prepared statement "s\d+" already exists'
+      - 'prepared statement "[^"]+" does not exist'
+    example: |
+      PostgresError: prepared statement "s0" already exists
+    cause: PgBouncer or a provider pooler in transaction mode does not keep prepared statements per client.
+    fixes:
+      - title: Disable prepared statements for the pooled URL
+        steps:
+          - For Prisma, add pgbouncer=true to the pooled URL and use a direct URL for migrations
+          - For postgres.js, set prepare false
+          - Or use session mode for long-lived servers
+        limits: None.
+    tags: [postgres, pgbouncer, prepared-statement, prisma, supabase]
+
+  - slug: supabase-rls-violation
+    title: new row violates row-level security policy
+    summary: A Postgres row-level security policy blocked the insert or update.
+    match:
+      - 'new row violates row-level security policy'
+    example: |
+      {"code":"42501","details":null,"hint":null,"message":"new row violates row-level security policy for table \"profiles\""}
+    cause: RLS is on, and no policy allows this action for the current role (often anon or authenticated), or the policy's WITH CHECK fails.
+    avoid:
+      - tried: Using the service role key in the browser
+        why: It bypasses all security and leaks full access
+    fixes:
+      - title: Add a policy for the action
+        steps:
+          - Create an INSERT policy with a WITH CHECK clause, for example auth.uid() = user_id
+          - Make sure the request carries the user's session, and that user_id is set
+        limits: None.
+    tags: [supabase, postgres, rls, policy]
+
+  - slug: mysql-access-denied
+    title: MySQL Access denied for user
+    summary: MySQL rejected the user, password or host combination.
+    match:
+      - 'Access denied for user ''[^'']+''@''[^'']+'' \(using password: (YES|NO)\)'
+    example: |
+      Error: Access denied for user 'app'@'172.18.0.3' (using password: YES)
+        code: 'ER_ACCESS_DENIED_ERROR',
+        errno: 1045,
+    cause: Wrong password, the user exists only for another host (for example 'app'@'localhost' but you connect from Docker), or the password is not passed.
+    fixes:
+      - title: Check user, host and password
+        steps:
+          - SELECT user, host FROM mysql.user to see which hosts are allowed
+          - Create the user for the right host (for example '%') and grant privileges
+        limits: Prefer specific hosts over '%' in production.
+    tags: [mysql, auth, access-denied, 1045]
+
+  - slug: mysql-auth-mode-not-supported
+    title: Client does not support authentication protocol (MySQL 8)
+    summary: The client library cannot use MySQL 8's default password plugin.
+    match:
+      - 'ER_NOT_SUPPORTED_AUTH_MODE'
+      - 'Authentication plugin ''caching_sha2_password'' (cannot be loaded|is not supported)'
+    example: |
+      Error: ER_NOT_SUPPORTED_AUTH_MODE: Client does not support authentication protocol requested by server; consider upgrading MySQL client
+    cause: The old mysql npm package and some older clients do not support caching_sha2_password.
+    fixes:
+      - title: Use a modern client
+        steps:
+          - Switch from mysql to mysql2 (Node), or upgrade the client library
+        limits: None.
+    tags: [mysql, mysql8, auth, caching_sha2_password]
+
+  - slug: mysql-socket-connect
+    title: Can't connect to local MySQL server through socket
+    summary: The MySQL client could not reach the server via the Unix socket.
+    match:
+      - 'Can''t connect to local MySQL server through socket'
+    example: |
+      ERROR 2002 (HY000): Can't connect to local MySQL server through socket '/tmp/mysql.sock' (2)
+    cause: The server is not running, or it uses another socket path; in Docker, localhost uses the socket instead of TCP.
+    fixes:
+      - title: Start the server or use TCP
+        steps:
+          - Start MySQL (brew services start mysql, systemctl start mysql)
+          - Use 127.0.0.1 instead of localhost to force TCP, for example with Docker
+        limits: None.
+    tags: [mysql, socket, connection, 2002]
+
+  - slug: mysql-only-full-group-by
+    title: MySQL ONLY_FULL_GROUP_BY error
+    summary: A GROUP BY query selects columns that are neither grouped nor aggregated.
+    match:
+      - 'incompatible with sql_mode=only_full_group_by'
+    example: |
+      ERROR 1055 (42000): Expression #2 of SELECT list is not in GROUP BY clause and contains nonaggregated column 'shop.orders.status' which is not functionally dependent on columns in GROUP BY clause; this is incompatible with sql_mode=only_full_group_by
+    cause: Strict SQL mode, default since MySQL 5.7, requires each selected column to be grouped or aggregated.
+    fixes:
+      - title: Fix the query
+        steps:
+          - Add the column to GROUP BY, or wrap it in an aggregate, or ANY_VALUE() if any value is fine
+        limits: Turning the mode off makes results unpredictable.
+    tags: [mysql, group-by, sql_mode]
+
+  - slug: mysql-incorrect-string-value
+    title: MySQL Incorrect string value (emoji and utf8mb4)
+    summary: MySQL could not store characters like emoji in a utf8 (3-byte) column.
+    match:
+      - 'Incorrect string value: ''\\x[0-9A-F]'
+    example: |
+      ERROR 1366 (HY000): Incorrect string value: '\xF0\x9F\x98\x80' for column 'body' at row 1
+    cause: The table or connection uses utf8 (utf8mb3), which cannot store 4-byte characters.
+    fixes:
+      - title: Use utf8mb4
+        steps:
+          - ALTER TABLE ... CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci
+          - Set the connection charset to utf8mb4
+        limits: None.
+    tags: [mysql, utf8mb4, emoji, charset]
+
+  - slug: mysql-syntax-error
+    title: MySQL error in your SQL syntax
+    summary: MySQL could not parse the SQL near the quoted text.
+    match:
+      - 'You have an error in your SQL syntax; check the manual'
+    example: |
+      ERROR 1064 (42000): You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'order WHERE id = 3' at line 1
+    cause: A reserved word used as a name (order, group, key), PostgreSQL-only syntax, or string-built SQL with bad quoting.
+    fixes:
+      - title: Look at the text after near
+        steps:
+          - Quote reserved words with backticks
+          - Use parameter placeholders instead of string concatenation
+        limits: None.
+    tags: [mysql, syntax, sql, 1064]
+
+  - slug: redis-econnrefused
+    title: Redis connection refused on 6379
+    summary: The client could not reach Redis.
+    match:
+      - 'ECONNREFUSED (127\.0\.0\.1|::1|localhost):6379'
+      - 'Error 111 connecting to [\w.]+:6379'
+    example: |
+      [ioredis] Unhandled error event: Error: connect ECONNREFUSED 127.0.0.1:6379
+    cause: Redis is not running, or inside Docker the host should be the service name.
+    fixes:
+      - title: Start Redis and fix the host
+        steps:
+          - Start it (brew services start redis, docker run -p 6379:6379 redis)
+          - In Compose use the service name, for example redis://redis:6379
+        limits: None.
+    tags: [redis, connection, econnrefused, 6379]
+
+  - slug: redis-noauth
+    title: Redis NOAUTH Authentication required
+    summary: The Redis server has a password and the client did not send it.
+    match:
+      - 'NOAUTH Authentication required'
+      - 'WRONGPASS invalid username-password pair'
+    example: |
+      ReplyError: NOAUTH Authentication required.
+    cause: The URL lacks the password, or uses the wrong username for ACL users.
+    fixes:
+      - title: Put credentials in the URL
+        steps:
+          - Use redis://default:<password>@host:6379 (or rediss:// for TLS on managed services)
+        limits: None.
+    tags: [redis, auth, password]
+
+  - slug: redis-wrongtype
+    title: Redis WRONGTYPE Operation against a key holding the wrong kind of value
+    summary: A command for one data type ran on a key that holds another type.
+    match:
+      - 'WRONGTYPE Operation against a key holding the wrong kind of value'
+    example: |
+      ReplyError: WRONGTYPE Operation against a key holding the wrong kind of value
+    cause: The same key name is used for a string in one place and a hash or list in another.
+    fixes:
+      - title: Separate key names by type
+        steps:
+          - Check with TYPE <key>
+          - Use prefixes per feature, and delete the stale key if safe
+        limits: None.
+    tags: [redis, wrongtype, keys]
+
+  - slug: redis-misconf-rdb
+    title: Redis MISCONF unable to persist on disk
+    summary: Redis stopped accepting writes because saving its snapshot failed.
+    match:
+      - 'MISCONF Redis is configured to save RDB snapshots'
+    example: |
+      ReplyError: MISCONF Redis is configured to save RDB snapshots, but it's currently unable to persist to disk. Commands that may modify the data set are disabled.
+    cause: The disk is full, or Redis lacks write permission on its data folder.
+    fixes:
+      - title: Fix disk space or permissions
+        steps:
+          - Free disk space and check the dir setting is writable
+          - Check the Redis log for the exact failure
+        limits: None.
+    tags: [redis, rdb, disk, persistence]
+
+  - slug: mongo-server-selection
+    title: MongoServerSelectionError or mongoose buffering timed out
+    summary: The driver could not reach a usable MongoDB server.
+    match:
+      - 'MongooseServerSelectionError'
+      - 'MongoServerSelectionError'
+      - 'Operation `[\w.]+\(\)` buffering timed out after \d+ms'
+    example: |
+      MongooseServerSelectionError: connect ECONNREFUSED ::1:27017
+    cause: MongoDB is not running, localhost resolves to IPv6 (::1) while MongoDB listens on IPv4, or Atlas blocks the client IP.
+    fixes:
+      - title: Check address and access list
+        steps:
+          - Use 127.0.0.1 instead of localhost for local servers
+          - For Atlas, add your IP in Network Access
+          - Make sure mongoose.connect is awaited before queries run
+        limits: None.
+    tags: [mongodb, mongoose, connection, atlas]
+
+  - slug: mongo-duplicate-key
+    title: MongoDB E11000 duplicate key error
+    summary: An insert or update conflicts with a unique index.
+    match:
+      - 'E11000 duplicate key error collection'
+    example: |
+      MongoServerError: E11000 duplicate key error collection: shop.users index: email_1 dup key: { email: "sam@example.com" }
+    cause: The value exists, or an old unique index remains on a field you no longer use (common with null values).
+    fixes:
+      - title: Handle the conflict or drop the old index
+        steps:
+          - Check for an existing document first, or catch code 11000
+          - List indexes with db.users.getIndexes() and drop stale ones
+        limits: None.
+    tags: [mongodb, unique, index, duplicate]
+
+  - slug: mongo-auth-failed
+    title: MongoDB bad auth, authentication failed
+    summary: MongoDB rejected the credentials.
+    match:
+      - 'bad auth : [Aa]uthentication failed'
+      - 'MongoServerError: Authentication failed'
+    example: |
+      MongoServerError: bad auth : authentication failed
+    cause: Wrong password, special characters not URL-encoded, or the wrong authSource database.
+    fixes:
+      - title: Encode the password and check authSource
+        steps:
+          - URL-encode special characters in the password
+          - Add authSource=admin if the user was created in admin
+        limits: None.
+    tags: [mongodb, auth, password, atlas]
+
+  - slug: mongo-srv-dns
+    title: MongoDB querySrv ENOTFOUND or ECONNREFUSED
+    summary: The mongodb+srv connection string's DNS lookup failed.
+    match:
+      - 'querySrv (ENOTFOUND|ECONNREFUSED|ETIMEOUT) _mongodb\._tcp\.'
+    example: |
+      Error: querySrv ECONNREFUSED _mongodb._tcp.cluster0.abcde.mongodb.net
+    cause: The local DNS server does not answer SRV queries (some routers, VPNs and Node versions), or the cluster name is wrong.
+    fixes:
+      - title: Use another resolver or the standard string
+        steps:
+          - Switch DNS to a public resolver
+          - Or use the non-SRV connection string from Atlas (Drivers, older version option)
+        limits: None.
+    tags: [mongodb, atlas, dns, srv]
+
+  - slug: sqlite-database-locked
+    title: SQLite database is locked
+    summary: A write waited for another connection's lock and gave up.
+    match:
+      - 'database is locked'
+      - 'SQLITE_BUSY'
+    example: |
+      sqlite3.OperationalError: database is locked
+    cause: Another process or connection holds a write transaction (a long write, an open DB browser, a test runner with parallel workers).
+    fixes:
+      - title: Reduce contention
+        steps:
+          - Turn on WAL mode with PRAGMA journal_mode=WAL
+          - Set a busy timeout (for example timeout=30 in Python, PRAGMA busy_timeout)
+          - Keep transactions short and close other tools holding the file
+        limits: SQLite allows one writer at a time.
+    tags: [sqlite, locked, wal, concurrency]
+
+  - slug: sqlite-unable-to-open
+    title: SQLite unable to open database file
+    summary: SQLite could not create or open the file at the given path.
+    match:
+      - 'unable to open database file'
+      - 'SQLITE_CANTOPEN'
+    example: |
+      sqlite3.OperationalError: unable to open database file
+    cause: The folder does not exist, the path is relative to another working folder, or the process cannot write there (also needs write access to the folder for journal files).
+    fixes:
+      - title: Use an absolute path in a writable folder
+        steps:
+          - Create the folder first
+          - Build an absolute path from the project, and check permissions
+        limits: None.
+    tags: [sqlite, path, permission]
+
+  - slug: prisma-cant-reach-db
+    title: Prisma P1001 Can't reach database server
+    summary: Prisma could not connect to the database host and port.
+    match:
+      - 'P1001: Can''t reach database server at'
+      - 'Can''t reach database server'
+    example: |
+      Error: P1001: Can't reach database server at `localhost:5432`
+      Please make sure your database server is running at `localhost:5432`.
+    cause: The database is not running, the host is wrong for this environment (Docker service names, cloud host), or a firewall blocks it.
+    fixes:
+      - title: Check DATABASE_URL and the server
+        steps:
+          - Print the DATABASE_URL Prisma sees (it reads .env from the schema folder or project root)
+          - Start the database and test with psql or nc
+        limits: None.
+    tags: [prisma, database, connection, p1001]
+
+  - slug: prisma-unique-constraint
+    title: Prisma P2002 Unique constraint failed
+    summary: A Prisma create or update would duplicate a unique field.
+    match:
+      - 'Unique constraint failed on the (fields|constraint): '
+      - 'P2002'
+    example: |
+      PrismaClientKnownRequestError:
+      Invalid `prisma.user.create()` invocation:
+      Unique constraint failed on the fields: (`email`)
+    cause: The record already exists.
+    fixes:
+      - title: Upsert or handle P2002
+        steps:
+          - Use prisma.user.upsert, or catch error.code === "P2002" and return a clear message
+        limits: None.
+    tags: [prisma, unique, p2002]
+
+  - slug: prisma-record-not-found
+    title: Prisma P2025 record to update or delete not found
+    summary: update or delete matched no record.
+    match:
+      - 'P2025'
+      - 'An operation failed because it depends on one or more records that were required but not found'
+      - 'No record was found for an? (update|delete)'
+    example: |
+      PrismaClientKnownRequestError: An operation failed because it depends on one or more records that were required but not found. No record was found for an update.
+    cause: The id does not exist (already deleted, wrong tenant, wrong type).
+    fixes:
+      - title: Handle the missing record
+        steps:
+          - Catch code P2025 and return 404
+          - Use updateMany or deleteMany when zero matches is acceptable
+        limits: None.
+    tags: [prisma, not-found, p2025]
+
+  - slug: prisma-client-not-generated
+    title: Prisma Client did not initialize yet
+    summary: The generated Prisma Client is missing or stale.
+    match:
+      - '(?:@prisma/client|prisma client) did not initialize yet'
+      - 'Cannot find module ''\.prisma/client'
+    example: |
+      Error: @prisma/client did not initialize yet. Please run "prisma generate" and try to import it again.
+    cause: prisma generate did not run after install or schema changes (common in CI and deploys where postinstall scripts are skipped).
+    fixes:
+      - title: Generate the client in every environment
+        steps:
+          - Run npx prisma generate
+          - 'Add prisma generate to the build script, for example "build": "prisma generate && next build"'
+        limits: None.
+    tags: [prisma, generate, client, deploy]
+
+  - slug: prisma-binary-target
+    title: Prisma Query Engine not found for this platform
+    summary: The generated Prisma engine does not match the deployment's OS or OpenSSL.
+    match:
+      - 'Prisma Client could not locate the Query Engine for runtime'
+      - 'Query engine library for current platform "[^"]+" could not be found'
+    example: |
+      PrismaClientInitializationError: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+      This happened because Prisma Client was generated for "darwin-arm64", but the actual deployment required "debian-openssl-3.0.x".
+    cause: The client was generated on a Mac and deployed to Linux, or the engine was not copied into the final image.
+    fixes:
+      - title: Generate for the target platform
+        steps:
+          - Add the platform to binaryTargets in the generator block, for example ["native", "debian-openssl-3.0.x"]
+          - Or run prisma generate inside the build environment
+        limits: None.
+    tags: [prisma, engine, platform, docker, deploy]
+
+  - slug: prisma-migrate-drift
+    title: Prisma migrate detected drift or failed migrations
+    summary: The database schema does not match the migration history.
+    match:
+      - 'Drift detected: Your database schema is not in sync with your migration history'
+      - 'P3009'
+      - 'migrate found failed migrations in the target database'
+    example: |
+      Drift detected: Your database schema is not in sync with your migration history.
+      We need to reset the "public" schema at "localhost:5432"
+      Do you want to continue? All data will be lost.
+    cause: Someone changed the database by hand or with db push, or a migration failed partway.
+    avoid:
+      - tried: Accepting the reset on a shared or production database
+        why: Deletes all data
+    fixes:
+      - title: Reconcile the history
+        steps:
+          - In development with throwaway data, prisma migrate reset is fine
+          - For failed migrations elsewhere, fix the database by hand, then prisma migrate resolve --applied or --rolled-back
+          - Use prisma migrate deploy in production, never migrate dev
+        limits: prisma migrate reset deletes every row in the database, so use it only where the data does not matter.
+    tags: [prisma, migrate, drift, p3009]
+
+  - slug: prisma-schema-validation
+    title: Prisma schema validation error
+    summary: prisma generate or migrate found an error in schema.prisma.
+    match:
+      - 'error: Error validating (model|field|datasource)'
+      - 'Prisma schema validation - \(get-config wasm\)'
+      - 'P1012'
+    example: |
+      Error: Prisma schema validation - (get-config wasm)
+      Error code: P1012
+      error: Environment variable not found: DATABASE_URL.
+    cause: A missing environment variable, a relation without the opposite field, or a type that the database provider does not support.
+    fixes:
+      - title: Fix the reported line
+        steps:
+          - Set DATABASE_URL where Prisma looks (.env next to the schema or project root)
+          - Run npx prisma format, which adds missing back-relations and points at errors
+        limits: None.
+    tags: [prisma, schema, validation, p1012]
+
+  - slug: typeorm-no-metadata
+    title: TypeORM No metadata for entity was found
+    summary: TypeORM does not know an entity, because it is not listed in the data source.
+    match:
+      - 'No metadata for "[^"]+" was found'
+      - 'EntityMetadataNotFoundError'
+    example: |
+      EntityMetadataNotFoundError: No metadata for "User" was found.
+    cause: The entities glob points at .ts files while running compiled .js (or the reverse), or the entity is not in the list.
+    fixes:
+      - title: Register the entity
+        steps:
+          - List entity classes directly in entities, or fix the glob for the compiled output
+        limits: None.
+    tags: [typeorm, entity, metadata, glob]
+
+  - slug: drizzle-kit-env
+    title: drizzle-kit cannot find the database URL
+    summary: drizzle-kit ran without the environment variables the config reads.
+    match:
+      - 'Please provide required params for (Postgres|MySQL|SQLite) driver'
+    example: |
+      Error  Please provide required params for Postgres driver:
+          [x] url: undefined
+    cause: drizzle.config.ts reads process.env, but drizzle-kit does not load .env files by itself.
+    fixes:
+      - title: Load the env file in the config
+        steps:
+          - Add import 'dotenv/config' at the top of drizzle.config.ts (or node --env-file)
+        limits: None.
+    tags: [drizzle, env, config, database]
+
+  - slug: mysql-cannot-connect-tcp
+    title: Can't connect to MySQL server on a host (ERROR 2003)
+    summary: Nothing accepted the connection at that host and port.
+    match:
+      - 'ERROR 2003 \(HY000\): Can''t connect to (?:MySQL )?server on'
+      - '\(2003, ["'']Can''t connect to MySQL server on'
+    example: |
+      ERROR 2003 (HY000): Can't connect to MySQL server on '127.0.0.1:41306' (61)
+    cause: The server is not running, listens on another address or port, or runs in a container whose port is not published. The number at the end is the system error. 61 on macOS or 111 on Linux means the connection was refused; 60 or 110 means it timed out, often because of a firewall or a wrong host.
+    fixes:
+      - title: Start the server or connect to the right port
+        steps:
+          - Check that MySQL runs, for example with brew services list, systemctl status mysql or docker ps
+          - For Docker, publish the port (-p 3306:3306) and connect to 127.0.0.1 from the host, or to the service name from another container
+          - Check the host and port in the connection settings; MySQL listens on 3306 by default
+        limits: Error 1045 means the server answered and rejected the login, which is a different problem.
+    tags: [mysql, connection, 2003, port]

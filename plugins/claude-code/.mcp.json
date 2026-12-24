@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "tree": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/bin/tree-of-knowledge", "mcp", "serve"]
+    }
+  }
+}

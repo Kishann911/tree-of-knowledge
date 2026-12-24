@@ -1,0 +1,671 @@
+namespace: rt/systems-languages
+area: Other languages
+cards:
+  - slug: go-undefined
+    title: Go undefined name
+    summary: Go code refers to a name that is not declared in scope.
+    match:
+      - '\.go:\d+:\d+: undefined: \w+'
+    example: |
+      ./main.go:12:9: undefined: parseConfig
+    cause: A typo, a lower-case (unexported) name from another package, a file left out of go run, or a build tag excludes the file.
+    fixes:
+      - title: Build the whole package
+        steps:
+          - Run go run . (not go run main.go) so all files in the package compile
+          - Capitalize names that other packages use, and check build tags
+        limits: None.
+    tags: [go, compile, undefined, exported]
+
+  - slug: go-index-out-of-range
+    title: Go panic index out of range
+    summary: A slice or array was read past its length.
+    match:
+      - 'panic: runtime error: index out of range \[-?\d+\] with length \d+'
+    example: |
+      panic: runtime error: index out of range [3] with length 3
+      goroutine 1 [running]:
+      main.main()
+              /app/main.go:9 +0x1d
+    cause: An off-by-one loop, or code assumes input (args, split results) has more items than it does.
+    fixes:
+      - title: Check lengths before indexing
+        steps:
+          - Check len(x) before x[i], especially for os.Args and strings.Split results
+        limits: None.
+    tags: [go, panic, slice, index]
+
+  - slug: go-cannot-use-as-type
+    title: Go cannot use value as type
+    summary: A value of one type was passed where another type is needed.
+    match:
+      - 'cannot use [^ ]+ \((variable|constant|value) of type [^)]+\) as [^ ]+ value in'
+    example: |
+      ./main.go:14:15: cannot use port (variable of type int) as string value in argument to http.ListenAndServe
+    cause: Go never converts types implicitly.
+    fixes:
+      - title: Convert explicitly
+        steps:
+          - Use strconv.Itoa or fmt.Sprintf for numbers to strings, and T(x) for compatible numeric types
+          - For interfaces, check the method set (pointer vs value receiver)
+        limits: None.
+    tags: [go, types, conversion]
+
+  - slug: go-import-cycle
+    title: Go import cycle not allowed
+    summary: Two Go packages import each other.
+    match:
+      - 'import cycle not allowed'
+    example: |
+      package example.com/app/users
+              imports example.com/app/orders
+              imports example.com/app/users: import cycle not allowed
+    cause: Packages depend on each other directly or through others.
+    fixes:
+      - title: Break the cycle
+        steps:
+          - Move shared types to a third package, or define an interface in the consumer
+        limits: None.
+    tags: [go, imports, packages, cycle]
+
+  - slug: go-found-multiple-packages
+    title: Go found packages main and another in the same folder
+    summary: Files in one folder declare different package names.
+    match:
+      - 'found packages \w+ \([\w.]+\) and \w+ \([\w.]+\) in'
+    example: |
+      found packages main (main.go) and utils (utils.go) in /app
+    cause: Each folder is one package; all files must share the package name (except _test packages).
+    fixes:
+      - title: One package per folder
+        steps:
+          - Move utils.go to its own folder, or change its package line to main
+        limits: None.
+    tags: [go, packages, layout]
+
+  - slug: go-cgo-gcc-not-found
+    title: cgo C compiler gcc not found
+    summary: A Go package that uses cgo needs a C compiler.
+    match:
+      - 'cgo: C compiler "[\w-]+" not found(: exec: "[\w-]+": executable file not found in \$PATH)?'
+    example: |
+      # runtime/cgo
+      cgo: C compiler "gcc" not found: exec: "gcc": executable file not found in $PATH
+    cause: Packages like go-sqlite3 use C; minimal images and Windows lack gcc.
+    fixes:
+      - title: Install a compiler or avoid cgo
+        steps:
+          - Install build-essential (Debian), build-base (Alpine), or Xcode command line tools
+          - Or use a pure Go alternative (modernc.org/sqlite) and build with CGO_ENABLED=0
+        limits: None.
+    tags: [go, cgo, gcc, sqlite]
+
+  - slug: go-mod-tidy-needed
+    title: Go updates to go.mod needed, run go mod tidy
+    summary: go.mod does not list everything the code imports.
+    match:
+      - 'updates to go\.mod needed; to update it:'
+      - 'go: [\w./-]+: missing go\.sum entry'
+    example: |
+      go: updates to go.mod needed; to update it:
+              go mod tidy
+    cause: New imports were added, or go.mod was edited by hand.
+    fixes:
+      - title: Tidy
+        steps:
+          - go mod tidy, then commit go.mod and go.sum
+        limits: None.
+    tags: [go, modules, go-mod-tidy]
+
+  - slug: go-closed-channel
+    title: Go panic send on closed channel or close of closed channel
+    summary: A goroutine used a channel after it was closed.
+    match:
+      - 'panic: (send on closed channel|close of closed channel|close of nil channel)'
+    example: |
+      panic: send on closed channel
+      goroutine 7 [running]:
+    cause: The receiver closed the channel, or several goroutines close it.
+    fixes:
+      - title: Only the sender closes, once
+        steps:
+          - Let the single sender close the channel, and use sync.WaitGroup to close after all senders finish
+          - Use sync.Once if several paths may close
+        limits: None.
+    tags: [go, channels, concurrency, panic]
+
+  - slug: go-data-race
+    title: Go WARNING DATA RACE
+    summary: The race detector found two goroutines touching the same memory without synchronization.
+    match:
+      - 'WARNING: DATA RACE'
+    example: |
+      ==================
+      WARNING: DATA RACE
+      Write at 0x00c0000b4010 by goroutine 8:
+        main.worker()
+            /app/main.go:15 +0x44
+    cause: Shared variables are read and written from goroutines without a mutex or channel.
+    fixes:
+      - title: Synchronize access
+        steps:
+          - Protect the value with sync.Mutex, use sync/atomic, or pass data through channels
+          - Keep running tests with go test -race
+        limits: None.
+    tags: [go, race, concurrency, mutex]
+
+  - slug: go-nil-map-assignment
+    title: Go panic assignment to entry in nil map
+    summary: Code wrote to a map that was declared but never made.
+    match:
+      - 'panic: assignment to entry in nil map'
+    example: |
+      panic: assignment to entry in nil map
+    cause: var m map[string]int creates a nil map; struct fields of map type are nil too.
+    fixes:
+      - title: Make the map first
+        steps:
+          - m := make(map[string]int), or initialize map fields in a constructor
+        limits: None.
+    tags: [go, map, nil, panic]
+
+  - slug: go-private-module-410
+    title: Go private module verifying 410 Gone
+    summary: go get asked the public checksum database about a private module.
+    match:
+      - 'reading https://sum\.golang\.org/lookup/[^:]+: 410 Gone'
+    example: |
+      go: github.com/acme/internal-lib@v1.2.0: verifying module: github.com/acme/internal-lib@v1.2.0: reading https://sum.golang.org/lookup/github.com/acme/internal-lib@v1.2.0: 410 Gone
+    cause: Private modules are not in the public proxy or checksum database.
+    fixes:
+      - title: Mark the modules as private
+        steps:
+          - go env -w GOPRIVATE=github.com/acme/*
+          - Make git able to clone them (SSH or a token in ~/.netrc)
+        limits: None.
+    tags: [go, modules, goprivate, private-repo]
+
+  - slug: rust-borrow-immutable-as-mutable
+    title: Rust cannot borrow as mutable, not declared as mutable (E0596)
+    summary: Code changes a variable that was not declared with mut.
+    match:
+      - 'cannot borrow `[^`]+` as mutable, as it is not declared as mutable'
+    example: |
+      error[E0596]: cannot borrow `items` as mutable, as it is not declared as mutable
+       --> src/main.rs:3:5
+    cause: Rust variables are immutable by default.
+    fixes:
+      - title: Add mut where it is changed
+        steps:
+          - Declare let mut items, or take &mut self or a mut parameter
+        limits: None.
+    tags: [rust, borrow-checker, mut, e0596]
+
+  - slug: rust-missing-lifetime
+    title: Rust missing lifetime specifier (E0106)
+    summary: A function returns or stores a reference without saying how long it lives.
+    match:
+      - 'error\[E0106\]: missing lifetime specifier'
+    example: |
+      error[E0106]: missing lifetime specifier
+       --> src/lib.rs:1:33
+        |
+      1 | fn longest(a: &str, b: &str) -> &str {
+        |                                 ^ expected named lifetime parameter
+    cause: With more than one input reference, Rust cannot guess which one the output borrows from.
+    fixes:
+      - title: Name the lifetime or return an owned value
+        steps:
+          - Add fn longest<'a>(a &'a str, b &'a str) -> &'a str
+          - For structs, prefer owned types (String) unless borrowing is needed
+        limits: None.
+    tags: [rust, lifetimes, references, e0106]
+
+  - slug: rust-does-not-live-long-enough
+    title: Rust value does not live long enough (E0597)
+    summary: A reference outlives the value it points to.
+    match:
+      - '`[^`]+` does not live long enough'
+    example: |
+      error[E0597]: `name` does not live long enough
+       --> src/main.rs:6:13
+    cause: The value is dropped at the end of a block while a reference to it is still used.
+    fixes:
+      - title: Keep the value alive or own it
+        steps:
+          - Move the value to an outer scope, or store an owned copy (clone or String)
+        limits: None.
+    tags: [rust, lifetimes, borrow-checker, e0597]
+
+  - slug: rust-trait-bound-not-satisfied
+    title: Rust the trait bound is not satisfied (E0277)
+    summary: A type does not implement a trait that the code needs.
+    match:
+      - 'the trait bound `[^`]+` is not satisfied'
+    example: |
+      error[E0277]: the trait bound `User: Serialize` is not satisfied
+    cause: A derive is missing, a feature flag of a crate is off (serde derive), or two versions of the trait's crate are in the tree.
+    fixes:
+      - title: Implement or derive the trait
+        steps:
+          - Add #[derive(Serialize)] and enable the crate feature (serde with features ["derive"])
+          - Check cargo tree -d for duplicate crate versions
+        limits: None.
+    tags: [rust, traits, serde, e0277]
+
+  - slug: rust-cannot-find-in-scope
+    title: Rust cannot find value or type in this scope (E0425, E0412)
+    summary: A name is not declared or not imported.
+    match:
+      - 'cannot find (value|type|function|macro) `[^`]+` in this scope'
+    example: |
+      error[E0425]: cannot find value `config` in this scope
+       --> src/main.rs:8:13
+    cause: A typo, a missing use statement, or a variable declared in another block.
+    fixes:
+      - title: Import or declare it
+        steps:
+          - Add the use line the compiler suggests, or declare the variable in this scope
+        limits: None.
+    tags: [rust, scope, imports, e0425]
+
+  - slug: rust-no-method-named
+    title: Rust no method named found (E0599)
+    summary: A method does not exist for that type, or its trait is not in scope.
+    match:
+      - 'no method named `\w+` found for'
+    example: |
+      error[E0599]: no method named `read_to_string` found for struct `File` in the current scope
+    cause: The method belongs to a trait that must be imported (std::io::Read here), or the type is different than expected.
+    fixes:
+      - title: Bring the trait into scope
+        steps:
+          - Add the use line from the compiler's help, for example use std::io::Read
+        limits: None.
+    tags: [rust, traits, methods, e0599]
+
+  - slug: rust-question-mark-in-main
+    title: Rust the ? operator can only be used in a function that returns Result
+    summary: The question mark operator was used in a function that returns ().
+    match:
+      - 'the `\?` operator can only be used in (a function|an async block|a closure) that returns `Result` or `Option`'
+    example: |
+      error[E0277]: the `?` operator can only be used in a function that returns `Result` or `Option` (or another type that implements `FromResidual`)
+    cause: main and other functions return () unless declared otherwise.
+    fixes:
+      - title: Return a Result
+        steps:
+          - Write fn main() -> Result<(), Box<dyn std::error::Error>> and end with Ok(()), or use anyhow::Result
+        limits: None.
+    tags: [rust, error-handling, result]
+
+  - slug: rust-no-tokio-runtime
+    title: Rust there is no reactor running, needs a Tokio runtime
+    summary: Async code ran outside a Tokio runtime.
+    match:
+      - 'there is no reactor running, must be called from the context of a Tokio 1\.x runtime'
+    example: |
+      thread 'main' panicked at src/main.rs:5:5:
+      there is no reactor running, must be called from the context of a Tokio 1.x runtime
+    cause: main is not marked with #[tokio::main], a library uses a different runtime, or a Tokio feature is missing.
+    fixes:
+      - title: Run inside Tokio
+        steps:
+          - Add #[tokio::main] on async fn main, and tokio with features ["full"] (or the ones you need)
+        limits: None.
+    tags: [rust, tokio, async, runtime]
+
+  - slug: rust-async-main-not-allowed
+    title: Rust main function is not allowed to be async (E0752)
+    summary: fn main was declared async without a runtime attribute.
+    match:
+      - '`main` function is not allowed to be `async`'
+    example: |
+      error[E0752]: `main` function is not allowed to be `async`
+    cause: Rust has no built-in async runtime.
+    fixes:
+      - title: Add a runtime
+        steps:
+          - Add #[tokio::main] (or async-std's) above async fn main
+        limits: None.
+    tags: [rust, async, tokio, e0752]
+
+  - slug: rust-edition-feature-required
+    title: Cargo feature edition2024 is required
+    summary: A crate uses a newer Rust edition than this Cargo supports.
+    match:
+      - 'feature `edition20\d\d` is required'
+      - 'lock file version \d+ requires `-Znext-lockfile-bump`'
+    example: |
+      error: failed to parse manifest at `/home/me/.cargo/registry/src/index.crates.io-6f17d22bba15001f/some-crate-1.0.0/Cargo.toml`
+      Caused by:
+        feature `edition2024` is required
+    cause: The toolchain is older than the dependency needs.
+    fixes:
+      - title: Update Rust
+        steps:
+          - rustup update stable, or pin an older dependency version
+          - Check for a rust-toolchain.toml that pins an old version
+        limits: None.
+    tags: [rust, cargo, edition, rustup]
+
+  - slug: rustup-no-default-toolchain
+    title: rustup could not choose a version, no default is configured
+    summary: rustup is installed but has no default toolchain.
+    match:
+      - 'rustup could not choose a version of \w+ to run'
+    example: |
+      error: rustup could not choose a version of cargo to run, because one wasn't specified explicitly, and no default is configured.
+      help: run 'rustup default stable' to download the latest stable release of Rust and set it as your default toolchain.
+    cause: The install skipped the default toolchain.
+    fixes:
+      - title: Set a default
+        steps:
+          - rustup default stable
+        limits: None.
+    tags: [rust, rustup, toolchain]
+
+  - slug: rust-overflow-panic
+    title: Rust panicked, attempt to add with overflow
+    summary: An integer operation overflowed in a debug build.
+    match:
+      - 'attempt to (add|subtract|multiply|negate|shift left|shift right) with overflow'
+    example: |
+      thread 'main' panicked at src/main.rs:4:13:
+      attempt to subtract with overflow
+    cause: An unsigned value went below zero, or a value exceeded the type's range.
+    fixes:
+      - title: Use checked or wider math
+        steps:
+          - Use checked_sub, saturating_sub or a wider type, and validate input
+        limits: Release builds wrap silently instead of panicking.
+    tags: [rust, integers, overflow, panic]
+
+  - slug: rust-index-out-of-bounds
+    title: Rust index out of bounds
+    summary: A Vec or slice was indexed past its length.
+    match:
+      - 'index out of bounds: the len is \d+ but the index is \d+'
+    example: |
+      thread 'main' panicked at src/main.rs:3:20:
+      index out of bounds: the len is 3 but the index is 3
+    cause: An off-by-one loop, or input shorter than expected.
+    fixes:
+      - title: Use get or iterators
+        steps:
+          - Use v.get(i), which returns Option, or iterate instead of indexing
+        limits: None.
+    tags: [rust, vec, index, panic]
+
+  - slug: rust-future-not-send
+    title: Rust future cannot be sent between threads safely
+    summary: A spawned async task holds a value that is not Send across an await.
+    match:
+      - 'future cannot be sent between threads safely'
+    example: |
+      error: future cannot be sent between threads safely
+         --> src/main.rs:10:18
+          |
+      10  |     tokio::spawn(async move {
+          |                  ^^^^^^^^^^ future created by async block is not `Send`
+    cause: An Rc, RefCell or std MutexGuard is alive across an .await.
+    fixes:
+      - title: Do not hold non-Send values across await
+        steps:
+          - Drop the guard before awaiting (put it in its own block), or use Arc and tokio::sync::Mutex
+        limits: None.
+    tags: [rust, tokio, async, send]
+
+  - slug: c-undefined-reference
+    title: Linker undefined reference
+    summary: The linker could not find the code for a function that was declared.
+    match:
+      - 'undefined reference to `[^'']+'''
+    example: |
+      /usr/bin/ld: /tmp/ccA1b2C3.o: in function `main':
+      main.c:(.text+0x15): undefined reference to `sqrt'
+      collect2: error: ld returned 1 exit status
+    cause: A library is not linked (-lm, -lpthread), a source file is missing from the build, or C++ name mangling differs (missing extern "C").
+    fixes:
+      - title: Link the library or source
+        steps:
+          - Add the library after the sources, for example gcc main.c -lm
+          - Add the missing .c or .cpp file to the build, and use extern "C" for C headers in C++
+        limits: None.
+    tags: [c, cpp, linker, ld]
+
+  - slug: c-undefined-symbols-macos
+    title: Undefined symbols for architecture arm64
+    summary: The macOS linker could not find symbols for this architecture.
+    match:
+      - 'Undefined symbols for architecture (arm64|x86_64)'
+    example: |
+      Undefined symbols for architecture arm64:
+        "_png_create_read_struct", referenced from:
+            _load_image in image.o
+      ld: symbol(s) not found for architecture arm64
+    cause: The library is missing, not linked, or built only for the other architecture.
+    fixes:
+      - title: Link a library for this architecture
+        steps:
+          - Install it with Homebrew (arm64 lives in /opt/homebrew) and add -L and -l flags
+          - Check with lipo -info or file on the library
+        limits: None.
+    tags: [macos, linker, arm64, apple-silicon]
+
+  - slug: c-header-not-found
+    title: C or C++ fatal error header file not found
+    summary: The compiler cannot find an included header.
+    match:
+      - 'fatal error: ''?[\w/.+-]+\.h(pp)?''?(: No such file or directory| file not found)'
+    example: |
+      src/db.c:1:10: fatal error: 'sqlite3.h' file not found
+      #include <sqlite3.h>
+               ^~~~~~~~~~~
+    cause: The development package is not installed, or its include path is not passed to the compiler.
+    fixes:
+      - title: Install the headers and add the path
+        steps:
+          - Install the -dev or -devel package (libsqlite3-dev), or brew install the library
+          - Add -I with the include folder (pkg-config --cflags helps)
+        limits: None.
+    tags: [c, cpp, headers, include]
+
+  - slug: c-segfault
+    title: Segmentation fault (core dumped)
+    summary: A native program read or wrote memory it does not own.
+    match:
+      - 'Segmentation fault( \(core dumped\))?'
+    example: |
+      Segmentation fault (core dumped)
+    cause: A null or freed pointer, a buffer overrun, deep recursion, or a native extension built for another version.
+    fixes:
+      - title: Find the faulting line
+        steps:
+          - Build with -g -fsanitize=address and run again, or use gdb or lldb with bt
+          - For Python or Node native modules, reinstall them for the current version
+        limits: None.
+    tags: [c, cpp, segfault, memory]
+
+  - slug: cpp-multiple-definition
+    title: Linker multiple definition of a symbol
+    summary: The same function or variable is defined in more than one object file.
+    match:
+      - 'multiple definition of `[^'']+'''
+    example: |
+      /usr/bin/ld: utils.o: in function `helper()':
+      utils.cpp:(.text+0x0): multiple definition of `helper()'; main.o:main.cpp:(.text+0x0): first defined here
+    cause: A function or global is defined in a header included by several files.
+    fixes:
+      - title: Declare in headers, define once
+        steps:
+          - Put only declarations in headers, or mark header definitions inline (and globals extern)
+        limits: None.
+    tags: [cpp, c, linker, headers]
+
+  - slug: cmake-package-config-not-found
+    title: CMake could not find a package configuration file
+    summary: find_package could not locate a library.
+    match:
+      - 'Could not find a package configuration file provided by "\w+"'
+    example: |
+      CMake Error at CMakeLists.txt:8 (find_package):
+        By not providing "FindOpenCV.cmake" in CMAKE_MODULE_PATH this project has
+        asked CMake to find a package configuration file provided by "OpenCV", but
+        CMake did not find one.
+        Could not find a package configuration file provided by "OpenCV" with any
+        of the following names:
+    cause: The library is not installed, or installed where CMake does not look.
+    fixes:
+      - title: Install it and point CMake at it
+        steps:
+          - Install the dev package, or pass -DCMAKE_PREFIX_PATH=/path/to/install (for Homebrew, $(brew --prefix))
+          - Or use a package manager such as vcpkg with its toolchain file
+        limits: None.
+    tags: [cmake, find_package, cpp]
+
+  - slug: cmake-no-compiler
+    title: No CMAKE_CXX_COMPILER could be found
+    summary: CMake found no C or C++ compiler.
+    match:
+      - 'No CMAKE_(C|CXX)_COMPILER could be found'
+    example: |
+      CMake Error at CMakeLists.txt:2 (project):
+        No CMAKE_CXX_COMPILER could be found.
+    cause: No compiler is installed, or the CMake cache points to a removed one.
+    fixes:
+      - title: Install a compiler and clear the cache
+        steps:
+          - Install build-essential, Xcode command line tools, or Visual Studio Build Tools
+          - Delete the build folder (CMakeCache.txt) and configure again
+        limits: None.
+    tags: [cmake, compiler, gcc, clang]
+
+  - slug: cmake-compat-removed
+    title: Compatibility with CMake < 3.5 has been removed
+    summary: CMake 4 rejects projects that ask for very old policy versions.
+    match:
+      - 'Compatibility with CMake < 3\.\d+ has been removed from CMake'
+    example: |
+      CMake Error at CMakeLists.txt:1 (cmake_minimum_required):
+        Compatibility with CMake < 3.5 has been removed from CMake.
+    cause: cmake_minimum_required asks for an old version, often in a vendored dependency.
+    fixes:
+      - title: Raise the minimum or set the policy floor
+        steps:
+          - Change cmake_minimum_required to VERSION 3.10 or newer
+          - For third-party code, configure with -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+        limits: None.
+    tags: [cmake, cmake4, policy]
+
+  - slug: make-missing-separator
+    title: Makefile missing separator
+    summary: make found a recipe line indented with spaces instead of a tab.
+    match:
+      - 'Makefile:\d+: \*\*\* missing separator\.\s+Stop\.'
+    example: |
+      Makefile:3: *** missing separator.  Stop.
+    cause: Recipe lines must start with a tab character.
+    fixes:
+      - title: Use tabs in recipes
+        steps:
+          - Replace the leading spaces with a tab (set the editor to keep tabs in Makefiles)
+        limits: None.
+    tags: [make, makefile, tabs]
+
+  - slug: make-no-rule-to-make-target
+    title: make No rule to make target
+    summary: make cannot find a file or rule that a target depends on.
+    match:
+      - 'No rule to make target [`''][^''`]+'''
+    example: |
+      make: *** No rule to make target 'src/utils.o', needed by 'app'.  Stop.
+    cause: A source file was renamed or deleted, a path is wrong, or make runs in the wrong folder.
+    fixes:
+      - title: Fix the path or regenerate
+        steps:
+          - Check the file exists, and run make from the folder with the Makefile
+          - Re-run the configure or CMake step if the Makefile is generated
+        limits: None.
+    tags: [make, makefile, build]
+
+  - slug: shared-library-not-found
+    title: error while loading shared libraries
+    summary: A program or Python module cannot find a .so library at run time.
+    fallback: true
+    match:
+      - 'error while loading shared libraries: [\w.+-]+: cannot open shared object file'
+      - '[\w.+-]+\.so[\w.]*: cannot open shared object file: No such file or directory'
+    example: |
+      ./app: error while loading shared libraries: libssl.so.1.1: cannot open shared object file: No such file or directory
+    cause: The library is not installed, as in slim Docker images, is another major version (another .so number), or is in a folder not on the loader path.
+    fixes:
+      - title: Install it or add the path
+        steps:
+          - Find the package that provides it, for example apt-file search libssl.so.1.1 on Debian and Ubuntu or dnf provides '*/libssl.so.1.1' on Fedora, and install it, or rebuild against the installed version
+          - In a Dockerfile, install it in the image with apt-get install -y --no-install-recommends <package>
+          - For custom folders, add them to /etc/ld.so.conf.d and run ldconfig, or set LD_LIBRARY_PATH for that program
+        limits: Package names differ between distributions and versions.
+    tags: [linux, shared-library, ldconfig, docker]
+
+  - slug: glibc-version-not-found
+    title: version GLIBC not found
+    summary: A binary was built against a newer glibc than this system has.
+    match:
+      - 'version `GLIBC_[\d.]+'' not found'
+    example: |
+      ./app: /lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.34' not found (required by ./app)
+    cause: It was compiled on a newer distribution (or a newer Docker base image) than where it runs; Alpine uses musl instead.
+    fixes:
+      - title: Build on the oldest target
+        steps:
+          - Build in an image as old as the target system, or upgrade the target
+          - Use static builds (musl) for portable binaries
+        limits: None.
+    tags: [linux, glibc, binary, docker]
+
+  - slug: swift-unwrap-nil
+    title: Swift unexpectedly found nil while unwrapping an Optional
+    summary: A force unwrap (!) hit a nil value.
+    match:
+      - 'Fatal error: Unexpectedly found nil while (implicitly )?unwrapping an Optional value'
+    example: |
+      Fatal error: Unexpectedly found nil while unwrapping an Optional value
+    cause: An outlet is not connected, a lookup failed, or data is missing.
+    fixes:
+      - title: Unwrap safely
+        steps:
+          - Use if let or guard let, or ?? with a default
+          - Check storyboard outlets are connected
+        limits: None.
+    tags: [swift, optional, ios, xcode]
+
+  - slug: swift-cannot-find-in-scope
+    title: Swift cannot find in scope
+    summary: Swift code refers to a name the compiler cannot see.
+    match:
+      - 'error: cannot find ''\w+'' in scope'
+    example: |
+      ContentView.swift:12:9: error: cannot find 'Profile' in scope
+    cause: A missing import, the file is not in the target, or the name is misspelled.
+    fixes:
+      - title: Add the file to the target or import the module
+        steps:
+          - Check the file's Target Membership in Xcode, and add the import
+        limits: None.
+    tags: [swift, xcode, compile]
+
+  - slug: spm-dependencies-not-resolved
+    title: Swift Package Manager dependencies could not be resolved
+    summary: SPM could not find versions of packages that work together.
+    match:
+      - 'Dependencies could not be resolved because'
+    example: |
+      error: Dependencies could not be resolved because root depends on 'swift-nio' 2.40.0..<3.0.0 and 'grpc-swift' depends on 'swift-nio' 2.65.0..<3.0.0.
+    cause: Version ranges conflict, or a package needs a newer tools version.
+    fixes:
+      - title: Widen ranges and reset caches
+        steps:
+          - Relax the version ranges in Package.swift, then File, Packages, Reset Package Caches
+        limits: None.
+    tags: [swift, spm, dependencies, xcode]

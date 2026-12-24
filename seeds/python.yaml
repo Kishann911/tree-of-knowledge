@@ -1,0 +1,988 @@
+namespace: rt/python
+area: Python and data
+cards:
+  - slug: py-module-not-found
+    fallback: true
+    title: Python ModuleNotFoundError No module named
+    summary: Python cannot import a module, usually because it is installed in a different environment than the one running.
+    match:
+      - 'ModuleNotFoundError: No module named'
+    example: |
+      Traceback (most recent call last):
+        File "/app/main.py", line 1, in <module>
+          import requests
+      ModuleNotFoundError: No module named 'requests'
+    cause: The package is not installed in the active interpreter. Common reasons are a virtual environment that is not activated, pip belonging to another Python, a different import name than the package name (cv2 is opencv-python, PIL is pillow, yaml is pyyaml), or running from the wrong folder for local modules.
+    avoid:
+      - tried: sudo pip install
+        why: Writes into the system Python and can break OS tools
+    fixes:
+      - title: Install into the interpreter that runs the code
+        steps:
+          - Check which Python runs with python -c "import sys; print(sys.executable)"
+          - Install with that interpreter, python -m pip install <package>
+          - Activate the project's venv first (source .venv/bin/activate), or use uv run / poetry run
+        limits: None.
+      - title: Check the import name and local paths
+        steps:
+          - Look up the install name for the import (for example pip install pillow for PIL)
+          - For your own package, run from the project root with python -m package.module
+        limits: None.
+    tags: [python, modulenotfounderror, import, venv, pip]
+
+  - slug: py-relative-import-no-parent
+    title: Attempted relative import with no known parent package
+    summary: A file with relative imports was run directly as a script.
+    match:
+      - 'attempted relative import with no known parent package'
+      - 'attempted relative import beyond top-level package'
+    example: |
+      Traceback (most recent call last):
+        File "/app/src/app/main.py", line 1, in <module>
+          from .config import settings
+      ImportError: attempted relative import with no known parent package
+    cause: Running python path/to/file.py makes that file a top-level script, so from .x imports have no package to be relative to.
+    fixes:
+      - title: Run it as a module
+        steps:
+          - From the folder above the package, run python -m app.main
+          - Make sure the package folders are importable (have __init__.py, or use a src layout installed with pip install -e .)
+        limits: None.
+    tags: [python, import, relative, package]
+
+  - slug: py-circular-import
+    title: Cannot import name from partially initialized module (circular import)
+    summary: Two modules import each other, so one is used before it finished loading.
+    match:
+      - 'cannot import name ''[^'']+'' from partially initialized module'
+      - 'partially initialized module ''[^'']+'' has no attribute'
+      # Python 3.13 and later name the file instead.
+      - 'cannot import name ''[^'']+'' from ''[^'']+'' \(consider renaming'
+    examples:
+      - |
+        ImportError: cannot import name 'User' from partially initialized module 'app.models' (most likely due to a circular import) (/app/app/models.py)
+      - |
+        Traceback (most recent call last):
+          File "/home/dev/app/a.py", line 1, in <module>
+            from b import y
+          File "/home/dev/app/b.py", line 1, in <module>
+            from a import x
+          File "/home/dev/app/a.py", line 1, in <module>
+            from b import y
+        ImportError: cannot import name 'y' from 'b' (consider renaming '/home/dev/app/b.py' if it has the same name as a library you intended to import)
+    cause: Module A imports B at the top, and B imports A back. A file named like a standard module (email.py, random.py) causes the same message.
+    fixes:
+      - title: Break the cycle
+        steps:
+          - Move the shared code to a third module that both import
+          - Or import inside the function that needs it, or import the module instead of the name
+          - For type hints only, use if TYPE_CHECKING imports
+        limits: None.
+      - title: Rename files that shadow standard modules
+        steps:
+          - Rename local files like random.py or email.py and delete leftover .pyc files
+        limits: None.
+    tags: [python, circular, import, importerror]
+
+  - slug: py-cannot-import-name
+    fallback: true
+    title: ImportError cannot import name
+    summary: A module exists but does not have the name being imported, often after a library upgrade.
+    match:
+      - 'ImportError: cannot import name ''[^'']+'' from ''[^'']+'''
+    example: |
+      ImportError: cannot import name 'url_quote' from 'werkzeug.urls' (/app/.venv/lib/python3.12/site-packages/werkzeug/urls.py)
+    cause: The installed version removed or moved the name, a dependency needs an older version of the library, or the name is misspelled.
+    fixes:
+      - title: Match the library version
+        steps:
+          - Check the installed version with pip show <package>
+          - Read the changelog for the removal, then update the import or pin a compatible version
+          - If another package depends on the old API, upgrade that package too
+        limits: None.
+    tags: [python, importerror, version, upgrade]
+
+  - slug: py-indentation-error
+    title: IndentationError or TabError
+    summary: Python found indentation it cannot parse.
+    match:
+      - 'IndentationError: (unexpected indent|expected an indented block|unindent does not match any outer indentation level)'
+      - 'TabError: inconsistent use of tabs and spaces in indentation'
+    example: |2
+        File "/app/app.py", line 12
+          return result
+      IndentationError: unindent does not match any outer indentation level
+    cause: Tabs and spaces are mixed, a block is empty, or a line is indented one space off.
+    fixes:
+      - title: Use four spaces consistently
+        steps:
+          - Convert tabs to spaces in the editor
+          - Put pass in blocks that are intentionally empty
+          - Run a formatter such as ruff format or black
+        limits: None.
+    tags: [python, indentation, tabs, syntax]
+
+  - slug: py2-print-syntax
+    title: Missing parentheses in call to print (Python 2 code)
+    summary: Python 3 is running code written for Python 2.
+    match:
+      - 'Missing parentheses in call to ''(print|exec)'''
+    example: |2
+        File "/app/legacy.py", line 3
+          print "starting"
+          ^^^^^^^^^^^^^^^^
+      SyntaxError: Missing parentheses in call to 'print'. Did you mean print(...)?
+    cause: print is a function in Python 3. The script or package is old Python 2 code.
+    fixes:
+      - title: Port the code or use a maintained package
+        steps:
+          - Change print x to print(x); tools like pyupgrade help with larger files
+          - If it is a dependency, upgrade to a Python 3 release or replace it
+        limits: None.
+    tags: [python, python2, print, syntax]
+
+  - slug: py-nonetype-attribute
+    title: NoneType object has no attribute or is not subscriptable
+    summary: Code used a value that is None as if it were an object, list or dict.
+    match:
+      - '''NoneType'' object (has no attribute|is not subscriptable|is not iterable|is not callable)'
+    example: |
+      AttributeError: 'NoneType' object has no attribute 'group'
+    cause: A function returned None (re.match with no match, dict.get on a missing key, a function without a return), or an in-place method like list.sort() was assigned.
+    fixes:
+      - title: Check for None where it comes from
+        steps:
+          - Find the call that produced the value; check its result before use
+          - Remember in-place methods (sort, append, update) return None
+        limits: None.
+    tags: [python, nonetype, attributeerror, typeerror]
+
+  - slug: py-expected-pathlike
+    title: expected str, bytes or os.PathLike object
+    summary: A function that takes a file path got something else, most often None.
+    match:
+      - 'expected str, bytes or os\.PathLike object, not \w+'
+    example: |
+      TypeError: expected str, bytes or os.PathLike object, not NoneType
+    cause: For NoneType, the path came from something that gave None, such as os.environ.get or os.getenv for a variable that is not set, a missing config value, or a function without a return. For a file object such as TextIOWrapper, an open file was passed where its path is expected.
+    avoid:
+      - tried: Wrapping the value in str()
+        why: str(None) is the path "None", which hides the bug until the file is not found
+    fixes:
+      - title: Find where the path came from
+        steps:
+          - In the traceback, find the call that received the path and print the value passed to it
+          - If it comes from an environment variable, set it, or load the .env file before reading it (for example load_dotenv() from python-dotenv)
+          - Read required settings with os.environ["NAME"] so a missing one fails where it is read
+          - If a file object was passed, pass its path, or use the object directly
+        limits: None.
+    tags: [python, typeerror, path, environment]
+
+  - slug: py-name-not-defined
+    title: NameError name is not defined
+    summary: Code used a name that does not exist in that scope.
+    fallback: true
+    match:
+      - 'NameError: name ''[^'']+'' is not defined'
+    example: |
+      NameError: name 'np' is not defined
+    cause: A missing import, a typo, a variable defined inside another function or branch, or a name used before its assignment runs.
+    fixes:
+      - title: Define or import it
+        steps:
+          - Add the missing import (for example import numpy as np)
+          - Check spelling and where the variable is defined
+          - In notebooks, run the cell that defines it first
+        limits: None.
+    tags: [python, nameerror, import, scope]
+
+  - slug: py-keyerror
+    title: KeyError for a missing dictionary key
+    summary: Code read a dict key that is not present.
+    fallback: true
+    match:
+      - '^KeyError: '
+    example: |
+      Traceback (most recent call last):
+        File "/app/load.py", line 8, in <module>
+          token = os.environ["API_TOKEN"]
+      KeyError: 'API_TOKEN'
+    cause: The key is absent, for example an unset environment variable, an API response with a different shape, or a typo.
+    fixes:
+      - title: Handle the missing key
+        steps:
+          - Use dict.get(key, default) when the key is optional
+          - For required settings, check them at startup and fail with a clear message
+          - Print the dict's keys to see what is really there
+        limits: None.
+    tags: [python, keyerror, dict, env]
+
+  - slug: py-unicode-decode-error
+    title: UnicodeDecodeError when reading a file
+    summary: Python read bytes using the wrong text encoding.
+    match:
+      - 'UnicodeDecodeError: ''(utf-8|charmap|ascii|cp1252)'' codec can''t decode byte'
+    example: |
+      UnicodeDecodeError: 'charmap' codec can't decode byte 0x9d in position 2213: character maps to <undefined>
+    cause: open() without encoding uses the system default (cp1252 on Windows), or the file is really in another encoding or binary.
+    fixes:
+      - title: Pass the encoding
+        steps:
+          - open(path, encoding="utf-8") for text files
+          - For unknown encodings try the source's encoding, or errors="replace" to keep going
+          - Open binary files with "rb"
+        limits: None.
+    tags: [python, unicode, encoding, windows, utf-8]
+
+  - slug: py-recursion-depth
+    title: RecursionError maximum recursion depth exceeded
+    summary: A function recursed past Python's recursion limit.
+    match:
+      - 'RecursionError: maximum recursion depth exceeded'
+    example: |
+      RecursionError: maximum recursion depth exceeded while calling a Python object
+    cause: A missing base case, a property or __getattr__ that calls itself, or a correct algorithm on very deep input.
+    fixes:
+      - title: Fix the loop or make it iterative
+        steps:
+          - Read the repeating frames to find the cycle and fix the stop condition
+          - For deep but correct recursion, rewrite with an explicit stack
+        limits: Raising sys.setrecursionlimit can crash the interpreter.
+    tags: [python, recursion, stack]
+
+  - slug: py-asyncio-run-running-loop
+    title: asyncio.run() cannot be called from a running event loop
+    summary: Code started a new event loop inside one that is already running, often in Jupyter.
+    match:
+      - 'asyncio\.run\(\) cannot be called from a running event loop'
+      - 'This event loop is already running'
+    example: |
+      RuntimeError: asyncio.run() cannot be called from a running event loop
+    cause: Jupyter, IPython and async frameworks already run a loop, so asyncio.run inside them fails.
+    fixes:
+      - title: Await instead of run
+        steps:
+          - In notebooks and async functions, use await main() directly
+          - Only use asyncio.run at the top of a plain script
+        limits: None.
+    tags: [python, asyncio, event-loop, jupyter]
+
+  - slug: py-coroutine-never-awaited
+    title: Coroutine was never awaited
+    summary: An async function was called without await, so it never ran.
+    match:
+      - 'RuntimeWarning: coroutine ''[^'']+'' was never awaited'
+    example: |
+      /app/main.py:14: RuntimeWarning: coroutine 'fetch_user' was never awaited
+        fetch_user(1)
+    cause: Calling an async function only creates a coroutine object; await is needed to run it.
+    fixes:
+      - title: Await it
+        steps:
+          - Write await fetch_user(1) inside an async function
+          - From sync code, run it with asyncio.run, or schedule with asyncio.create_task and keep the task
+        limits: None.
+    tags: [python, asyncio, await, coroutine]
+
+  - slug: py-event-loop-closed
+    title: RuntimeError Event loop is closed
+    summary: Async code ran after its event loop was shut down.
+    match:
+      - 'RuntimeError: Event loop is closed'
+    example: |
+      Exception ignored in: <function _ProactorBasePipeTransport.__del__ at 0x000001>
+      RuntimeError: Event loop is closed
+    cause: Clients or transports are cleaned up after asyncio.run finished (common with aiohttp and httpx on Windows), or pytest fixtures use a different loop than the test.
+    fixes:
+      - title: Close resources inside the loop
+        steps:
+          - Use async with for clients and sessions so they close before the loop ends
+          - In pytest-asyncio, give fixtures and tests the same loop scope
+        limits: None.
+    tags: [python, asyncio, event-loop, aiohttp, pytest]
+
+  - slug: py-str-int-concat
+    title: Cannot concatenate str and int
+    summary: Code combined a string and a number with + or another operator.
+    match:
+      - 'can only concatenate str \(not "\w+"\) to str'
+      - 'unsupported operand type\(s\) for [+\-*/]: ''(int|str|float|NoneType)'' and ''(int|str|float|NoneType)'''
+    example: |
+      TypeError: can only concatenate str (not "int") to str
+    cause: Values from input(), files, CLI arguments or JSON are strings, or a value is None.
+    fixes:
+      - title: Convert explicitly
+        steps:
+          - Build text with f-strings, for example f"Total {count}"
+          - Convert input with int() or float() before maths
+        limits: None.
+    tags: [python, typeerror, string, int]
+
+  - slug: py-invalid-literal-int
+    title: invalid literal for int() with base 10
+    summary: int() got a string that is not a whole number.
+    match:
+      - 'invalid literal for int\(\) with base 10'
+      - 'could not convert string to float'
+    example: |
+      ValueError: invalid literal for int() with base 10: '12.5'
+    cause: The string has decimals, spaces, commas, a newline, or is empty.
+    fixes:
+      - title: Clean or parse it properly
+        steps:
+          - Strip whitespace with .strip() and handle empty strings
+          - Use float() for decimals, or int(float(x)) if truncation is intended
+          - Validate input and show a clear message on bad values
+        limits: None.
+    tags: [python, valueerror, int, parse]
+
+  - slug: py-json-decode-error
+    title: JSONDecodeError Expecting value
+    summary: json.loads got text that is not JSON, often empty or HTML.
+    match:
+      - 'JSONDecodeError: Expecting value: line 1 column 1 \(char 0\)'
+      - 'json\.decoder\.JSONDecodeError'
+    example: |
+      requests.exceptions.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+    cause: The response body is empty, an HTML error page, or another format; or a file is empty.
+    fixes:
+      - title: Look at the raw text first
+        steps:
+          - Print response.status_code and response.text[:200]
+          - Call raise_for_status() before .json()
+          - Check the URL and headers (Accept application/json)
+        limits: None.
+    tags: [python, json, requests, api]
+
+  - slug: py-file-not-found
+    title: FileNotFoundError No such file or directory
+    summary: Python tried to open a path that does not exist from where the script runs.
+    fallback: true
+    match:
+      - 'FileNotFoundError: \[Errno 2\] No such file or directory'
+    example: |
+      FileNotFoundError: [Errno 2] No such file or directory: 'data/input.csv'
+    cause: Relative paths resolve from the current working directory, not from the script's folder.
+    fixes:
+      - title: Build paths from the script location
+        steps:
+          - Use Path(__file__).parent / "data" / "input.csv"
+          - Print Path.cwd() to see where relative paths start
+        limits: None.
+    tags: [python, filenotfounderror, path, cwd]
+
+  - slug: py-permission-denied
+    title: PermissionError Permission denied
+    summary: The process lacks permission to read or write the path.
+    fallback: true
+    match:
+      - 'PermissionError: \[Errno 13\] Permission denied'
+    example: |
+      PermissionError: [Errno 13] Permission denied: '/var/log/app.log'
+    cause: The file or folder belongs to another user, is open in another program on Windows, or the path is a folder.
+    fixes:
+      - title: Write where the user has access
+        steps:
+          - Use a folder you own, or fix ownership with chown
+          - On Windows, close programs holding the file (Excel, editors)
+        limits: None.
+    tags: [python, permission, errno13]
+
+  - slug: py-address-in-use
+    title: Python Address already in use
+    summary: A Python server could not bind because the port is taken.
+    match:
+      - 'OSError: \[Errno (98|48)\] Address already in use'
+      - '\[Errno (98|48)\] (error while attempting to bind on address|Address already in use)'
+    example: |
+      OSError: [Errno 98] Address already in use
+    cause: Another process, often an earlier run of the same server, holds the port.
+    fixes:
+      - title: Free or change the port
+        steps:
+          - Find the process with lsof -i :8000 and stop it
+          - Or run on another port (for example uvicorn --port 8001)
+        limits: None.
+    tags: [python, port, bind, server]
+
+  - slug: py-ssl-cert-verify-failed
+    title: SSL CERTIFICATE_VERIFY_FAILED in Python
+    summary: Python could not verify an HTTPS certificate.
+    match:
+      - '\[SSL: CERTIFICATE_VERIFY_FAILED\] certificate verify failed'
+    example: |
+      ssl.SSLCertVerificationError: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1006)
+    cause: On macOS python.org installs, the root certificates are not installed until you run the bundled script. Behind corporate proxies, the proxy's root certificate is missing.
+    avoid:
+      - tried: verify=False
+        why: Turns off protection against interception
+    fixes:
+      - title: Install the certificates
+        steps:
+          - On macOS python.org builds, run "/Applications/Python 3.x/Install Certificates.command"
+          - pip install --upgrade certifi
+        limits: None.
+      - title: Trust the corporate root
+        steps:
+          - Point REQUESTS_CA_BUNDLE and SSL_CERT_FILE to a bundle that includes the company root certificate
+          - Or install truststore and call truststore.inject_into_ssl() to use the OS store
+        limits: Needs the company root certificate.
+    tags: [python, ssl, certificate, macos, proxy]
+
+  - slug: py-not-json-serializable
+    title: Object of type X is not JSON serializable
+    summary: json.dumps met a value it cannot convert, such as datetime, Decimal, set or a custom object.
+    match:
+      - 'Object of type \w+ is not JSON serializable'
+    example: |
+      TypeError: Object of type datetime is not JSON serializable
+    cause: The json module only handles dicts, lists, strings, numbers, booleans and None.
+    fixes:
+      - title: Convert before dumping
+        steps:
+          - Convert values, for example dt.isoformat(), str(decimal), list(set)
+          - Or pass default=str for quick output
+          - For models, use their serializer (Pydantic model_dump(mode="json"))
+        limits: None.
+    tags: [python, json, datetime, serialization]
+
+  - slug: py-new-typing-syntax-old-python
+    title: type object is not subscriptable (new type hints on old Python)
+    summary: Type hints like list[int] or int | None ran on a Python version too old for them.
+    match:
+      - 'TypeError: ''type'' object is not subscriptable'
+      - 'unsupported operand type\(s\) for \|: ''type'' and ''(NoneType|type)'''
+    example: |
+      TypeError: unsupported operand type(s) for |: 'type' and 'NoneType'
+    cause: list[int] needs Python 3.9; X | None needs 3.10. The code runs on an older interpreter.
+    fixes:
+      - title: Use a newer Python or postpone annotations
+        steps:
+          - Check python --version and switch to the version the project expects
+          - Add from __future__ import annotations at the top (does not help where types are evaluated at run time, like Pydantic)
+          - Or use typing.List and typing.Optional
+        limits: None.
+    tags: [python, typing, version, annotations]
+
+  - slug: py-module-has-no-attribute
+    fallback: true
+    title: module has no attribute
+    summary: A module lacks the attribute used, often because a local file shadows a library or the API changed.
+    match:
+      - 'AttributeError: module ''[^'']+'' has no attribute ''[^'']+'''
+    example: |
+      AttributeError: module 'random' has no attribute 'randint' (consider renaming '/app/random.py' since it has the same name as the standard library module named 'random' and prevents importing that standard library module)
+    cause: A file in your project has the same name as the module (random.py, email.py, openai.py), or the installed version removed or renamed the attribute.
+    fixes:
+      - title: Rename shadowing files
+        steps:
+          - Print module.__file__ to see which file was imported
+          - Rename the local file and delete its __pycache__
+        limits: None.
+      - title: Match the API version
+        steps:
+          - Check pip show <package> and the changelog for the renamed attribute
+        limits: None.
+    tags: [python, attributeerror, shadowing, module]
+
+  - slug: py-too-many-values-unpack
+    title: too many values to unpack
+    summary: An unpacking assignment got a different number of items than names.
+    match:
+      - 'ValueError: (too many values to unpack|not enough values to unpack) \(expected \d+'
+    example: |
+      ValueError: too many values to unpack (expected 2)
+    cause: Iterating a dict without .items(), a split that returned more parts, or a function that returns a different shape.
+    fixes:
+      - title: Match the shape
+        steps:
+          - Use for k, v in d.items() for dicts
+          - Use maxsplit, for example key, value = line.split("=", 1)
+          - Print the value to see its length
+        limits: None.
+    tags: [python, unpack, valueerror]
+
+  - slug: py-index-out-of-range
+    title: IndexError list index out of range
+    summary: Code read a list position that does not exist.
+    fallback: true
+    match:
+      - 'IndexError:? (list|string|tuple) index out of range'
+    example: |
+      IndexError: list index out of range
+    cause: An empty list (no results, empty file or args), an off-by-one loop, or sys.argv without arguments.
+    fixes:
+      - title: Check the length first
+        steps:
+          - Check if items before items[0]
+          - Iterate items directly instead of by index
+        limits: None.
+    tags: [python, indexerror, list]
+
+  - slug: py-unbound-local
+    title: UnboundLocalError local variable referenced before assignment
+    summary: A function assigns a name somewhere, so Python treats it as local everywhere in that function.
+    match:
+      - 'UnboundLocalError: (cannot access local variable|local variable) ''[^'']+'''
+      - '\bUnboundLocalError\b'
+    example: |
+      UnboundLocalError: cannot access local variable 'count' where it is not associated with a value
+    cause: The function assigns to a global name (count += 1), or assigns only inside a branch that did not run.
+    fixes:
+      - title: Declare intent or initialise
+        steps:
+          - Use global or nonlocal if you mean the outer variable, or better, pass and return the value
+          - Initialise the variable before the if or try
+        limits: None.
+    tags: [python, unboundlocalerror, scope]
+
+  - slug: py-missing-self
+    title: missing 1 required positional argument self
+    summary: An instance method was called on the class instead of an instance.
+    match:
+      - 'missing 1 required positional argument: ''self'''
+    example: |
+      TypeError: UserService.get() missing 1 required positional argument: 'self'
+    cause: UserService.get() was called without creating UserService(), or a decorator dropped self.
+    fixes:
+      - title: Call it on an instance
+        steps:
+          - Create the object first, UserService().get()
+          - If it does not need instance state, make it a @staticmethod or @classmethod
+        limits: None.
+    tags: [python, self, method, class]
+
+  - slug: py-unexpected-keyword
+    title: got an unexpected keyword argument
+    summary: A function was called with a keyword it does not accept.
+    match:
+      - 'got an unexpected keyword argument ''[^'']+'''
+    example: |
+      TypeError: Client.__init__() got an unexpected keyword argument 'proxies'
+    cause: The keyword was renamed or removed in the installed library version, or misspelled.
+    fixes:
+      - title: Match the installed API
+        steps:
+          - Check the signature with help(func) or the docs for your version
+          - Upgrade or pin libraries so they agree (for example an SDK and httpx)
+        limits: None.
+    tags: [python, typeerror, keyword, version]
+
+  - slug: py-dict-changed-during-iteration
+    title: dictionary changed size during iteration
+    summary: Code added or removed dict keys while looping over the dict.
+    match:
+      - 'RuntimeError: (dictionary|Set) changed size during iteration'
+    example: |
+      RuntimeError: dictionary changed size during iteration
+    cause: Deleting or adding keys inside for k in d.
+    fixes:
+      - title: Loop over a copy
+        steps:
+          - Iterate over list(d) or list(d.items())
+          - Or build a new dict with a comprehension
+        limits: None.
+    tags: [python, dict, iteration]
+
+  - slug: pip-externally-managed
+    title: pip error externally-managed-environment
+    summary: pip refused to install into the system Python, which the OS package manager manages.
+    match:
+      - 'externally[- ]managed[- ]environment'
+    example: |
+      error: externally-managed-environment
+
+      × This environment is externally managed
+      ╰─> To install Python packages system-wide, try apt install
+          python3-xyz, where xyz is the package you are trying to
+          install.
+    cause: Since PEP 668, Debian, Ubuntu, Homebrew and others mark the system Python as managed to protect OS tools.
+    avoid:
+      - tried: pip install --break-system-packages
+        why: Can break the OS's own Python tools
+    fixes:
+      - title: Use a virtual environment
+        steps:
+          - python3 -m venv .venv and source .venv/bin/activate, then pip install
+          - Or use uv (uv venv, uv pip install)
+        limits: None.
+      - title: Use pipx for command-line tools
+        steps:
+          - pipx install <tool> installs each tool in its own environment
+        limits: Only for applications, not libraries.
+    tags: [python, pip, pep668, venv, externally-managed]
+
+  - slug: pip-no-matching-distribution
+    title: Could not find a version that satisfies the requirement
+    summary: pip found no release of the package that fits the version and this Python and platform.
+    match:
+      - 'Could not find a version that satisfies the requirement'
+      - 'No matching distribution found for'
+    example: |
+      ERROR: Could not find a version that satisfies the requirement torch==2.1.0 (from versions: 2.6.0, 2.7.0)
+      ERROR: No matching distribution found for torch==2.1.0
+    cause: The version has no wheels for this Python version or platform (too new or too old Python, ARM, Alpine), the name is wrong, or a private index is needed.
+    fixes:
+      - title: Check versions and Python compatibility
+        steps:
+          - Read the "from versions" list; if it is empty, check the name and index
+          - Use a Python version the package supports (new Python releases often lack wheels for a while)
+          - For a private index, pass --index-url or --extra-index-url
+        limits: None.
+    tags: [python, pip, version, wheel, install]
+
+  - slug: pip-resolution-impossible
+    title: pip conflicting dependencies (ResolutionImpossible)
+    summary: pip could not find versions that satisfy every requirement at once.
+    match:
+      - 'ResolutionImpossible'
+      - 'because these package versions have conflicting dependencies'
+    example: |
+      ERROR: Cannot install fastapi==0.110.0 and pydantic==1.10.13 because these package versions have conflicting dependencies.
+      The conflict is caused by:
+          fastapi 0.110.0 depends on pydantic!=1.8,!=1.8.1,!=2.0.0,!=2.0.1,!=2.1.0,<3.0.0 and >=1.7.4
+      ERROR: ResolutionImpossible: for help visit https://pip.pypa.io/en/latest/topics/dependency-resolution/#dealing-with-dependency-conflicts
+    cause: Two pins require incompatible versions of a shared dependency.
+    fixes:
+      - title: Loosen the pins that conflict
+        steps:
+          - Read "The conflict is caused by" lines
+          - Relax or upgrade the pinned package, then let the resolver choose
+          - Consider uv or pip-tools to manage a lock file
+        limits: None.
+    tags: [python, pip, conflict, resolver]
+
+  - slug: pip-failed-building-wheel
+    title: Failed building wheel (subprocess-exited-with-error)
+    summary: pip had to compile a package from source and the build failed.
+    match:
+      - 'Failed building wheel for'
+      - 'error: subprocess-exited-with-error'
+      - 'Failed to build installable wheels for some pyproject\.toml based projects'
+      - 'error: metadata-generation-failed'
+    example: |
+      error: subprocess-exited-with-error
+      × Building wheel for numpy (pyproject.toml) did not run successfully.
+      │ exit code: 1
+      ERROR: Failed building wheel for numpy
+    cause: No prebuilt wheel exists for this Python version or platform, so pip compiles, and a compiler, headers or system library is missing. New Python versions often hit this.
+    fixes:
+      - title: Use a Python version with wheels
+        steps:
+          - Check the package's PyPI files for wheels matching your Python (cp312 and so on)
+          - Use that Python version, or upgrade the package to a version that has wheels
+        limits: None.
+      - title: Install the build requirements
+        steps:
+          - Scroll up for the missing piece (gcc, Python.h, pg_config, rust)
+          - Install it, for example apt install build-essential python3-dev, or xcode-select --install
+        limits: Needs admin rights.
+    tags: [python, pip, wheel, build, compiler]
+
+  - slug: pip-msvc-required
+    title: Microsoft Visual C++ 14.0 or greater is required
+    summary: On Windows, pip needs a C++ compiler to build a package from source.
+    match:
+      - 'Microsoft Visual C\+\+ 14\.0 or greater is required'
+    example: |
+      error: Microsoft Visual C++ 14.0 or greater is required. Get it with "Microsoft C++ Build Tools": https://visualstudio.microsoft.com/visual-cpp-build-tools/
+    cause: No wheel exists for this Python version on Windows, so pip compiles C code.
+    fixes:
+      - title: Prefer a Python version with wheels
+        steps:
+          - Install a Python version the package publishes Windows wheels for
+        limits: None.
+      - title: Install the build tools
+        steps:
+          - Install Microsoft C++ Build Tools with the "Desktop development with C++" workload, then retry
+        limits: Large download.
+    tags: [python, pip, windows, msvc, compiler]
+
+  - slug: pip-oserror-permission
+    title: Could not install packages due to an OSError (permission denied)
+    summary: pip could not write to the install location.
+    match:
+      - 'Could not install packages due to an OSError: \[Errno 13\] Permission denied'
+    example: |
+      ERROR: Could not install packages due to an OSError: [Errno 13] Permission denied: '/usr/local/lib/python3.11/site-packages/requests'
+      Consider using the `--user` option or check the permissions.
+    cause: pip targets the system site-packages, which needs root, or a file is locked on Windows.
+    avoid:
+      - tried: sudo pip install
+        why: Mixes root-owned files into the system Python
+    fixes:
+      - title: Install into a virtual environment
+        steps:
+          - python3 -m venv .venv, activate it, then install
+        limits: None.
+    tags: [python, pip, permission, venv]
+
+  - slug: pip-requires-different-python
+    title: Package requires a different Python
+    summary: The package's Requires-Python excludes the running Python version.
+    match:
+      - 'requires a different Python: [\d.]+ not in'
+    example: |
+      ERROR: Package 'my-tool' requires a different Python: 3.8.18 not in '>=3.10'
+    cause: The interpreter is older (or newer) than the package supports.
+    fixes:
+      - title: Use a matching Python
+        steps:
+          - Install the needed version (pyenv, uv python install 3.12) and create the venv with it
+        limits: None.
+    tags: [python, pip, version, requires-python]
+
+  - slug: pip-script-not-on-path
+    title: Script installed in a folder that is not on PATH
+    summary: pip installed a command-line tool where the shell does not look for programs.
+    match:
+      - 'which is not on PATH'
+    example: |
+      WARNING: The script black is installed in '/home/dev/.local/bin' which is not on PATH.
+      Consider adding this directory to PATH or, if you prefer to suppress this warning, use --no-warn-script-location.
+    cause: User installs put scripts in ~/.local/bin (or a Scripts folder on Windows), which is not on PATH by default.
+    fixes:
+      - title: Add the folder to PATH or use pipx
+        steps:
+          - Add the printed folder to PATH in your shell profile
+          - Or run the tool with python -m <tool>, or install it with pipx
+        limits: None.
+    tags: [python, pip, path, scripts]
+
+  - slug: python-command-not-found
+    title: python command not found
+    summary: The shell has no python command, only python3, or no Python at all.
+    match:
+      - 'command not found: python$'
+      - 'python: command not found'
+      - '''python'' is not recognized as an internal or external command'
+    example: |
+      zsh: command not found: python
+    cause: macOS and many Linux distributions only provide python3. On Windows, the Microsoft Store alias may intercept the command.
+    fixes:
+      - title: Use python3 or a venv
+        steps:
+          - Run python3 instead, or activate a venv, which provides python
+          - On Windows use the py launcher, py -3
+        limits: None.
+    tags: [python, path, python3, command]
+
+  - slug: python-no-module-pip
+    title: No module named pip
+    summary: The Python interpreter has no pip installed.
+    match:
+      - 'No module named pip'
+      - 'pip: command not found'
+      - 'command not found: pip3?$'
+    example: |
+      /usr/bin/python3: No module named pip
+    cause: Some Linux distributions ship pip separately, and venvs created without ensurepip lack it.
+    fixes:
+      - title: Install pip for that Python
+        steps:
+          - python3 -m ensurepip --upgrade
+          - On Debian or Ubuntu, apt install python3-pip (and python3-venv)
+          - Inside projects, prefer a venv or uv
+        limits: None.
+    tags: [python, pip, ensurepip]
+
+  - slug: venv-ensurepip-unavailable
+    title: venv was not created because ensurepip is not available
+    summary: Debian and Ubuntu need the python3-venv package to create virtual environments.
+    match:
+      - 'ensurepip is not\s+available'
+    example: |
+      The virtual environment was not created successfully because ensurepip is not
+      available.  On Debian/Ubuntu systems, you need to install the python3-venv
+      package using the following command.
+          apt install python3.12-venv
+    cause: The distribution splits venv support into a separate package.
+    fixes:
+      - title: Install the venv package
+        steps:
+          - sudo apt install python3-venv (or the versioned name the message prints)
+          - Delete the half-created folder and create the venv again
+        limits: Needs sudo.
+    tags: [python, venv, debian, ubuntu]
+
+  - slug: uv-no-virtual-environment
+    title: uv found no virtual environment
+    summary: uv pip was used outside a virtual environment.
+    match:
+      - 'No virtual environment found; run `uv venv` to create an environment'
+    example: |
+      error: No virtual environment found; run `uv venv` to create an environment, or pass `--system` to install into a non-virtual environment
+    cause: uv pip only installs into an active or project .venv unless told otherwise.
+    fixes:
+      - title: Create or use the project environment
+        steps:
+          - Run uv venv, then uv pip install
+          - In uv projects, use uv add and uv run instead of uv pip
+        limits: None.
+    tags: [uv, venv, python]
+
+  - slug: uv-no-solution
+    title: uv No solution found when resolving dependencies
+    summary: uv could not find versions that satisfy all requirements.
+    match:
+      - 'No solution found when resolving dependencies'
+    example: |2
+        × No solution found when resolving dependencies:
+        ╰─▶ Because torch==2.1.0 has no wheels with a matching Python version tag and you require torch==2.1.0, we can conclude that your requirements are unsatisfiable.
+    cause: Pins conflict, or a package has no build for the project's Python range or platform.
+    fixes:
+      - title: Read the explanation and relax a constraint
+        steps:
+          - Follow the "Because ..." chain to the conflicting pins
+          - Narrow requires-python in pyproject.toml if a dependency does not support the full range
+          - Loosen or update the pin that blocks
+        limits: None.
+    tags: [uv, resolver, conflict, python]
+
+  - slug: poetry-lock-outdated
+    title: Poetry pyproject.toml changed since poetry.lock was generated
+    summary: The lock file no longer matches pyproject.toml.
+    match:
+      - 'pyproject\.toml changed significantly since poetry\.lock was last generated'
+    example: |
+      pyproject.toml changed significantly since poetry.lock was last generated. Run `poetry lock` to fix the lock file.
+    cause: Dependencies were edited without regenerating the lock.
+    fixes:
+      - title: Regenerate and commit the lock
+        steps:
+          - Run poetry lock (Poetry 1.x add --no-update to keep versions), then poetry install
+          - Commit poetry.lock
+        limits: None.
+    tags: [poetry, lockfile, python]
+
+  - slug: poetry-no-file-folder-for-package
+    title: Poetry could not install the current project
+    summary: Poetry tried to install the project as a package but found no package folder.
+    match:
+      - 'The current project could not be installed: No file/folder found for package'
+    example: |
+      Installing the current project: my-service (0.1.0)
+      Error: The current project could not be installed: No file/folder found for package my-service
+    cause: The project is an application without a package folder matching the name, or the code lives in src/ without packages configuration.
+    fixes:
+      - title: Tell Poetry what to package
+        steps:
+          - For applications, set package-mode = false under [tool.poetry], or run poetry install --no-root
+          - For libraries, add packages = [{ include = "my_service", from = "src" }]
+        limits: None.
+    tags: [poetry, package, install]
+
+  - slug: conda-init-before-activate
+    title: Run conda init before conda activate
+    summary: conda activate does not work because the shell was not set up for conda.
+    match:
+      - 'Run ''conda init'' before ''conda activate'''
+      - 'CondaError: Run ''conda init'''
+    example: |
+      CondaError: Run 'conda init' before 'conda activate'
+    cause: conda activate needs a shell function that conda init adds to the profile. Non-interactive shells (scripts, agents, CI) do not load it.
+    fixes:
+      - title: Load conda's shell hook
+        steps:
+          - Run conda init <shell> once and open a new shell
+          - In scripts, use eval "$(conda shell.bash hook)" before conda activate, or conda run -n <env> <command>
+        limits: None.
+    tags: [conda, activate, shell]
+
+  - slug: py-distutils-removed
+    title: No module named distutils (Python 3.12)
+    summary: Code or a build tool imports distutils, which Python 3.12 removed.
+    match:
+      - 'No module named ''distutils'''
+    example: |
+      ModuleNotFoundError: No module named 'distutils'
+    cause: distutils left the standard library in 3.12. Old packages and old node-gyp versions still import it.
+    fixes:
+      - title: Upgrade the tool or provide setuptools
+        steps:
+          - Upgrade the package that imports it
+          - Install setuptools, which provides a distutils shim
+          - For node-gyp builds, upgrade node-gyp or npm
+        limits: None.
+    tags: [python, distutils, python312, setuptools]
+
+  - slug: py-collections-abc-moved
+    title: collections.Mapping and other ABCs moved to collections.abc
+    summary: Old code imports ABCs from collections, which moved to collections.abc.
+    match:
+      - 'module ''collections'' has no attribute ''(Mapping|MutableMapping|Sequence|Iterable|Callable)'''
+      # Longer than the general cannot-import-name match, so this card wins.
+      - 'ImportError: cannot import name ''(?:Mapping|MutableMapping|Sequence|MutableSequence|Iterable|Iterator|Callable|Set|MutableSet|Hashable|Sized|Container)'' from ''collections'' \('
+    examples:
+      - 'AttributeError: module ''collections'' has no attribute ''Mapping'''
+      - |
+        Traceback (most recent call last):
+          File "<string>", line 1, in <module>
+            from collections import Mapping
+        ImportError: cannot import name 'Mapping' from 'collections' (/opt/homebrew/Cellar/python@3.13/3.13.5/Frameworks/Python.framework/Versions/3.13/lib/python3.13/collections/__init__.py)
+    cause: Python 3.10 removed the old aliases. The code or an old dependency still uses them.
+    fixes:
+      - title: Import from collections.abc or upgrade
+        steps:
+          - Change from collections import Mapping to from collections.abc import Mapping
+          - If it is a dependency, upgrade it
+        limits: None.
+    tags: [python, collections, python310, upgrade]
+
+  - slug: psycopg2-pg-config-not-found
+    title: pg_config executable not found when installing psycopg2
+    summary: psycopg2 tried to build from source and needs PostgreSQL development files.
+    match:
+      - 'pg_config executable not found'
+    example: |
+      Error: pg_config executable not found.
+      pg_config is required to build psycopg2 from source.  Please add the directory
+      containing pg_config to the $PATH or specify the full executable path with the
+      option:
+    cause: The source package psycopg2 needs libpq headers to compile.
+    fixes:
+      - title: Use the binary package
+        steps:
+          - Install psycopg2-binary for development, or psycopg[binary] (psycopg 3)
+        limits: The psycopg2 docs advise building from source for production.
+      - title: Install libpq development files
+        steps:
+          - apt install libpq-dev, or brew install libpq and add it to PATH
+        limits: None.
+    tags: [python, psycopg2, postgres, pg_config]
+
+  - slug: uv-no-pyproject
+    title: uv cannot find pyproject.toml
+    summary: uv's project commands need a pyproject.toml in this folder or a parent folder.
+    match:
+      - 'No `pyproject\.toml` found in current directory or any parent directory'
+    example: |
+      error: No `pyproject.toml` found in current directory or any parent directory
+    cause: uv add, uv remove, uv sync and uv lock work on a project, and this folder is not inside one. This happens when the command runs outside the project folder, or in a project that only has a requirements.txt.
+    fixes:
+      - title: Run it in a project, or create one
+        steps:
+          - Run the command from the folder that has pyproject.toml
+          - To make this folder a project, run uv init, then uv add <package>
+          - Without a project, create an environment with uv venv and use uv pip install -r requirements.txt
+        limits: None.
+    tags: [python, uv, pyproject, project]
+
+  - slug: py-object-not-iterable
+    title: TypeError object is not iterable
+    summary: Code looped over, unpacked or called list() on a value that is not a collection.
+    match:
+      - '''(?!NoneType'')[\w.]+'' object is not iterable'
+      - 'cannot unpack non-iterable (?!NoneType\b)[\w.]+ object'
+    example: |
+      TypeError: 'int' object is not iterable
+    cause: A for loop, unpacking (a, b = x), in, list(), sum() or zip() got one value instead of a collection. Common cases are looping over a number instead of range(n), a function or method named without (), and a function that returns one object where a list was expected.
+    fixes:
+      - title: Pass a collection
+        steps:
+          - On the line in the traceback, print type() of the value being looped over or unpacked
+          - For a number, loop over range(n)
+          - For a function or method, call it with ()
+          - If one value comes back where a list was expected, wrap it in a list, or change the function to always return a list
+        limits: None.
+    tags: [python, typeerror, iterable, loop]

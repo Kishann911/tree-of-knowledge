@@ -1,0 +1,727 @@
+namespace: npm/tooling
+area: Testing and tooling
+cards:
+  - slug: jest-unexpected-token
+    title: Jest encountered an unexpected token
+    summary: Jest tried to run a file it cannot parse, usually ES module syntax inside node_modules or untransformed TypeScript or JSX.
+    match:
+      - 'Jest encountered an unexpected token'
+    example: |
+      Jest encountered an unexpected token
+      Jest failed to parse a file. This happens e.g. when your code or its dependencies use non-standard JavaScript syntax, or when Jest is not configured to support such syntax.
+      Details:
+      /app/node_modules/nanoid/index.js:1
+      export { urlAlphabet } from './url-alphabet/index.js'
+      ^^^^^^
+      SyntaxError: Unexpected token 'export'
+    cause: Jest skips transforming node_modules by default, and ESM-only packages ship export syntax that CommonJS Jest cannot run. Missing ts-jest or babel config causes the same for your own files.
+    fixes:
+      - title: Transform the ESM package
+        steps:
+          - Add the package to transformIgnorePatterns as an exception, for example ["/node_modules/(?!(nanoid|uuid)/)"]
+          - Make sure a transform (babel-jest or ts-jest) is configured
+        limits: Slower test startup.
+      - title: Map or mock the package
+        steps:
+          - Point the package at its CommonJS build with moduleNameMapper, if it has one
+        limits: Only for packages that ship both formats.
+      - title: Switch to Vitest
+        steps:
+          - Vitest runs ES modules natively and has a Jest-compatible API
+        limits: Migration work.
+    tags: [jest, esm, transform, transformignorepatterns, node_modules]
+
+  - slug: dom-globals-not-defined
+    title: document or window is not defined
+    summary: Browser-only globals were used in an environment without a DOM, such as server rendering or a node test environment.
+    match:
+      - '\b(?:document|window|localStorage|sessionStorage|navigator|HTMLElement) is not defined'
+    example: |
+      ReferenceError: window is not defined
+          at Object.<anonymous> (/app/src/utils/storage.ts:1:15)
+    cause: The code runs on the server (Next.js, Nuxt, SvelteKit rendering) or in a test environment set to node.
+    fixes:
+      - title: Run browser code only in the browser
+        steps:
+          - Move window or document access into useEffect or onMounted
+          - Guard with typeof window !== 'undefined' for shared helpers
+        limits: None.
+      - title: Use a DOM test environment
+        steps:
+          - Set testEnvironment jsdom in Jest config (install jest-environment-jsdom), or environment jsdom or happy-dom in Vitest config
+        limits: Only applies to tests.
+    tags: [ssr, jsdom, window, document, testenvironment]
+
+  - slug: jsdom-textencoder-not-defined
+    title: TextEncoder is not defined in jsdom tests
+    summary: A library needs TextEncoder, TextDecoder or similar web APIs that the jsdom environment does not provide.
+    match:
+      - 'ReferenceError: (TextEncoder|TextDecoder|ReadableStream|structuredClone|Request|Response|BroadcastChannel) is not defined'
+    example: |
+      ReferenceError: TextEncoder is not defined
+          at Object.<anonymous> (/app/node_modules/whatwg-url/lib/encoding.js:2:21)
+    cause: jest-environment-jsdom replaces Node's globals with jsdom's, which lacks some web APIs.
+    fixes:
+      - title: Add the globals in a setup file
+        steps:
+          - In a Jest setup file, assign them from Node, for example Object.assign(global, { TextEncoder, TextDecoder }) after importing from 'util'
+          - Or use the happy-dom environment, or Vitest
+        limits: None.
+    tags: [jest, jsdom, textencoder, globals]
+
+  - slug: jest-did-not-exit
+    title: Jest did not exit one second after the test run
+    summary: Tests finished but something is still running, such as a server, timer or open database connection.
+    match:
+      - 'Jest did not exit one second after the test run has completed'
+    example: |
+      Jest did not exit one second after the test run has completed.
+      This usually means that there are asynchronous operations that weren't stopped in your tests. Consider running Jest with `--detectOpenHandles` to troubleshoot this issue.
+    cause: A database pool, HTTP server, timer or watcher was opened and never closed.
+    avoid:
+      - tried: Adding --forceExit
+        why: Hides the leak and can cut off pending writes
+    fixes:
+      - title: Close what you open
+        steps:
+          - Run jest --detectOpenHandles to see what is open
+          - Close servers, pools and clients in afterAll, and clear timers
+        limits: None.
+    tags: [jest, open-handles, async, teardown]
+
+  - slug: test-exceeded-timeout
+    title: Test exceeded timeout
+    summary: A test did not finish within the runner's time limit.
+    match:
+      - 'Exceeded timeout of \d+ ?ms for a (test|hook)'
+      - 'Test timed out in \d+ms'
+    example: |
+      thrown: "Exceeded timeout of 5000 ms for a test.
+      Add a timeout value to this test to increase the timeout, if this is a long-running test. See https://jestjs.io/docs/api#testname-fn-timeout."
+    cause: A promise never settles (missing await or done call, unmocked network request, waiting for an element that never appears), or the test is really slow.
+    fixes:
+      - title: Find what never finishes
+        steps:
+          - Check every async call is awaited and mocked network calls actually resolve
+          - With fake timers, advance them; real waits then hang
+          - Only raise the timeout for tests that are slow on purpose
+        limits: None.
+    tags: [jest, vitest, timeout, async, test]
+
+  - slug: jest-cannot-find-module-from
+    title: Jest Cannot find module from test file
+    summary: Jest could not resolve an import, often a path alias, a non-JS file or a package it cannot load.
+    match:
+      - 'Cannot find module ''[^'']+'' from ''[^'']+'''
+    example: |
+      Cannot find module '@/lib/api' from 'src/components/__tests__/Profile.test.tsx'
+    cause: Jest does not read tsconfig paths or bundler aliases, and it cannot import CSS or images without a mapper. For a package in node_modules, Jest 27 and older ignore the exports field of its package.json, and a package that ships only ES modules needs extra setup.
+    fixes:
+      - title: Map the alias and assets
+        steps:
+          - Add moduleNameMapper, for example "^@/(.*)$" mapped to "<rootDir>/src/$1"
+          - Map CSS to identity-obj-proxy and images to a stub file
+        limits: None.
+      - title: For a package in node_modules
+        steps:
+          - Check that it is installed in this project with npm ls <name>
+          - Upgrade to Jest 28 or later, which reads the exports field of package.json
+          - For a package that ships only ES modules, let Jest transform it by leaving it out of transformIgnorePatterns, for example "/node_modules/(?!(libp2p|@libp2p)/)"
+        limits: Transforming packages in node_modules makes test runs slower.
+    tags: [jest, alias, modulenamemapper, paths]
+
+  - slug: coverage-threshold-not-met
+    title: Coverage threshold not met
+    summary: Tests passed but coverage is below the configured minimum, so the run failed.
+    match:
+      - 'coverage threshold for (lines|statements|branches|functions) \([\d.]+%\) not met'
+      - 'ERROR: Coverage for (lines|statements|branches|functions) \([\d.]+%\) does not meet'
+    example: |
+      Jest: "global" coverage threshold for lines (80%) not met: 74.21%
+    cause: New code lacks tests, or files that should be excluded (generated code, config) count toward coverage.
+    fixes:
+      - title: Add tests or fix the scope
+        steps:
+          - Open the coverage report to see which files and lines are uncovered
+          - Add tests for new code, or exclude generated files in coverage settings
+        limits: Lowering the threshold is a team decision.
+    tags: [coverage, jest, vitest, threshold]
+
+  - slug: snapshot-mismatch
+    title: Snapshot test failed
+    summary: The rendered output no longer matches the saved snapshot.
+    match:
+      - '\d+ snapshots? failed'
+      - 'toMatchSnapshot\(\)[\s\S]{0,80}Snapshot name'
+    example: |
+      › 1 snapshot failed from 1 test suite. Inspect your code changes or run `npm test -- -u` to update them.
+    cause: The component or output changed, on purpose or by accident.
+    fixes:
+      - title: Decide whether the change is intended
+        steps:
+          - Read the diff in the output
+          - If intended, update with -u (jest) or -u (vitest) and commit the new snapshot
+          - If not, fix the code
+        limits: Do not update snapshots blindly.
+    tags: [snapshot, jest, vitest, test]
+
+  - slug: react-act-warning
+    title: An update was not wrapped in act()
+    summary: A React state update happened after the test stopped waiting for it.
+    match:
+      - 'An update to [\w.]+ inside a test was not wrapped in act'
+    example: |
+      Warning: An update to UserProfile inside a test was not wrapped in act(...).
+      When testing, code that causes React state updates should be wrapped into act(...):
+    cause: The component updates after an async effect (data fetch, timer), but the test ended or asserted without waiting.
+    fixes:
+      - title: Wait for the update
+        steps:
+          - Use await screen.findBy... or await waitFor(...) for the final state
+          - Use userEvent with await, which wraps events in act
+        limits: None.
+    tags: [react, testing-library, act, async]
+
+  - slug: testing-library-unable-to-find
+    title: Testing Library unable to find an element
+    summary: A getBy query found no matching element in the rendered output.
+    match:
+      - 'TestingLibraryElementError: Unable to find an? (element|accessible element)'
+      - 'Unable to find an element with the (text|role|label text|placeholder text)'
+    example: |
+      TestingLibraryElementError: Unable to find an element with the text: Welcome back. This could be because the text is broken up by multiple elements.
+    cause: The element is not rendered yet (async), the text is split across elements, the name differs, or it is hidden from the accessibility tree.
+    fixes:
+      - title: Query the way users see it
+        steps:
+          - Use await findBy... for content that appears after loading
+          - Prefer getByRole with a name; screen.debug() prints what is rendered
+          - Use a function or regex matcher for text split across elements
+        limits: None.
+    tags: [testing-library, getby, findby, query]
+
+  - slug: testing-library-multiple-elements
+    title: Testing Library found multiple elements
+    summary: A getBy query matched more than one element.
+    match:
+      - 'Found multiple elements with the (text|role|label text)'
+    example: |
+      TestingLibraryElementError: Found multiple elements with the role "button" and name "Delete"
+    cause: The query is not specific enough, or a previous test's render was not cleaned up.
+    fixes:
+      - title: Narrow the query
+        steps:
+          - Scope it with within(container), or use getAllBy and pick one
+          - Make sure cleanup runs between tests (automatic with globals on)
+        limits: None.
+    tags: [testing-library, query, multiple]
+
+  - slug: vitest-mock-no-default-export
+    title: Vitest mock has no default export
+    summary: A vi.mock factory returned an object without the default export the code imports.
+    match:
+      - 'No "default" export is defined on the "[^"]+" mock'
+    example: |
+      Error: [vitest] No "default" export is defined on the "axios" mock. Did you forget to return it from "vi.mock"?
+    cause: For ES modules, the factory must return default for default imports.
+    fixes:
+      - title: Return default from the factory
+        steps:
+          - Return an object with a default key holding the mocked value, plus any named exports
+          - Or spread the real module with importOriginal and override only what you need
+        limits: None.
+    tags: [vitest, mock, default, vi.mock]
+
+  - slug: vitest-mock-hoisting
+    title: Vitest error when mocking a module (hoisting)
+    summary: A vi.mock factory used a variable declared in the test file, but vi.mock is hoisted above it.
+    match:
+      - 'There was an error when mocking a module'
+      - 'vi\.mock\("[^"]+", factory\?\) is not returning an object'
+    example: |
+      Error: [vitest] There was an error when mocking a module. If you are using "vi.mock" factory, make sure there are no top level variables inside, since this call is hoisted to top of the file.
+      Caused by: ReferenceError: Cannot access 'mockFetch' before initialization
+    cause: vi.mock calls run before imports and top-level variables.
+    fixes:
+      - title: Use vi.hoisted
+        steps:
+          - 'Declare shared mocks with const { mockFetch } = vi.hoisted(() => ({ mockFetch: vi.fn() })) and use them in the factory'
+        limits: None.
+    tags: [vitest, mock, hoisted, vi.mock]
+
+  - slug: test-globals-not-defined
+    title: describe, it or expect is not defined
+    summary: Test functions are used as globals, but the runner does not provide globals.
+    match:
+      - 'ReferenceError: (describe|it|test|expect|vi|beforeEach|afterEach) is not defined'
+    example: |
+      ReferenceError: describe is not defined
+          at /app/src/math.test.ts:3:1
+    cause: Vitest does not inject globals by default, or the file is run with plain node instead of the test runner.
+    fixes:
+      - title: Import them or enable globals
+        steps:
+          - Import from vitest, for example import { describe, it, expect } from 'vitest'
+          - Or set test.globals true in vitest config and add vitest/globals to tsconfig types
+          - Run the file through the test runner, not node
+        limits: None.
+    tags: [vitest, globals, describe, test]
+
+  - slug: vitest-cjs-require
+    title: Vitest cannot be imported with require()
+    summary: A CommonJS file required vitest, which is ESM-only.
+    match:
+      - 'Vitest cannot be imported in a CommonJS module using require\(\)'
+    example: |
+      Error: Vitest cannot be imported in a CommonJS module using require(). Please use "import" instead.
+    cause: The test or config file is treated as CommonJS (no "type" module and a .js or .cjs extension).
+    fixes:
+      - title: Use an ES module config
+        steps:
+          - Rename the config to vitest.config.mts or set the package type to module
+          - Use import syntax in test files
+        limits: None.
+    tags: [vitest, esm, commonjs, config]
+
+  - slug: test-suite-no-tests
+    title: Test suite must contain at least one test
+    summary: The runner found a test file with no tests in it.
+    match:
+      - 'Your test suite must contain at least one test'
+      - 'No test suite found in file'
+    example: |
+      ● Test suite failed to run
+        Your test suite must contain at least one test.
+    cause: The file has no it or test calls, all tests are commented out, or a helper file matches the test file pattern.
+    fixes:
+      - title: Add a test or exclude the file
+        steps:
+          - Add a test, or rename helpers so they do not match *.test.* or *.spec.*
+          - Adjust testMatch or include patterns
+        limits: None.
+    tags: [jest, vitest, test, testmatch]
+
+  - slug: no-tests-found
+    title: No tests found
+    summary: The test runner found no test files matching its patterns.
+    match:
+      - 'No tests found, exiting with code 1'
+      - 'No test files found, exiting with code 1'
+    example: |
+      No tests found, exiting with code 1
+      Run with `--passWithNoTests` to exit with code 0
+    cause: The path or pattern on the command line does not match, the config points at the wrong folder, or there are no tests yet.
+    fixes:
+      - title: Check the pattern and the root
+        steps:
+          - Check testMatch, roots or include settings and the path you passed
+          - For packages without tests yet, use --passWithNoTests
+        limits: None.
+    tags: [jest, vitest, testmatch, pattern]
+
+  - slug: playwright-browsers-not-installed
+    title: Playwright browser executable doesn't exist
+    summary: Playwright was installed or updated but its browsers were not downloaded.
+    match:
+      - 'Executable doesn''t exist at .*ms-playwright'
+      - 'Please run the following command to download new browsers'
+    example: |
+      Error: browserType.launch: Executable doesn't exist at /home/dev/.cache/ms-playwright/chromium_headless_shell-1169/chrome-linux/headless_shell
+      ╔═════════════════════════════════════════════════════════════════════════╗
+      ║ Looks like Playwright Test or Playwright was just installed or updated. ║
+      ║ Please run the following command to download new browsers:              ║
+      ║                                                                         ║
+      ║     npx playwright install                                              ║
+    cause: Each Playwright version needs its matching browser builds, downloaded separately.
+    fixes:
+      - title: Install the browsers
+        steps:
+          - npx playwright install (add --with-deps on Linux and CI)
+          - In CI, run it after npm ci, or use the official Playwright Docker image of the same version
+        limits: None.
+    tags: [playwright, browsers, install, ci]
+
+  - slug: playwright-missing-host-deps
+    title: Host system is missing dependencies to run browsers
+    summary: Linux lacks system libraries that Playwright's browsers need.
+    match:
+      - 'Host system is missing dependencies to run browsers'
+    example: |
+      Host system is missing dependencies to run browsers.
+      Please install them with the following command:
+          sudo npx playwright install-deps
+    cause: Minimal Linux images and new distributions lack the shared libraries browsers load.
+    fixes:
+      - title: Install the system dependencies
+        steps:
+          - npx playwright install-deps (needs root), or npx playwright install --with-deps
+          - Or run tests in the mcr.microsoft.com/playwright image
+        limits: Needs root on the machine.
+    tags: [playwright, linux, dependencies, docker]
+
+  - slug: playwright-strict-mode
+    title: Playwright strict mode violation
+    summary: A locator matched more than one element when an action needs exactly one.
+    match:
+      - 'strict mode violation: .+ resolved to \d+ elements'
+    example: |
+      Error: locator.click: Error: strict mode violation: getByRole('button', { name: 'Save' }) resolved to 2 elements:
+    cause: Two elements share the same role and name, for example a dialog and the page both have a Save button.
+    fixes:
+      - title: Make the locator unique
+        steps:
+          - Scope it, for example page.getByRole('dialog').getByRole('button', ...)
+          - Use exact names, or .first() only when any match is fine
+        limits: None.
+    tags: [playwright, locator, strict, e2e]
+
+  - slug: playwright-timeout
+    title: Playwright timeout exceeded
+    summary: A Playwright action, assertion or whole test ran out of time.
+    match:
+      - 'Test timeout of \d+ms exceeded'
+      - 'locator\.\w+: Timeout \d+ms exceeded'
+    example: |
+      Test timeout of 30000ms exceeded.
+      Error: locator.click: Timeout 30000ms exceeded.
+      Call log:
+        - waiting for getByRole('button', { name: 'Submit' })
+    cause: The element never became visible or enabled, the locator does not match, the app is slow to start, or a navigation never happened.
+    fixes:
+      - title: Check what it waited for
+        steps:
+          - Read the call log to see the locator and its state
+          - Open the trace (npx playwright show-trace) to see the page at that moment
+          - Fix the locator, or wait for the network or state the app needs
+        limits: None.
+    tags: [playwright, timeout, locator, e2e]
+
+  - slug: cypress-could-not-verify-server
+    title: Cypress could not verify that the server is running
+    summary: Cypress was started before the app server was reachable at baseUrl.
+    match:
+      - 'Cypress could not verify that this server is running'
+    example: |
+      Cypress could not verify that this server is running:
+        > http://localhost:3000
+      We are verifying this server because it has been configured as your baseUrl.
+    cause: The dev server is not started, uses another port, or is still booting.
+    fixes:
+      - title: Start the app first and wait for it
+        steps:
+          - Start the server, then Cypress; in CI use start-server-and-test or wait-on
+          - Check baseUrl matches the server port
+        limits: None.
+    tags: [cypress, baseurl, server, e2e]
+
+  - slug: eslint-flat-config-missing
+    title: ESLint couldn't find an eslint.config file
+    summary: ESLint 9 uses flat config by default and found no eslint.config file.
+    match:
+      - 'ESLint couldn''t find an eslint\.config'
+    example: |
+      Oops! Something went wrong! :(
+      ESLint: 9.17.0
+      ESLint couldn't find an eslint.config.(js|mjs|cjs) file.
+      From ESLint v9.0.0, the default configuration file is now eslint.config.js.
+    cause: The project still has an old .eslintrc file, which ESLint 9 ignores.
+    fixes:
+      - title: Migrate to flat config
+        steps:
+          - Run npx @eslint/migrate-config .eslintrc.json to generate eslint.config.mjs
+          - Review the result and delete the old file
+        limits: Some plugins need newer versions for flat config.
+      - title: Stay on ESLint 8 for now
+        steps:
+          - Pin eslint to ^8 until the migration is done
+        limits: ESLint 8 is end of life.
+    tags: [eslint, flat-config, eslint9, eslintrc]
+
+  - slug: eslint-flat-config-env-key
+    title: ESLint config object uses the env key
+    summary: A flat config contains old eslintrc keys such as env, extends or plugins as an array.
+    match:
+      - 'A config object is using the "(env|extends|globals|parserOptions|plugins)" key, which is not supported in flat config'
+    example: |
+      A config object is using the "env" key, which is not supported in flat config system.
+      Flat config uses "languageOptions.globals" to define global variables.
+    cause: eslintrc-style settings were pasted into eslint.config.js.
+    fixes:
+      - title: Use the flat config equivalents
+        steps:
+          - Replace env with languageOptions.globals (use the globals package, for example globals.browser)
+          - Replace extends with spreading the shared configs into the exported array
+          - Load old-style configs through FlatCompat from @eslint/eslintrc
+        limits: None.
+    tags: [eslint, flat-config, env, migration]
+
+  - slug: typescript-eslint-file-not-in-project
+    title: typescript-eslint parsing error, file not included in project
+    summary: Type-aware linting found a file that is not part of any tsconfig it was given.
+    match:
+      - 'that TSConfig does not include this file'
+      - 'The file must be included in at least one of the projects provided'
+      - 'was not found by the project service'
+    example: |
+      /app/vite.config.ts
+        0:0  error  Parsing error: ESLint was configured to run on `<tsconfigRootDir>/vite.config.ts` using `parserOptions.project`: <tsconfigRootDir>/tsconfig.json
+      However, that TSConfig does not include this file.
+    cause: Config files, scripts or tests are linted with type information, but tsconfig include does not cover them.
+    fixes:
+      - title: Use the project service
+        steps:
+          - Set parserOptions.projectService true with allowDefaultProject listing loose files like *.config.ts
+        limits: None.
+      - title: Include the files
+        steps:
+          - Add them to a tsconfig (a tsconfig.eslint.json that includes everything), or ignore them in ESLint
+        limits: None.
+    tags: [eslint, typescript-eslint, tsconfig, parser]
+
+  - slug: eslint-rule-definition-not-found
+    title: Definition for rule was not found
+    summary: A config or inline comment refers to a lint rule from a plugin that is not loaded.
+    match:
+      - 'Definition for rule ''[^'']+'' was not found'
+    example: |
+      /app/src/App.tsx
+        1:1  error  Definition for rule 'react-hooks/exhaustive-deps' was not found  react-hooks/exhaustive-deps
+    cause: An eslint-disable comment or config names a rule whose plugin is not in the config, or the rule was renamed.
+    fixes:
+      - title: Load the plugin or drop the reference
+        steps:
+          - Add the plugin to the config (for flat config, import it and add it to plugins)
+          - Or remove eslint-disable comments for rules you do not use
+        limits: None.
+    tags: [eslint, rule, plugin, config]
+
+  - slug: eslint-missing-hook-dependency
+    title: React Hook has a missing dependency
+    summary: A useEffect, useMemo or useCallback uses a value that is not in its dependency array.
+    match:
+      - 'React Hook (useEffect|useCallback|useMemo|useLayoutEffect) has (a missing dependency|missing dependencies)'
+    example: |
+      src/Search.tsx
+        14:6  warning  React Hook useEffect has a missing dependency: 'query'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+    cause: The effect reads a prop, state or function that can change, so it could use stale values.
+    avoid:
+      - tried: Disabling the rule with a comment
+        why: Usually hides a stale-value bug
+    fixes:
+      - title: Add the dependency, stabilised if needed
+        steps:
+          - Add it to the array
+          - If that causes loops, wrap functions in useCallback, move them inside the effect, or use a ref for values that should not retrigger
+        limits: None.
+    tags: [react, eslint, useeffect, exhaustive-deps, hooks]
+
+  - slug: eslint-failed-to-load-plugin
+    title: ESLint failed to load plugin or config
+    summary: ESLint could not find a plugin or shared config named in the configuration.
+    match:
+      - 'ESLint couldn''t find the (plugin|config) "[^"]+"'
+      - 'Failed to load (plugin|config) ''[^'']+'' declared in'
+    example: |
+      ESLint couldn't find the plugin "eslint-plugin-react".
+      The package "eslint-plugin-react" was not found when loaded as a Node module from the directory "/app".
+    cause: The plugin is not installed in the project, or installed in another workspace package.
+    fixes:
+      - title: Install it where ESLint runs
+        steps:
+          - npm install -D <plugin> in the package that contains the config
+        limits: None.
+    tags: [eslint, plugin, install]
+
+  - slug: eslint-react-in-scope
+    title: React must be in scope when using JSX
+    summary: The old ESLint rule expects React imported in every JSX file, which the new JSX transform does not need.
+    match:
+      - '''React'' must be in scope when using JSX'
+    example: |
+      src/App.jsx
+        5:5  error  'React' must be in scope when using JSX  react/react-in-jsx-scope
+    cause: React 17+ with the automatic JSX runtime does not need the import, but the lint config still enables the rule.
+    fixes:
+      - title: Turn the rule off
+        steps:
+          - Add plugin:react/jsx-runtime (eslintrc) or the react jsx-runtime flat config, or set react/react-in-jsx-scope off
+        limits: None.
+    tags: [eslint, react, jsx, react-in-jsx-scope]
+
+  - slug: prettier-check-failed
+    title: Prettier found code style issues
+    summary: prettier --check found files that are not formatted.
+    match:
+      - 'Code style issues found in (the above file|\d+ files)\. Run Prettier with --write to fix'
+    example: |
+      Checking formatting...
+      [warn] src/App.tsx
+      [warn] Code style issues found in the above file. Run Prettier with --write to fix.
+    cause: Files were edited without running the formatter, or the editor uses a different Prettier version or config.
+    fixes:
+      - title: Format and commit
+        steps:
+          - Run npx prettier --write on the listed files (or the project)
+          - Use the project's Prettier version so local and CI output match
+        limits: None.
+    tags: [prettier, format, ci, lint]
+
+  - slug: babel-syntax-not-enabled
+    title: Babel support for the experimental syntax isn't enabled
+    summary: Babel met syntax (often JSX or TypeScript) without the preset that handles it.
+    match:
+      - 'Support for the experimental syntax ''[^'']+'' isn''t currently enabled'
+    example: |
+      SyntaxError: /app/src/App.js: Support for the experimental syntax 'jsx' isn't currently enabled (6:5):
+      Add @babel/preset-react (https://github.com/babel/babel/tree/main/packages/babel-preset-react) to the 'presets' section of your Babel config to enable transformation.
+    cause: The Babel config is missing, not found from this folder, or lacks the preset.
+    fixes:
+      - title: Add the preset
+        steps:
+          - Install and add @babel/preset-react (or @babel/preset-typescript) to presets
+          - Use babel.config.js at the root so packages and node_modules use it too
+        limits: None.
+    tags: [babel, jsx, preset, syntax]
+
+  - slug: husky-hook-failed
+    title: Git hook script failed (husky or lint-staged)
+    summary: A pre-commit or pre-push hook ran checks that failed, so git stopped.
+    match:
+      - 'husky - (pre-commit|pre-push|commit-msg) (script failed|hook exited with code)'
+    example: |
+      ✖ eslint --fix:
+      /app/src/api.ts
+        3:10  error  'unused' is defined but never used  @typescript-eslint/no-unused-vars
+      husky - pre-commit script failed (code 1)
+    cause: lint-staged, tests or commitlint failed on the staged files. The real failure is printed above.
+    avoid:
+      - tried: git commit --no-verify
+        why: Skips the team's checks; CI will fail instead
+    fixes:
+      - title: Fix the reported failure
+        steps:
+          - Scroll up to the failing command's output and fix it
+          - Stage the fixed files and commit again
+        limits: None.
+    tags: [husky, git-hooks, lint-staged, pre-commit]
+
+  - slug: git-hook-not-executable
+    title: Git hook was ignored because it is not executable
+    summary: Git skipped a hook script because it lacks the executable bit.
+    match:
+      - 'hook was ignored because it''s not set as executable'
+    example: |
+      hint: The '.husky/pre-commit' hook was ignored because it's not set as executable.
+      hint: You can disable this warning with `git config advice.ignoredHook false`.
+    cause: The hook file was created on Windows or copied without permissions.
+    fixes:
+      - title: Make it executable
+        steps:
+          - chmod +x .husky/pre-commit
+          - Record the bit in git with git update-index --chmod=+x .husky/pre-commit
+        limits: None.
+    tags: [git, hooks, husky, chmod]
+
+  - slug: turbo-missing-package-manager
+    title: Turborepo could not resolve workspaces, missing packageManager
+    summary: Turborepo needs the packageManager field in the root package.json.
+    match:
+      - 'Missing `packageManager` field in package\.json'
+    example: |2
+       x Could not resolve workspaces.
+        `-> Missing `packageManager` field in package.json
+    cause: Turborepo 2 reads packageManager to know how to find workspaces.
+    fixes:
+      - title: Add packageManager
+        steps:
+          - Add "packageManager" with the exact version, for example pnpm@9.15.0, to the root package.json
+          - Get your version with pnpm --version (or npm, yarn)
+        limits: None.
+    tags: [turborepo, packagemanager, monorepo]
+
+  - slug: nodemon-app-crashed
+    title: nodemon app crashed, waiting for file changes
+    summary: The app started by nodemon exited with an error; the cause is printed above this line.
+    fallback: true
+    match:
+      - 'app crashed - waiting for file changes before starting'
+    example: |
+      [nodemon] app crashed - waiting for file changes before starting...
+    cause: nodemon only reports that the process stopped. The real error (missing module, port in use, syntax error) is above.
+    fixes:
+      - title: Read the error above
+        steps:
+          - Scroll up to the first error after [nodemon] starting
+          - Fix it; nodemon restarts on the next save
+        limits: None.
+    tags: [nodemon, crash, dev-server]
+
+  - slug: electron-failed-to-install
+    title: Electron failed to install correctly
+    summary: The Electron package is installed but its binary download is missing.
+    match:
+      - 'Electron failed to install correctly, please delete node_modules/electron'
+    example: |
+      Error: Electron failed to install correctly, please delete node_modules/electron and try installing again
+    cause: The postinstall download was blocked (proxy, network, ignored install scripts in pnpm 10 or with --ignore-scripts).
+    fixes:
+      - title: Run the download again
+        steps:
+          - Delete node_modules/electron and reinstall
+          - With pnpm 10, allow its build script (pnpm approve-builds)
+          - Behind a proxy, set ELECTRON_GET_USE_PROXY and the proxy variables, or ELECTRON_MIRROR
+        limits: None.
+    tags: [electron, install, postinstall, binary]
+
+  - slug: esbuild-dynamic-require
+    title: Dynamic require is not supported
+    summary: An ES module bundle contains a require() call for a module that was left external.
+    match:
+      - 'Dynamic require of "[^"]+" is not supported'
+    example: |
+      Error: Dynamic require of "fs" is not supported
+          at file:///app/dist/index.mjs:12:9
+    cause: esbuild (or tsup, Vite library mode) output format is ESM, but a CommonJS dependency calls require, which ES modules lack.
+    fixes:
+      - title: Give the bundle a require
+        steps:
+          - Add a banner that defines require with createRequire(import.meta.url)
+          - Or bundle that dependency instead of marking it external, or output CommonJS
+        limits: None.
+    tags: [esbuild, tsup, esm, require, bundle]
+
+  - slug: esbuild-could-not-resolve
+    title: esbuild Could not resolve
+    summary: esbuild could not find an imported package or file.
+    match:
+      - '\[ERROR\] Could not resolve "[^"]+"'
+    example: |
+      ✘ [ERROR] Could not resolve "@acme/shared"
+          src/index.ts:1:23:
+            1 │ import { log } from "@acme/shared";
+    cause: The package is not installed for this workspace, or it is a workspace package that has not been built.
+    fixes:
+      - title: Install or build the dependency
+        steps:
+          - Install it in the package being bundled
+          - For workspace packages, build them first or point their package.json exports at source
+          - Mark packages that should stay external with --external
+        limits: None.
+    tags: [esbuild, resolve, bundle, monorepo]
+
+  - slug: jsdom-localstorage-opaque-origin
+    title: localStorage is not available for opaque origins
+    summary: Code in a jsdom test used localStorage, but the test page has no URL.
+    match:
+      - 'localStorage is not available for opaque origins'
+    example: |
+      SecurityError: localStorage is not available for opaque origins
+    cause: jsdom gives a page with the URL about:blank an opaque origin, and opaque origins have no storage. Jest 23.4 and older used about:blank for tests by default, and a jsdom created without a url option does the same.
+    fixes:
+      - title: Give the test page a URL
+        steps:
+          - In Jest 28 and later, set testEnvironmentOptions.url to http://localhost/
+          - In older Jest, set testURL to http://localhost/
+          - 'When creating jsdom yourself, pass a url option, for example new JSDOM(html, { url: "http://localhost/" })'
+        limits: None.
+    tags: [jest, jsdom, localstorage, testing]

@@ -1,0 +1,254 @@
+namespace: tool/cloud
+area: Cloud and hosting
+cards:
+  - slug: aws-unable-to-locate-credentials
+    title: AWS Unable to locate credentials
+    summary: The AWS CLI or SDK found no credentials in any of the places it checks.
+    match:
+      - 'Unable to locate credentials\. You can configure credentials by running "aws configure"'
+      - 'CredentialsProviderError: Could not load credentials from any providers'
+      - 'NoCredentialsError: Unable to locate credentials'
+    example: |
+      Unable to locate credentials. You can configure credentials by running "aws configure".
+    cause: No environment variables, profile, SSO session or instance role is available to this process; or AWS_PROFILE names a profile that does not exist.
+    fixes:
+      - title: Give the process credentials
+        steps:
+          - For SSO, run aws sso login --profile <name> and set AWS_PROFILE
+          - In CI, use OIDC role assumption (for example aws-actions/configure-aws-credentials) instead of long-lived keys
+          - On AWS compute, attach an IAM role
+        limits: None.
+    tags: [aws, credentials, cli, sdk]
+
+  - slug: aws-expired-token
+    title: AWS ExpiredToken, the security token included in the request is expired
+    summary: Temporary AWS credentials (SSO or assumed role) have expired.
+    match:
+      - 'The security token included in the request is expired'
+      - 'Token has expired and refresh failed'
+    example: |
+      An error occurred (ExpiredToken) when calling the GetCallerIdentity operation: The security token included in the request is expired
+    cause: SSO and assumed-role sessions last a limited time.
+    fixes:
+      - title: Refresh the session
+        steps:
+          - aws sso login (or assume the role again)
+          - Remove stale AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and AWS_SESSION_TOKEN variables that override the profile
+        limits: None.
+    tags: [aws, sso, token, expired]
+
+  - slug: aws-access-denied
+    title: AWS AccessDenied, not authorized to perform action
+    summary: The IAM identity lacks permission for that API action on that resource.
+    match:
+      - 'is not authorized to perform: [\w:*-]+ on resource'
+    example: |
+      An error occurred (AccessDeniedException) when calling the PutItem operation: User: arn:aws:sts::123456789012:assumed-role/app-role/i-0abc is not authorized to perform: dynamodb:PutItem on resource: arn:aws:dynamodb:eu-west-1:123456789012:table/orders because no identity-based policy allows the dynamodb:PutItem action
+    cause: The policy does not allow the action, the resource ARN or region differs, or an SCP or permission boundary blocks it.
+    fixes:
+      - title: Grant the specific action
+        steps:
+          - Check which identity runs with aws sts get-caller-identity
+          - Add the named action for that resource ARN to the role's policy
+        limits: Prefer narrow policies over wildcards.
+    tags: [aws, iam, permissions, access-denied]
+
+  - slug: aws-s3-signature-region
+    title: S3 PermanentRedirect or wrong region
+    summary: A request went to the wrong regional endpoint for the bucket.
+    match:
+      - 'PermanentRedirect: The bucket you are attempting to access must be addressed using the specified endpoint'
+      - 'The authorization header is malformed; the region ''[\w-]+'' is wrong'
+    example: |
+      An error occurred (AuthorizationHeaderMalformed) when calling the GetObject operation: The authorization header is malformed; the region 'us-east-1' is wrong; expecting 'eu-west-1'
+    cause: The client is configured for another region than the bucket.
+    fixes:
+      - title: Use the bucket's region
+        steps:
+          - Set the region in the client or AWS_REGION to the bucket's region
+        limits: None.
+    tags: [aws, s3, region]
+
+  - slug: aws-lambda-timeout
+    title: AWS Lambda Task timed out
+    summary: A Lambda function ran past its configured timeout.
+    match:
+      - 'Task timed out after [\d.]+ seconds'
+    example: |
+      2026-05-04T11:02:33.512Z 3f2a Task timed out after 3.00 seconds
+    cause: The default timeout is 3 seconds; slow calls, cold starts, or a database connection that cannot be reached from the VPC can exceed it.
+    fixes:
+      - title: Find the slow call and set a realistic timeout
+        steps:
+          - Raise the timeout to fit real work
+          - If it hangs on network calls in a VPC, add a NAT gateway or VPC endpoints
+          - Create clients outside the handler so they are reused
+        limits: None.
+    tags: [aws, lambda, timeout, vpc]
+
+  - slug: terraform-state-lock
+    title: Terraform Error acquiring the state lock
+    summary: Another Terraform run holds the state lock, or an old run left it behind.
+    match:
+      - 'Error acquiring the state lock'
+    example: |
+      Error: Error acquiring the state lock
+      Error message: ConditionalCheckFailedException: The conditional request failed
+      Lock Info:
+        ID:        2c5e7a1b-9f0d-4c3e-8a6b-1d2e3f4a5b6c
+        Operation: OperationTypeApply
+    cause: A concurrent apply (CI and a laptop), or an interrupted run.
+    fixes:
+      - title: Wait, then unlock only if stale
+        steps:
+          - Make sure no other run is active
+          - terraform force-unlock <ID> for a stale lock
+        limits: Unlocking a live run can corrupt state.
+    tags: [terraform, state, lock]
+
+  - slug: terraform-init-required
+    title: Terraform Inconsistent dependency lock file or init required
+    summary: Providers or modules changed and terraform init must run again.
+    match:
+      - 'Inconsistent dependency lock file'
+      - 'Error: Backend initialization required, please run "terraform init"'
+      - 'Error: Module not installed'
+    example: |
+      Error: Inconsistent dependency lock file
+      The following dependency selections recorded in the lock file are inconsistent with the current configuration:
+        - provider registry.terraform.io/hashicorp/aws: required by this configuration but no version is selected
+    cause: Provider or module versions or backend settings changed since the last init.
+    fixes:
+      - title: Run init again
+        steps:
+          - terraform init -upgrade, then commit .terraform.lock.hcl
+          - For lock files used on several OSes, terraform providers lock -platform=linux_amd64 -platform=darwin_arm64
+        limits: None.
+    tags: [terraform, init, providers, lockfile]
+
+  - slug: vercel-function-timeout
+    title: Vercel FUNCTION_INVOCATION_TIMEOUT
+    summary: A serverless function ran longer than the plan's limit.
+    match:
+      - 'FUNCTION_INVOCATION_TIMEOUT'
+      - 'Vercel Runtime Timeout Error: Task timed out after \d+ seconds'
+    example: |
+      504: GATEWAY_TIMEOUT
+      Code: FUNCTION_INVOCATION_TIMEOUT
+    cause: Slow upstream calls, a database far from the function region, or waiting for a connection that never answers.
+    fixes:
+      - title: Make it faster or allow more time
+        steps:
+          - Put the function region close to the database
+          - Set maxDuration where your plan allows
+          - Move long work to a background job or queue
+        limits: Limits depend on the plan.
+    tags: [vercel, serverless, timeout]
+
+  - slug: vercel-build-env-missing
+    title: Deploy build fails because an environment variable is missing
+    summary: The build works locally but fails on the hosting platform because variables from .env are not set there.
+    match:
+      - 'Error: Command "(npm|pnpm|yarn|bun) run build" exited with 1'
+    fallback: true
+    example: |
+      Error: Command "npm run build" exited with 1
+    cause: Local .env files are not uploaded. Variables must be added in the platform settings for each environment (production, preview).
+    fixes:
+      - title: Read the build log, then set the variables
+        steps:
+          - Scroll up to the first error in the build log
+          - Add missing variables in the project settings for the right environments, then redeploy
+          - Check case-sensitive imports; Linux builds fail on wrong case that macOS ignores
+        limits: None.
+    tags: [vercel, netlify, deploy, env, build]
+
+  - slug: firebase-permission-denied
+    title: Firebase Missing or insufficient permissions
+    summary: Firestore or Realtime Database security rules denied the request.
+    match:
+      - 'FirebaseError: Missing or insufficient permissions'
+      - 'PERMISSION_DENIED: Missing or insufficient permissions'
+    example: |
+      FirebaseError: Missing or insufficient permissions.
+    cause: The rules do not allow this read or write for the current user, or the request runs before sign-in finishes so request.auth is null.
+    avoid:
+      - tried: allow read, write if true
+        why: Opens the database to everyone
+    fixes:
+      - title: Write rules for the real access pattern
+        steps:
+          - Test the query in the Rules Playground
+          - Wait for the auth state before querying user data
+          - Add rules like request.auth.uid == userId for per-user documents
+        limits: None.
+    tags: [firebase, firestore, rules, auth]
+
+  - slug: firebase-no-app
+    title: Firebase No Firebase App has been created
+    summary: Firebase services were used before initializeApp ran.
+    match:
+      - 'No Firebase App ''\[DEFAULT\]'' has been created'
+    example: |
+      FirebaseError: Firebase: No Firebase App '[DEFAULT]' has been created - call initializeApp() first (app/no-app).
+    cause: The module that calls initializeApp is imported after the code that uses Firebase, or not at all.
+    fixes:
+      - title: Initialise once, early
+        steps:
+          - Create a firebase.ts that calls initializeApp and exports the services, and import services only from there
+        limits: None.
+    tags: [firebase, initializeapp]
+
+  - slug: gcloud-adc-not-found
+    title: Google Application Default Credentials not found
+    summary: A Google Cloud client library found no credentials.
+    match:
+      - 'Could not load the default credentials'
+      - 'DefaultCredentialsError: Your default credentials were not found'
+    example: |
+      Error: Could not load the default credentials. Browse to https://cloud.google.com/docs/authentication/getting-started for more information.
+    cause: Locally, ADC has not been set up; in CI or other clouds, no service account or workload identity is configured.
+    fixes:
+      - title: Set up ADC
+        steps:
+          - Locally, gcloud auth application-default login
+          - In CI, use workload identity federation; on GCP, attach a service account
+        limits: Avoid downloading service account key files where possible.
+    tags: [gcp, gcloud, credentials, adc]
+
+  - slug: stripe-webhook-signature
+    title: Stripe webhook signature verification failed
+    summary: The webhook handler could not verify Stripe's signature.
+    match:
+      - 'No signatures found matching the expected signature for payload'
+      - 'Webhook signature verification failed'
+    example: |
+      StripeSignatureVerificationError: No signatures found matching the expected signature for payload. Are you passing the raw request body you received from Stripe?
+    cause: The body was parsed as JSON before verification (it needs the raw bytes), or the endpoint secret belongs to another endpoint or to the Stripe CLI.
+    fixes:
+      - title: Verify the raw body with the right secret
+        steps:
+          - "Use express.raw({ type: 'application/json' }) for the webhook route, or await req.text() in Next.js route handlers"
+          - Use the signing secret printed by stripe listen when testing locally
+        limits: None.
+    tags: [stripe, webhook, signature, raw-body]
+
+  - slug: oauth-redirect-uri-mismatch
+    title: OAuth redirect_uri_mismatch
+    summary: The redirect URL sent in the login request is not registered with the provider.
+    match:
+      - 'redirect_uri_mismatch'
+      - 'The redirect_uri is not associated with this application'
+      - 'Invalid redirect_uri'
+    example: |
+      Error 400: redirect_uri_mismatch
+      You can't sign in to this app because it doesn't comply with Google's OAuth 2.0 policy.
+      Request details: redirect_uri=http://localhost:3000/api/auth/callback/google
+    cause: The exact URL (scheme, host, port and path) is missing from the allowed list, or the app builds the URL from the wrong host behind a proxy.
+    fixes:
+      - title: Register the exact URL
+        steps:
+          - Add the redirect_uri shown in the error to the provider's allowed redirect URLs
+          - For Auth.js, set AUTH_URL (or NEXTAUTH_URL) and trust the proxy host in production
+        limits: None.
+    tags: [oauth, auth, google, github, nextauth]

@@ -1,0 +1,20 @@
+{
+  "name": "tree-of-knowledge",
+  "interface": {
+    "displayName": "Tree of Knowledge"
+  },
+  "plugins": [
+    {
+      "name": "tree",
+      "source": {
+        "source": "local",
+        "path": "./plugins/codex"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}

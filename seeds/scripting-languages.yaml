@@ -1,0 +1,480 @@
+namespace: rt/scripting-languages
+area: Other languages
+cards:
+  - slug: ruby-undefined-method-nil
+    title: Ruby undefined method for nil
+    summary: Ruby called a method on nil.
+    match:
+      - 'undefined method [`''][\w?!=\[\]]+'' for nil'
+    example: |
+      app/models/order.rb:12:in 'total': undefined method 'price' for nil (NoMethodError)
+    cause: A lookup returned nil (find_by, a hash key, an association), or a variable was never set.
+    fixes:
+      - title: Handle the nil case
+        steps:
+          - Find where the value comes from; use find (raises) instead of find_by when it must exist
+          - Use safe navigation (order&.price) or a guard where nil is valid
+        limits: None.
+    tags: [ruby, nomethoderror, nil, rails]
+
+  - slug: ruby-cannot-load-such-file
+    title: Ruby cannot load such file (LoadError)
+    summary: require could not find a file or gem.
+    match:
+      - 'cannot load such file -- [\w/.-]+ \(LoadError\)'
+    example: |
+      <internal:/usr/lib/ruby/3.3.0/rubygems/core_ext/kernel_require.rb>:136:in 'require': cannot load such file -- httparty (LoadError)
+    cause: The gem is not installed for this Ruby, the script runs without bundle exec, or a relative path is wrong.
+    fixes:
+      - title: Install and run with Bundler
+        steps:
+          - Add the gem to the Gemfile, bundle install, and run with bundle exec
+          - Use require_relative for local files
+        limits: None.
+    tags: [ruby, require, bundler, gems]
+
+  - slug: ruby-version-gemfile-mismatch
+    title: Your Ruby version is X, but your Gemfile specified Y
+    summary: The Ruby running the app is not the version the Gemfile requires.
+    match:
+      - 'Your Ruby version is [\d.]+, but your Gemfile specified [\d.]+'
+    example: |
+      Your Ruby version is 2.6.10, but your Gemfile specified 3.3.0
+    cause: The system Ruby runs instead of the one from a version manager.
+    fixes:
+      - title: Use the project's Ruby
+        steps:
+          - Install it with rbenv, asdf or mise, and check .ruby-version is picked up (which ruby)
+        limits: None.
+    tags: [ruby, version, rbenv, gemfile]
+
+  - slug: bundler-version-not-found
+    title: Could not find bundler version required by Gemfile.lock
+    summary: The Bundler version in the lockfile is not installed.
+    match:
+      - 'Could not find ''bundler'' \([\d.]+\) required by your [\w/.]*Gemfile\.lock'
+    example: |
+      Could not find 'bundler' (2.5.6) required by your /app/Gemfile.lock. (Gem::GemNotFoundException)
+      To update to the latest version installed on your system, run `bundle update --bundler`.
+      To install the missing version, run `gem install bundler:2.5.6`
+    cause: The lockfile was made with a different Bundler.
+    fixes:
+      - title: Install that Bundler
+        steps:
+          - gem install bundler -v 2.5.6 (the version from BUNDLED WITH)
+        limits: None.
+    tags: [ruby, bundler, gemfile-lock]
+
+  - slug: rails-routing-error
+    title: Rails RoutingError no route matches
+    summary: Rails has no route for the request method and path.
+    match:
+      - 'ActionController::RoutingError \(No route matches \[\w+\] "[^"]*"\)'
+    example: |
+      ActionController::RoutingError (No route matches [POST] "/users/sign_out"):
+    cause: The route is missing, the method differs (a link sends GET where DELETE is expected), or the path has a typo.
+    fixes:
+      - title: Compare with rails routes
+        steps:
+          - bin/rails routes -g users to see the defined routes
+          - Use button_to or data-turbo-method for DELETE links
+        limits: None.
+    tags: [rails, routing, 404]
+
+  - slug: rails-invalid-authenticity-token
+    title: Rails InvalidAuthenticityToken
+    summary: Rails rejected a form or request because the CSRF token was missing or wrong.
+    match:
+      - 'ActionController::InvalidAuthenticityToken'
+    example: |
+      ActionController::InvalidAuthenticityToken (Can't verify CSRF token authenticity.):
+    cause: A form is built without the token, a JavaScript request does not send X-CSRF-Token, or the session cookie is lost (domain or HTTPS settings).
+    fixes:
+      - title: Send the token
+        steps:
+          - Use form_with, or read the csrf-token meta tag and send it as X-CSRF-Token
+          - For API-only controllers with token auth, skip forgery protection there
+        limits: Do not turn off CSRF protection for cookie-based sessions.
+    tags: [rails, csrf, forms, security]
+
+  - slug: rails-record-not-found
+    title: Rails ActiveRecord RecordNotFound
+    summary: find was called with an id that does not exist.
+    match:
+      - 'ActiveRecord::RecordNotFound \(Couldn''t find \w+'
+    example: |
+      ActiveRecord::RecordNotFound (Couldn't find User with 'id'=42):
+    cause: The record was deleted, the id is wrong, or it is scoped to another user.
+    fixes:
+      - title: Expect it or handle it
+        steps:
+          - In production, Rails returns 404 for this; use find_by when missing is normal
+        limits: None.
+    tags: [rails, activerecord, 404]
+
+  - slug: rails-unpermitted-parameter
+    title: Rails Unpermitted parameter
+    summary: Strong parameters dropped a field from the request.
+    match:
+      - 'Unpermitted parameters?: :\w+'
+    example: |
+      Unpermitted parameter: :avatar. Context: { controller: UsersController, action: update, request: #<ActionDispatch::Request PATCH "/users/1"> }
+    cause: The field is not listed in permit.
+    fixes:
+      - title: Permit it
+        steps:
+          - Add it to params.require(:user).permit(...), and use avatar [] for arrays or hash syntax for nested fields
+        limits: Only permit fields users may set.
+    tags: [rails, strong-parameters, params]
+
+  - slug: rails-blocked-host
+    title: Rails Blocked hosts
+    summary: Rails rejected a request because its Host header is not allowed.
+    match:
+      - 'Blocked hosts?: [\w.:-]+'
+    example: |
+      [ActionDispatch::HostAuthorization::DefaultResponseApp] Blocked hosts: abc123.ngrok-free.app
+    cause: Host authorization only allows configured hosts, which protects against DNS rebinding.
+    fixes:
+      - title: Allow the host
+        steps:
+          - Add config.hosts << "abc123.ngrok-free.app" (or a pattern) in the environment config
+        limits: None.
+    tags: [rails, hosts, ngrok, development]
+
+  - slug: rails-zeitwerk-expected-constant
+    title: Zeitwerk expected file to define constant
+    summary: The Rails autoloader found a file whose class name does not match its path.
+    match:
+      - 'Zeitwerk::NameError: expected file [^ ]+ to define constant [\w:]+'
+    example: |
+      Zeitwerk::NameError: expected file /app/app/services/pdf_exporter.rb to define constant PdfExporter, but didn't
+    cause: The class is named PDFExporter while the file implies PdfExporter, or the namespace folder differs.
+    fixes:
+      - title: Match names to paths
+        steps:
+          - Rename the class or file, or add an inflection for acronyms (inflect.acronym "PDF")
+          - Check with bin/rails zeitwerk:check
+        limits: None.
+    tags: [rails, zeitwerk, autoload]
+
+  - slug: rails-server-already-running
+    title: Rails a server is already running
+    summary: A stale server.pid file stops rails server from starting.
+    match:
+      - 'A server is already running(\. Check| \(pid: \d+, file: )'
+    example: |
+      A server is already running (pid: 1234, file: /app/tmp/pids/server.pid).
+      Exiting
+    cause: The previous server crashed or a container stopped without removing the pid file.
+    fixes:
+      - title: Remove the stale pid
+        steps:
+          - Check the process is not running, then delete tmp/pids/server.pid
+          - In Docker, delete it in the entrypoint before starting
+        limits: None.
+    tags: [rails, server, pid, docker]
+
+  - slug: rails-asset-not-present
+    title: Rails asset is not present in the asset pipeline
+    summary: A view refers to an asset that was not built or is not in the pipeline.
+    match:
+      - 'The asset "[^"]+" is not present in the asset pipeline'
+    example: |
+      ActionView::Template::Error (The asset "application.css" is not present in the asset pipeline.):
+    cause: CSS or JS builds (cssbundling, Tailwind) did not run, or the file is not in a path the pipeline serves.
+    fixes:
+      - title: Build the assets
+        steps:
+          - Run bin/dev in development, or bin/rails assets:precompile in production builds
+        limits: None.
+    tags: [rails, assets, propshaft, sprockets]
+
+  - slug: gem-native-extension-failed
+    title: Failed to build gem native extension
+    summary: A gem with C code could not compile.
+    match:
+      - 'ERROR: Failed to build gem native extension'
+      - 'An error occurred while installing [\w-]+ \([\d.]+\), and Bundler cannot continue'
+    example: |
+      Gem::Ext::BuildError: ERROR: Failed to build gem native extension.
+      An error occurred while installing pg (1.5.6), and Bundler cannot continue.
+    cause: The system library or headers are missing (libpq for pg, MySQL client for mysql2), or no compiler is installed.
+    fixes:
+      - title: Install the system packages
+        steps:
+          - Read mkmf.log for the missing library; install it (libpq-dev, default-libmysqlclient-dev, build-essential)
+          - On macOS, pass the Homebrew path, for example bundle config build.pg --with-pg-config=$(brew --prefix libpq)/bin/pg_config
+        limits: None.
+    tags: [ruby, gems, native-extension, bundler]
+
+  - slug: php-undefined-array-key
+    title: PHP Warning Undefined array key
+    summary: PHP code read an array key that does not exist.
+    match:
+      - 'Warning: Undefined (array key|index|offset) "?[\w-]+"?'
+    example: |
+      Warning: Undefined array key "email" in /var/www/html/register.php on line 8
+    cause: A form field was not sent, or the data has a different shape.
+    fixes:
+      - title: Check before reading
+        steps:
+          - Use $_POST['email'] ?? '' or isset() before reading
+        limits: None.
+    tags: [php, arrays, warnings]
+
+  - slug: php-member-function-on-null
+    title: PHP Call to a member function on null
+    summary: A method was called on a variable that is null.
+    match:
+      - 'Call to a member function \w+\(\) on null'
+    example: |
+      PHP Fatal error:  Uncaught Error: Call to a member function format() on null in /var/www/app/Invoice.php:20
+    cause: A query returned no row, a relationship is empty, or a dependency was not set.
+    fixes:
+      - title: Handle the missing object
+        steps:
+          - Check for null first, use the nullsafe operator ?->, or use findOrFail in Laravel
+        limits: None.
+    tags: [php, null, laravel]
+
+  - slug: php-class-not-found
+    title: PHP Class not found
+    summary: PHP could not autoload a class.
+    match:
+      - 'Class "[\w\\]+" not found'
+    example: |
+      PHP Fatal error:  Uncaught Error: Class "App\Services\Mailer" not found in /var/www/app/routes/web.php:12
+    cause: The namespace does not match the folder (PSR-4), the use statement is missing, or the autoloader is out of date.
+    fixes:
+      - title: Fix namespace and regenerate autoload
+        steps:
+          - Match the namespace to the folder and file name, with the same case
+          - Run composer dump-autoload
+        limits: None.
+    tags: [php, composer, autoload, psr-4]
+
+  - slug: php-headers-already-sent
+    title: PHP Cannot modify header information, headers already sent
+    summary: PHP tried to set a header or cookie after output started.
+    match:
+      - 'Cannot modify header information - headers already sent by'
+    example: |
+      Warning: Cannot modify header information - headers already sent by (output started at /var/www/html/config.php:1) in /var/www/html/login.php on line 15
+    cause: Something printed output first, often whitespace before <?php, a BOM, or an echo.
+    fixes:
+      - title: Remove the early output
+        steps:
+          - Open the file and line named in output started at, and remove whitespace or the BOM
+          - Leave out the closing ?> tag in PHP-only files
+        limits: None.
+    tags: [php, headers, output, cookies]
+
+  - slug: php-max-execution-time
+    title: PHP Maximum execution time exceeded
+    summary: A PHP script ran longer than max_execution_time.
+    match:
+      - 'Maximum execution time of \d+ seconds exceeded'
+    example: |
+      PHP Fatal error:  Maximum execution time of 30 seconds exceeded in /var/www/app/Import.php on line 88
+    cause: A slow loop or external call in a web request.
+    fixes:
+      - title: Move slow work to a queue
+        steps:
+          - Process large jobs in a queue worker or CLI command
+          - Raise the limit only for scripts that need it with set_time_limit
+        limits: None.
+    tags: [php, timeout, queue]
+
+  - slug: php-upload-max-filesize
+    title: PHP uploaded file exceeds upload_max_filesize
+    summary: An upload is larger than PHP allows.
+    match:
+      - 'The uploaded file exceeds the upload_max_filesize directive in php\.ini'
+      - 'POST Content-Length of \d+ bytes exceeds the limit of \d+ bytes'
+    example: |
+      PHP Warning:  POST Content-Length of 15728640 bytes exceeds the limit of 8388608 bytes in Unknown on line 0
+    cause: upload_max_filesize and post_max_size default to small values.
+    fixes:
+      - title: Raise both limits
+        steps:
+          - Set upload_max_filesize and post_max_size in php.ini (and the web server's body limit), then restart PHP-FPM
+        limits: None.
+    tags: [php, upload, php-ini]
+
+  - slug: php-pdo-could-not-find-driver
+    title: PHP PDOException could not find driver
+    summary: The PDO driver for the database is not installed or enabled.
+    match:
+      - 'PDOException: could not find driver'
+      - 'could not find driver \(Connection: \w+'
+    example: |
+      Illuminate\Database\QueryException: could not find driver (Connection: mysql, SQL: select * from `users`)
+    cause: The extension (pdo_mysql, pdo_pgsql, pdo_sqlite) is missing for the PHP that runs, which can differ between CLI and web.
+    fixes:
+      - title: Install and enable the extension
+        steps:
+          - Install it (php8.3-mysql, or docker-php-ext-install pdo_mysql) and restart PHP-FPM
+          - Check php -m and phpinfo() for the same PHP
+        limits: None.
+    tags: [php, pdo, database, extensions]
+
+  - slug: laravel-419-page-expired
+    title: Laravel 419 Page Expired
+    summary: Laravel rejected a form because the CSRF token was missing or the session expired.
+    match:
+      - '419 \| Page Expired'
+    example: |
+      419 | Page Expired
+    cause: The form lacks @csrf, the session cookie is not saved (SESSION_DOMAIN, HTTPS settings), or the page was open too long.
+    fixes:
+      - title: Send the token and keep the session
+        steps:
+          - Add @csrf in forms, and send X-CSRF-TOKEN for JavaScript requests
+          - Check SESSION_DOMAIN and SESSION_SECURE_COOKIE match how the site is served
+        limits: None.
+    tags: [laravel, csrf, session, 419]
+
+  - slug: laravel-target-class-not-exist
+    title: Laravel Target class does not exist
+    summary: Laravel's container could not find a controller or class.
+    match:
+      - 'Target class \[[\w\\]+\] does not exist'
+    example: |
+      Illuminate\Contracts\Container\BindingResolutionException: Target class [UserController] does not exist.
+    cause: Routes use a short name without the namespace.
+    fixes:
+      - title: Reference the full class
+        steps:
+          - Import the controller and use [UserController::class, 'index'] in routes
+          - Run composer dump-autoload if the file moved
+        limits: None.
+    tags: [laravel, routes, controllers]
+
+  - slug: laravel-vite-manifest-not-found
+    title: Laravel Vite manifest not found
+    summary: The app uses @vite but the frontend was not built.
+    match:
+      - 'Vite manifest not found at: [^ ]+manifest\.json'
+    example: |
+      Illuminate\Foundation\ViteManifestNotFoundException: Vite manifest not found at: /var/www/public/build/manifest.json
+    cause: npm run build did not run in this environment, or the build folder is not deployed.
+    fixes:
+      - title: Build or run the dev server
+        steps:
+          - Run npm run dev while developing, and npm run build during deploys
+        limits: None.
+    tags: [laravel, vite, assets]
+
+  - slug: laravel-mass-assignment
+    title: Laravel add field to fillable property to allow mass assignment
+    summary: A model's create or update included a field not marked fillable.
+    match:
+      - 'Add \[\w+\] to fillable property to allow mass assignment on'
+    example: |
+      Illuminate\Database\Eloquent\MassAssignmentException: Add [name] to fillable property to allow mass assignment on [App\Models\Product].
+    cause: Eloquent guards against setting fields from user input by accident.
+    fixes:
+      - title: List fillable fields
+        steps:
+          - Add the field to protected $fillable on the model, and pass validated data only
+        limits: None.
+    tags: [laravel, eloquent, mass-assignment]
+
+  - slug: laravel-db-connection-refused
+    title: Laravel SQLSTATE 2002 Connection refused
+    summary: Laravel could not connect to the database server.
+    match:
+      - 'SQLSTATE\[HY000\] \[2002\] (Connection refused|No such file or directory)'
+    example: |
+      SQLSTATE[HY000] [2002] Connection refused (Connection: mysql, SQL: select * from `sessions` where `id` = abc limit 1)
+    cause: DB_HOST is 127.0.0.1 inside Docker (use the service name), the server is down, or the config is cached.
+    fixes:
+      - title: Fix the host and clear the cache
+        steps:
+          - Set DB_HOST to the database service name in Docker, or to the right host
+          - Run php artisan config:clear after changing .env
+        limits: None.
+    tags: [laravel, mysql, docker, database]
+
+  - slug: laravel-route-not-defined
+    title: Laravel Route not defined
+    summary: Code refers to a named route that does not exist.
+    match:
+      - 'Route \[[\w.-]+\] not defined'
+    example: |
+      Symfony\Component\Routing\Exception\RouteNotFoundException: Route [login] not defined.
+    cause: The auth middleware redirects to a login route that the app does not define, or a route name has a typo.
+    fixes:
+      - title: Name the route or change the redirect
+        steps:
+          - Add ->name('login') to the login route, or return JSON 401 for API requests (Accept application/json)
+          - php artisan route:list to check names
+        limits: None.
+    tags: [laravel, routes, auth]
+
+  - slug: composer-lock-not-up-to-date
+    title: Composer lock file is not up to date
+    summary: composer.json changed after composer.lock was written.
+    match:
+      - 'The lock file is not up to date with the latest changes in composer\.json'
+    example: |
+      Warning: The lock file is not up to date with the latest changes in composer.json. You may be getting outdated dependencies. It is recommended that you run `composer update` or `composer update <package name>`.
+    cause: Someone edited composer.json without updating the lockfile.
+    fixes:
+      - title: Update the lock for the changed packages
+        steps:
+          - composer update <changed-package> (or composer update --lock for metadata-only changes), and commit composer.lock
+        limits: None.
+    tags: [composer, php, lockfile]
+
+  - slug: elixir-undefined-function
+    title: Elixir UndefinedFunctionError function is undefined
+    summary: Elixir called a function that does not exist with that name and arity.
+    match:
+      - '\(UndefinedFunctionError\) function [\w.!?]+/\d+ is undefined'
+    example: |
+      ** (UndefinedFunctionError) function MyApp.Accounts.get_user/2 is undefined or private
+    cause: The arity differs, the function is private (defp), the module is not compiled, or a dependency is missing.
+    fixes:
+      - title: Match name, arity and visibility
+        steps:
+          - Check the module's exported functions with exports(MyApp.Accounts) in IEx
+          - Run mix deps.get and mix compile
+        limits: None.
+    tags: [elixir, functions, mix]
+
+  - slug: mix-unchecked-dependencies
+    title: Mix unchecked dependencies, run mix deps.get
+    summary: Elixir dependencies are missing or out of date.
+    match:
+      - 'Unchecked dependencies for environment \w+'
+    example: |
+      Unchecked dependencies for environment dev:
+      * phoenix (Hex package)
+        the dependency is not available, run "mix deps.get"
+      ** (Mix) Can't continue due to errors on dependencies
+    cause: Dependencies were not fetched, or mix.lock changed.
+    fixes:
+      - title: Fetch dependencies
+        steps:
+          - mix deps.get, then mix compile
+        limits: None.
+    tags: [elixir, mix, dependencies, phoenix]
+
+  - slug: bundler-could-not-locate-gemfile
+    title: Bundler could not locate Gemfile
+    summary: bundle ran in a folder with no Gemfile in it or above it.
+    match:
+      - 'Could not locate Gemfile'
+    example: |
+      Could not locate Gemfile
+    cause: The command ran outside the project folder, or BUNDLE_GEMFILE points to a file that does not exist.
+    fixes:
+      - title: Run it in the project
+        steps:
+          - Change to the folder that has the Gemfile and run bundle install again
+          - If BUNDLE_GEMFILE is set (echo $BUNDLE_GEMFILE), fix or unset it
+          - For a new project, run bundle init to create a Gemfile
+        limits: None.
+    tags: [ruby, bundler, gemfile]

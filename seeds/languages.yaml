@@ -1,0 +1,550 @@
+namespace: rt/languages
+area: Other languages
+cards:
+  - slug: go-no-required-module
+    title: Go no required module provides package
+    summary: Go cannot find which module provides an imported package.
+    match:
+      - 'no required module provides package [\w./-]+'
+    example: |
+      main.go:6:2: no required module provides package github.com/gorilla/mux; to add it:
+      	go get github.com/gorilla/mux
+    cause: The dependency is not in go.mod, or the import path is wrong.
+    fixes:
+      - title: Add the module
+        steps:
+          - go get <module>, or run go mod tidy to add everything imported
+        limits: None.
+    tags: [go, modules, go.mod, import]
+
+  - slug: go-missing-go-sum
+    title: Go missing go.sum entry
+    summary: go.sum lacks the checksum for a module the build needs.
+    match:
+      - 'missing go\.sum entry for module providing package'
+      - 'missing go\.sum entry for go\.mod file'
+    example: |
+      main.go:5:2: missing go.sum entry for module providing package golang.org/x/sync/errgroup (imported by example.com/app); to add:
+      	go get example.com/app
+    cause: go.mod was edited or merged without updating go.sum.
+    fixes:
+      - title: Tidy the module files
+        steps:
+          - go mod tidy, then commit go.mod and go.sum together
+        limits: None.
+    tags: [go, go.sum, modules]
+
+  - slug: go-not-in-module
+    title: go.mod file not found in current directory
+    summary: A go command ran outside a Go module.
+    match:
+      - 'go: go\.mod file not found in current directory or any parent directory'
+    example: |
+      go: go.mod file not found in current directory or any parent directory; see 'go help modules'
+    cause: The project was never initialised as a module, or the command runs from the wrong folder.
+    fixes:
+      - title: Create or enter the module
+        steps:
+          - go mod init example.com/app in a new project
+          - Run commands from the folder with go.mod (or use a go.work file for several modules)
+        limits: None.
+    tags: [go, go.mod, modules]
+
+  - slug: go-declared-and-not-used
+    title: Go declared and not used, or imported and not used
+    summary: Go refuses to compile unused variables and imports.
+    match:
+      - 'declared and not used: \w+'
+      - '"[\w./-]+" imported and not used'
+    example: |
+      ./main.go:12:2: declared and not used: result
+      ./main.go:4:2: "os" imported and not used
+    cause: Go treats unused local variables and imports as errors.
+    fixes:
+      - title: Use or remove them
+        steps:
+          - Remove the variable or import, or assign to _ while debugging
+          - Run goimports on save to manage imports
+        limits: None.
+    tags: [go, compile, unused, imports]
+
+  - slug: go-nil-pointer-dereference
+    title: Go nil pointer dereference
+    summary: Code used a nil pointer, map or interface.
+    match:
+      - 'invalid memory address or nil pointer dereference'
+    example: |
+      panic: runtime error: invalid memory address or nil pointer dereference
+      [signal SIGSEGV: segmentation violation code=0x1 addr=0x0 pc=0x4a1f2b]
+    cause: A function returned nil together with an error that was not checked, a struct pointer field was never set, or a map was written before make.
+    fixes:
+      - title: Check errors and initialise
+        steps:
+          - Read the first frame in your code in the stack trace
+          - Check err before using the other return value
+          - Initialise maps with make and pointers before use
+        limits: None.
+    tags: [go, nil, panic, pointer]
+
+  - slug: go-concurrent-map-writes
+    title: Go fatal error concurrent map writes
+    summary: Several goroutines wrote to the same map without a lock.
+    match:
+      - 'fatal error: concurrent map (writes|read and map write)'
+    example: |
+      fatal error: concurrent map writes
+    cause: Go maps are not safe for concurrent use.
+    fixes:
+      - title: Guard the map
+        steps:
+          - Protect it with sync.Mutex or sync.RWMutex, or use sync.Map for simple caches
+          - Run tests with -race to find other races
+        limits: None.
+    tags: [go, concurrency, map, race]
+
+  - slug: go-all-goroutines-asleep
+    title: Go all goroutines are asleep, deadlock
+    summary: Every goroutine is blocked, usually on a channel nobody sends to or reads from.
+    match:
+      - 'fatal error: all goroutines are asleep - deadlock!'
+    example: |
+      fatal error: all goroutines are asleep - deadlock!
+
+      goroutine 1 [chan receive]:
+      main.main()
+    cause: Sending on an unbuffered channel without a receiver, ranging over a channel that is never closed, or a WaitGroup that never reaches zero.
+    fixes:
+      - title: Match sends, receives and closes
+        steps:
+          - Close channels from the sender when done
+          - Start receivers before sending, or use a buffered channel
+          - Make sure every wg.Add has a matching Done
+        limits: None.
+    tags: [go, deadlock, channels, goroutines]
+
+  - slug: go-version-too-old
+    title: go.mod requires a newer Go version
+    summary: The installed Go toolchain is older than the module requires.
+    match:
+      - 'go: go\.mod requires go >= [\d.]+ \(running go [\d.]+'
+    example: |
+      go: go.mod requires go >= 1.23 (running go 1.21.5; GOTOOLCHAIN=local)
+    cause: GOTOOLCHAIN=local prevents automatic toolchain download, and the local Go is too old.
+    fixes:
+      - title: Update Go or allow toolchain switching
+        steps:
+          - Install a newer Go, or unset GOTOOLCHAIN so Go downloads the needed toolchain
+        limits: None.
+    tags: [go, toolchain, version]
+
+  - slug: rust-borrow-mutable-twice
+    title: Rust cannot borrow as mutable more than once
+    summary: The borrow checker found two overlapping mutable borrows.
+    match:
+      - 'error\[E0499\]: cannot borrow `[^`]+` as mutable more than once at a time'
+      - 'error\[E0502\]: cannot borrow `[^`]+` as (mutable|immutable) because it is also borrowed'
+    example: |
+      error[E0499]: cannot borrow `self.items` as mutable more than once at a time
+        --> src/cart.rs:18:9
+    cause: A reference is still alive while another mutable use starts (for example holding an element while pushing to the vector).
+    fixes:
+      - title: Shorten or split borrows
+        steps:
+          - Finish using the first reference before the second (copy out the values you need)
+          - Use indices instead of references, or split structs into separate fields
+          - For shared mutation, use RefCell or Mutex
+        limits: None.
+    tags: [rust, borrow-checker, e0499, e0502]
+
+  - slug: rust-use-of-moved-value
+    title: Rust borrow of moved value
+    summary: A value was used after its ownership moved elsewhere.
+    match:
+      - 'error\[E0382\]: (borrow|use) of moved value'
+    example: |
+      error[E0382]: borrow of moved value: `name`
+        --> src/main.rs:7:20
+    cause: Passing a String or Vec by value moves it; the original variable can no longer be used.
+    fixes:
+      - title: Borrow or clone
+        steps:
+          - Pass &name instead of name if the function only reads it
+          - Clone when you really need two owned copies
+        limits: None.
+    tags: [rust, ownership, move, e0382]
+
+  - slug: rust-mismatched-types
+    title: Rust mismatched types
+    summary: A value's type does not match what is expected.
+    fallback: true
+    match:
+      - 'error\[E0308\]: mismatched types'
+    example: |
+      error[E0308]: mismatched types
+        --> src/main.rs:4:18
+         |
+      4  |     let n: u32 = input.trim();
+         |            ---   ^^^^^^^^^^^^ expected `u32`, found `&str`
+    cause: Strings need parsing, references and owned values differ, or a branch returns a different type.
+    fixes:
+      - title: Convert explicitly
+        steps:
+          - Parse strings with .parse::<u32>() and handle the Result
+          - Use .to_string() or & to switch between String and &str
+        limits: None.
+    tags: [rust, types, e0308]
+
+  - slug: rust-unresolved-import
+    title: Rust unresolved import
+    summary: A use statement names a crate or module that is not found.
+    match:
+      - 'error\[E0432\]: unresolved import'
+      - 'error\[E0433\]: failed to resolve: use of (undeclared crate or module|unresolved module)'
+    example: |
+      error[E0432]: unresolved import `serde`
+       --> src/main.rs:1:5
+    cause: The crate is missing from Cargo.toml, a feature is not enabled (for example derive), or the module is not declared with mod.
+    fixes:
+      - title: Add the crate or module
+        steps:
+          - cargo add serde --features derive
+          - Declare local modules with mod name; in the parent file
+        limits: None.
+    tags: [rust, cargo, import, e0432]
+
+  - slug: rust-linker-cc-not-found
+    title: Rust linker cc not found
+    summary: cargo could not find a C linker.
+    match:
+      - 'error: linker `(cc|link\.exe)` not found'
+    example: |
+      error: linker `cc` not found
+        |
+        = note: No such file or directory (os error 2)
+    cause: Rust needs the system linker (build-essential on Linux, Xcode tools on macOS, Visual Studio Build Tools on Windows).
+    fixes:
+      - title: Install the platform build tools
+        steps:
+          - Linux, apt install build-essential; macOS, xcode-select --install; Windows, Visual Studio Build Tools with C++
+        limits: None.
+    tags: [rust, linker, cargo, build-tools]
+
+  - slug: rust-openssl-sys-build
+    title: Rust openssl-sys failed to build
+    summary: The openssl-sys crate could not find OpenSSL headers or pkg-config.
+    match:
+      - 'failed to run custom build command for `openssl-sys'
+      - 'Could not find directory of OpenSSL installation'
+    example: |
+      error: failed to run custom build command for `openssl-sys v0.9.103`
+      Could not find directory of OpenSSL installation, and this `-sys` crate cannot proceed without this knowledge.
+    cause: The system lacks OpenSSL development files and pkg-config.
+    fixes:
+      - title: Install OpenSSL dev files, or use rustls
+        steps:
+          - apt install pkg-config libssl-dev (or brew install openssl and set OPENSSL_DIR)
+          - Or enable a rustls feature on the HTTP crate to avoid OpenSSL
+        limits: None.
+    tags: [rust, openssl, cargo, build]
+
+  - slug: rust-unwrap-on-none
+    title: Rust called unwrap on a None or Err value
+    summary: A program panicked because unwrap met a missing value or error.
+    match:
+      - 'called `(Option|Result)::unwrap\(\)` on an? `(None|Err)` value'
+    example: |
+      thread 'main' panicked at src/main.rs:9:44:
+      called `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+    cause: unwrap assumes success; the value was missing or the operation failed.
+    fixes:
+      - title: Handle the error
+        steps:
+          - Use ? to return errors, or match and handle them
+          - Use expect("message") at least, so panics explain themselves
+        limits: None.
+    tags: [rust, unwrap, panic, error-handling]
+
+  - slug: java-unsupported-class-version
+    title: Java UnsupportedClassVersionError
+    summary: Code compiled for a newer Java runs on an older JVM.
+    match:
+      - 'UnsupportedClassVersionError: .+ has been compiled by a more recent version of the Java Runtime'
+    example: |
+      Exception in thread "main" java.lang.UnsupportedClassVersionError: com/acme/App has been compiled by a more recent version of the Java Runtime (class file version 65.0), this version of the Java Runtime only recognizes class file versions up to 61.0
+    cause: Class file 65 is Java 21, 61 is Java 17. JAVA_HOME or PATH points at an older JDK.
+    fixes:
+      - title: Run with a matching JDK
+        steps:
+          - Check java -version and JAVA_HOME
+          - Install the needed JDK (for example with SDKMAN) or compile for the older target with --release
+        limits: None.
+    tags: [java, jdk, version, java_home]
+
+  - slug: gradle-incompatible-java
+    title: Gradle does not support this Java version
+    summary: The Gradle version cannot run on, or compile with, the active JDK.
+    match:
+      - 'Unsupported class file major version \d+'
+      - 'Your build is currently configured to use incompatible Java [\d.]+ and Gradle [\d.]+'
+    example: |
+      FAILURE: Build failed with an exception.
+      * What went wrong:
+      Could not open cp_settings generic class cache for settings file '/app/settings.gradle'.
+      > BUG! exception in phase 'semantic analysis' in source unit '_BuildScript_' Unsupported class file major version 65
+    cause: An old Gradle wrapper runs on a newer JDK (common after installing a new JDK or Android Studio update).
+    fixes:
+      - title: Upgrade the wrapper or use an older JDK
+        steps:
+          - ./gradlew wrapper --gradle-version <newer version>
+          - Or point JAVA_HOME (or org.gradle.java.home) to a supported JDK
+        limits: None.
+    tags: [gradle, java, jdk, android]
+
+  - slug: maven-dependency-resolution
+    title: Maven could not resolve dependencies
+    summary: Maven could not download or find a dependency.
+    match:
+      - 'Could not resolve dependencies for project'
+      - 'Could not find artifact [\w.:-]+ in'
+    example: |
+      [ERROR] Failed to execute goal on project api: Could not resolve dependencies for project com.acme:api:jar:1.0.0: Could not find artifact com.acme:shared:jar:1.0.0 in central (https://repo.maven.apache.org/maven2)
+    cause: The artifact is internal (needs a private repository or local install), the version does not exist, or the network or proxy blocks Maven.
+    fixes:
+      - title: Make the artifact available
+        steps:
+          - For sibling modules, run mvn install from the parent, or build with -am
+          - Add the private repository and credentials in settings.xml
+        limits: None.
+    tags: [maven, dependencies, java, repository]
+
+  - slug: java-port-8080-in-use
+    title: Spring Boot web server failed to start, port in use
+    summary: Spring Boot could not bind its port because another process uses it.
+    match:
+      - 'Web server failed to start\. Port \d+ was already in use'
+    example: |
+      ***************************
+      APPLICATION FAILED TO START
+      ***************************
+      Description:
+      Web server failed to start. Port 8080 was already in use.
+    cause: Another app or an earlier run is still listening.
+    fixes:
+      - title: Free or change the port
+        steps:
+          - Stop the other process (lsof -i :8080)
+          - Or set server.port in application.properties
+        limits: None.
+    tags: [spring-boot, java, port]
+
+  - slug: spring-bean-not-found
+    title: Spring required a bean that could not be found
+    summary: Spring could not inject a dependency because no bean of that type exists.
+    match:
+      - 'required a bean of type ''[\w.]+'' that could not be found'
+    example: |
+      Description:
+      Parameter 0 of constructor in com.acme.api.OrderController required a bean of type 'com.acme.api.OrderService' that could not be found.
+    cause: The class lacks @Service or @Component, is outside the component-scan package, or its auto-configuration is excluded.
+    fixes:
+      - title: Make the bean discoverable
+        steps:
+          - Annotate the class, and keep it under the package of the @SpringBootApplication class
+          - Or define it with a @Bean method
+        limits: None.
+    tags: [spring, java, dependency-injection, bean]
+
+  - slug: dotnet-sdk-not-found
+    title: .NET SDK not found or version mismatch
+    summary: The dotnet command could not find the SDK the project or global.json asks for.
+    match:
+      - 'A compatible \.NET SDK was not found'
+      - 'The current \.NET SDK does not support targeting \.NET [\d.]+'
+    example: |
+      A compatible .NET SDK was not found.
+      Requested SDK version: 8.0.400
+      global.json file: /app/global.json
+    cause: global.json pins a version that is not installed, or the project targets a newer framework.
+    fixes:
+      - title: Install the SDK or relax the pin
+        steps:
+          - dotnet --list-sdks to see what is installed
+          - Install the needed SDK, or set rollForward latestFeature in global.json
+        limits: None.
+    tags: [dotnet, sdk, global.json]
+
+  - slug: dotnet-nullreference
+    title: .NET NullReferenceException
+    summary: Code used a member on a null reference.
+    fallback: true
+    match:
+      - 'System\.NullReferenceException: Object reference not set to an instance of an object'
+    example: |
+      System.NullReferenceException: Object reference not set to an instance of an object.
+         at Shop.Api.OrdersController.Get(Int32 id) in /app/Controllers/OrdersController.cs:line 27
+    cause: A lookup returned null, a dependency was not injected, or a property was never set.
+    fixes:
+      - title: Find the null and handle it
+        steps:
+          - Check the line in the stack trace and which value is null
+          - Turn on nullable reference types to catch these at compile time
+        limits: None.
+    tags: [dotnet, csharp, null]
+
+  - slug: ruby-bundler-gem-missing
+    title: Bundler could not find gem in locally installed gems
+    summary: A gem from Gemfile.lock is not installed for this Ruby.
+    match:
+      - 'Could not find [\w-]+-[\d.]+ in locally installed gems'
+      - 'Bundler::GemNotFound'
+    example: |
+      Could not find nokogiri-1.16.7-arm64-darwin in locally installed gems (Bundler::GemNotFound)
+    cause: bundle install was not run, a different Ruby is active (rbenv, asdf, system Ruby), or the lock lacks this platform.
+    fixes:
+      - title: Install for the active Ruby
+        steps:
+          - Check ruby -v matches .ruby-version
+          - Run bundle install
+          - For other platforms, bundle lock --add-platform x86_64-linux
+        limits: None.
+    tags: [ruby, bundler, gems, rbenv]
+
+  - slug: ruby-gem-permission
+    title: gem install permission error on system Ruby
+    summary: gem tried to write into the system Ruby folders.
+    match:
+      - 'You don''t have write permissions for the [\w/.]+ directory'
+    example: |
+      ERROR:  While executing gem ... (Gem::FilePermissionError)
+          You don't have write permissions for the /Library/Ruby/Gems/2.6.0 directory.
+    cause: macOS's system Ruby is protected and outdated.
+    avoid:
+      - tried: sudo gem install
+        why: Changes the system Ruby macOS relies on
+    fixes:
+      - title: Use a Ruby version manager
+        steps:
+          - Install Ruby with rbenv, chruby or asdf (or Homebrew) and use that
+        limits: None.
+    tags: [ruby, gem, macos, permission]
+
+  - slug: rails-pending-migrations
+    title: Rails migrations are pending
+    summary: Rails refuses to serve pages until migrations run.
+    match:
+      - 'ActiveRecord::PendingMigrationError'
+      - 'Migrations are pending\. To resolve this issue, run'
+    example: |
+      ActiveRecord::PendingMigrationError: Migrations are pending. To resolve this issue, run:
+              bin/rails db:migrate RAILS_ENV=development
+    cause: New migration files exist that this database has not run.
+    fixes:
+      - title: Run the migrations
+        steps:
+          - bin/rails db:migrate
+          - For the test database, bin/rails db:test:prepare
+        limits: None.
+    tags: [rails, migrations, activerecord]
+
+  - slug: rails-master-key-missing
+    title: Rails missing secret_key_base or master key
+    summary: Rails cannot decrypt credentials because the master key is not available.
+    match:
+      - 'Missing `secret_key_base` for ''\w+'' environment'
+      - 'ActiveSupport::MessageEncryptor::InvalidMessage'
+    example: |
+      ArgumentError: Missing `secret_key_base` for 'production' environment, set this string with `bin/rails credentials:edit`
+    cause: config/master.key is not committed (on purpose), so production needs RAILS_MASTER_KEY.
+    fixes:
+      - title: Provide the key
+        steps:
+          - Set RAILS_MASTER_KEY in the deploy environment to the contents of config/master.key
+          - Or set SECRET_KEY_BASE directly
+        limits: Keep the key secret.
+    tags: [rails, credentials, master-key, deploy]
+
+  - slug: composer-platform-requirements
+    title: Composer requirements could not be resolved (PHP version or extension)
+    summary: Composer found that PHP or a PHP extension does not meet a package's requirement.
+    match:
+      - 'Your requirements could not be resolved to an installable set of packages'
+      - 'requires ext-[\w]+ \* -> it is missing from your system'
+    example: |
+      Your requirements could not be resolved to an installable set of packages.
+        Problem 1
+          - laravel/framework[v11.0.0, ..., v11.9.2] require php ^8.2 -> your php version (8.1.27) does not satisfy that requirement.
+    cause: The local PHP is older than required, or an extension like intl, gd or zip is not enabled.
+    fixes:
+      - title: Match the platform
+        steps:
+          - Install the PHP version required and the missing extensions
+          - Check php -v and php -m in the same shell Composer runs
+        limits: --ignore-platform-reqs only hides the problem.
+    tags: [php, composer, version, extensions]
+
+  - slug: laravel-app-key-missing
+    title: Laravel No application encryption key has been specified
+    summary: Laravel needs APP_KEY in .env.
+    match:
+      - 'No application encryption key has been specified'
+      - 'MissingAppKeyException'
+    example: |
+      Illuminate\Encryption\MissingAppKeyException: No application encryption key has been specified.
+    cause: The .env file was copied from .env.example without generating a key.
+    fixes:
+      - title: Generate the key
+        steps:
+          - php artisan key:generate
+          - Clear cached config with php artisan config:clear
+        limits: None.
+    tags: [laravel, php, app_key, env]
+
+  - slug: laravel-storage-permission
+    title: Laravel storage log could not be opened, permission denied
+    summary: The web server user cannot write to storage or bootstrap/cache.
+    match:
+      - 'The stream or file "[^"]+storage/logs/laravel\.log" could not be opened'
+    example: |
+      The stream or file "/var/www/html/storage/logs/laravel.log" could not be opened in append mode: Failed to open stream: Permission denied
+    cause: Files are owned by your user or root, but PHP runs as www-data.
+    fixes:
+      - title: Give the web user write access
+        steps:
+          - chown -R www-data:www-data storage bootstrap/cache, and chmod -R ug+rw on them
+        limits: None.
+    tags: [laravel, php, permissions, storage]
+
+  - slug: php-memory-exhausted
+    title: PHP Allowed memory size exhausted
+    summary: A PHP process hit memory_limit.
+    match:
+      - 'Allowed memory size of \d+ bytes exhausted'
+    example: |
+      PHP Fatal error:  Allowed memory size of 134217728 bytes exhausted (tried to allocate 20480 bytes) in /app/vendor/composer/ClassLoader.php on line 576
+    cause: Large data loaded at once, an endless loop, or Composer needing more memory.
+    fixes:
+      - title: Use less memory or raise the limit for that task
+        steps:
+          - Process large data in chunks
+          - For Composer, COMPOSER_MEMORY_LIMIT=-1 composer update
+        limits: None.
+    tags: [php, memory, composer]
+
+  - slug: flutter-gradle-build-failed
+    title: Flutter Gradle task assembleDebug failed
+    summary: The Android build of a Flutter app failed; the reason is above the summary.
+    fallback: true
+    match:
+      - 'Gradle task assembleDebug failed with exit code 1'
+    example: |
+      FAILURE: Build failed with an exception.
+      BUILD FAILED in 41s
+      Error: Gradle task assembleDebug failed with exit code 1
+    cause: Common causes are an old Android Gradle Plugin or Kotlin version, a JDK the Gradle version does not support, or a plugin needing a higher minSdk.
+    fixes:
+      - title: Read the first failure and update the toolchain
+        steps:
+          - Scroll up to "What went wrong"
+          - Run flutter doctor -v, and update AGP, Gradle and Kotlin versions in the android folder as the message suggests
+        limits: None.
+    tags: [flutter, android, gradle, build]

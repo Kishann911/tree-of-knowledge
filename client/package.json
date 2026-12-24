@@ -1,0 +1,28 @@
+{
+  "name": "@tree/client",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "tree-of-knowledge": "dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run --passWithNoTests",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist",
+    "dev": "bun run src/cli.ts"
+  },
+  "dependencies": {
+    "@tree/schema": "workspace:*",
+    "@tree/pid": "workspace:*",
+    "@tree/sanitizer": "workspace:*",
+    "@tree/predicates": "workspace:*",
+    "@tree/mcp": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0",
+    "vitest": "^2.1.0"
+  }
+}

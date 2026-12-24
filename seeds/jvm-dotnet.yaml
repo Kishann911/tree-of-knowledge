@@ -1,0 +1,732 @@
+namespace: rt/jvm-dotnet
+area: Other languages
+cards:
+  - slug: java-npe-cannot-invoke
+    title: Java NullPointerException, cannot invoke because value is null
+    summary: Java code called a method or read a field on a null reference.
+    match:
+      - 'java\.lang\.NullPointerException: Cannot (invoke|read field|load from|store to|read the array length) .+ because .+ is null'
+    example: |
+      Exception in thread "main" java.lang.NullPointerException: Cannot invoke "String.length()" because "name" is null
+          at com.example.App.greet(App.java:14)
+    cause: The message names the null value; it was never set, a lookup returned null, or injection did not happen.
+    fixes:
+      - title: Handle the missing value
+        steps:
+          - Go to the line in the trace and find where that value comes from
+          - Use Optional, a default, or a null check, and fail early with a clear message
+        limits: None.
+    tags: [java, nullpointerexception, null]
+
+  - slug: java-class-not-found
+    title: Java ClassNotFoundException or NoClassDefFoundError
+    summary: A class was on the compile classpath but is missing at run time.
+    match:
+      - 'java\.lang\.(ClassNotFoundException|NoClassDefFoundError): [\w./$]+'
+    example: |
+      Exception in thread "main" java.lang.NoClassDefFoundError: com/fasterxml/jackson/databind/ObjectMapper
+      Caused by: java.lang.ClassNotFoundException: com.fasterxml.jackson.databind.ObjectMapper
+    cause: The jar was built without dependencies, a dependency has provided or test scope, or the class name is wrong in config.
+    fixes:
+      - title: Ship the dependencies
+        steps:
+          - Build a fat jar (Spring Boot plugin, Maven shade, Gradle shadow) or put dependencies on the classpath
+          - Check the dependency's scope
+        limits: None.
+    tags: [java, classpath, classnotfound, jar]
+
+  - slug: java-no-such-method-error
+    title: Java NoSuchMethodError at run time
+    summary: Code was compiled against one version of a library and runs with another.
+    match:
+      - 'java\.lang\.NoSuchMethodError: '
+    example: |
+      java.lang.NoSuchMethodError: 'com.google.common.collect.ImmutableList com.google.common.collect.ImmutableList.toImmutableList()'
+    cause: Two dependencies need different versions of the same library and the older one wins.
+    fixes:
+      - title: Find and align the version
+        steps:
+          - Inspect with mvn dependency:tree or gradle dependencies, and pin the newer version
+        limits: None.
+    tags: [java, dependencies, version-conflict]
+
+  - slug: java-heap-space
+    title: Java OutOfMemoryError Java heap space
+    summary: The JVM ran out of heap memory.
+    match:
+      - 'java\.lang\.OutOfMemoryError: (Java heap space|GC overhead limit exceeded)'
+    example: |
+      Exception in thread "main" java.lang.OutOfMemoryError: Java heap space
+    cause: The heap limit is too small for the data, or objects are kept alive by a leak (static maps, caches).
+    fixes:
+      - title: Raise the heap or fix the leak
+        steps:
+          - Raise -Xmx, or in containers use -XX:MaxRAMPercentage=75
+          - Take a heap dump (-XX:+HeapDumpOnOutOfMemoryError) and look for the biggest retainers
+        limits: None.
+    tags: [java, jvm, memory, heap]
+
+  - slug: java-concurrent-modification
+    title: Java ConcurrentModificationException
+    summary: A collection was changed while it was being iterated.
+    match:
+      - 'java\.util\.ConcurrentModificationException'
+    example: |
+      Exception in thread "main" java.util.ConcurrentModificationException
+          at java.base/java.util.ArrayList$Itr.checkForComodification(ArrayList.java:1095)
+    cause: list.remove inside a for-each loop, or another thread changes the collection.
+    fixes:
+      - title: Remove safely
+        steps:
+          - Use iterator.remove() or list.removeIf(...)
+          - For threads, use concurrent collections or locking
+        limits: None.
+    tags: [java, collections, iteration]
+
+  - slug: java-class-cast
+    title: Java ClassCastException cannot be cast
+    summary: An object was cast to a type it does not have.
+    match:
+      - 'java\.lang\.ClassCastException: (class )?[\w.$]+ cannot be cast to (class )?[\w.$]+'
+    example: |
+      java.lang.ClassCastException: class java.lang.Integer cannot be cast to class java.lang.String
+    cause: Raw collections or deserialized data contain a different type; two class loaders load the same class.
+    fixes:
+      - title: Check types at the source
+        steps:
+          - Use generics, and convert explicitly (String.valueOf) instead of casting
+        limits: None.
+    tags: [java, cast, types]
+
+  - slug: java-number-format
+    title: Java NumberFormatException for input string
+    summary: Text that is not a number was parsed as one.
+    match:
+      - 'java\.lang\.NumberFormatException: For input string: "[^"]*"'
+    example: |
+      java.lang.NumberFormatException: For input string: "12 "
+    cause: Spaces, empty strings, decimals for Integer.parseInt, or locale formats.
+    fixes:
+      - title: Clean and validate input
+        steps:
+          - trim() the value, check it is not empty, and catch the exception for user input
+        limits: None.
+    tags: [java, parsing, numbers]
+
+  - slug: java-stackoverflow
+    title: Java StackOverflowError
+    summary: Recursion went too deep.
+    match:
+      - 'java\.lang\.StackOverflowError'
+    example: |
+      Exception in thread "main" java.lang.StackOverflowError
+          at com.example.Node.hashCode(Node.java:31)
+          at com.example.Node.hashCode(Node.java:31)
+    cause: A recursive function without a base case, or toString, hashCode or JSON mapping on objects that reference each other.
+    fixes:
+      - title: Find the repeating frame
+        steps:
+          - Look at the repeating lines in the trace and break the cycle
+          - Exclude back references from toString and hashCode (Lombok annotations too)
+        limits: None.
+    tags: [java, recursion, stackoverflow]
+
+  - slug: java-release-not-supported
+    title: Java release version not supported by the compiler
+    summary: The build targets a newer Java than the JDK running it.
+    match:
+      - 'release version \d+ not supported'
+      - 'invalid target release: \d+'
+    example: |
+      [ERROR] Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.13.0:compile (default-compile) on project api: Fatal error compiling: error: release version 21 not supported
+    cause: JAVA_HOME points to an older JDK than the project's release or target.
+    fixes:
+      - title: Use a matching JDK
+        steps:
+          - java -version and mvn -v to see the JDK in use, and point JAVA_HOME at JDK 21 (or lower the release)
+          - Use a Gradle toolchain or a version manager like SDKMAN
+        limits: None.
+    tags: [java, jdk, maven, gradle, version]
+
+  - slug: javac-cannot-find-symbol
+    title: javac error cannot find symbol
+    summary: Java code refers to a name the compiler cannot find.
+    match:
+      - 'error: cannot find symbol'
+    example: |
+      src/main/java/com/example/App.java:12: error: cannot find symbol
+              List<String> names = new ArrayList<>();
+              ^
+        symbol:   class List
+        location: class App
+    cause: A missing import, a typo, a missing dependency, or a method that does not exist on that type.
+    fixes:
+      - title: Import or add the dependency
+        steps:
+          - Add the import (java.util.List here), fix the spelling, or add the library to the build file
+        limits: None.
+    tags: [java, javac, imports, compile]
+
+  - slug: java-home-not-set
+    title: JAVA_HOME is not set and no java command could be found
+    summary: The Gradle wrapper or another tool cannot find Java.
+    match:
+      - 'JAVA_HOME is not set and no ''java'' command could be found in your PATH'
+      - 'ERROR: JAVA_HOME is set to an invalid directory'
+    example: |
+      ERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH.
+      Please set the JAVA_HOME variable in your environment to match the
+      location of your Java installation.
+    cause: No JDK is installed, or it is installed but not on PATH (macOS needs a symlink for Homebrew JDKs).
+    fixes:
+      - title: Install a JDK and set JAVA_HOME
+        steps:
+          - Install a JDK (for example Temurin), then set JAVA_HOME (on macOS, export JAVA_HOME=$(/usr/libexec/java_home))
+        limits: None.
+    tags: [java, java_home, gradle, path]
+
+  - slug: gradle-could-not-find-dependency
+    title: Gradle could not resolve all files for configuration
+    summary: Gradle could not download a dependency.
+    match:
+      - 'Could not resolve all (files|dependencies) for configuration'
+    example: |
+      Execution failed for task ':app:compileDebugKotlin'.
+      > Could not resolve all files for configuration ':app:debugCompileClasspath'.
+         > Could not find com.example:widgets:1.2.0.
+    cause: Wrong coordinates or version, a missing repository (google(), mavenCentral(), a private repo), or offline mode.
+    fixes:
+      - title: Check coordinates and repositories
+        steps:
+          - Verify the artifact exists in a repository listed in settings.gradle
+          - Run with --refresh-dependencies after fixing
+        limits: None.
+    tags: [gradle, dependencies, repositories]
+
+  - slug: gradle-daemon-disappeared
+    title: Gradle build daemon disappeared unexpectedly
+    summary: The Gradle daemon died during the build, usually from memory pressure.
+    match:
+      - 'Gradle build daemon disappeared unexpectedly'
+      - 'Expiring Daemon because JVM heap space is exhausted'
+    example: |
+      FAILURE: Build failed with an exception.
+      * What went wrong:
+      Gradle build daemon disappeared unexpectedly (it may have been killed or may have crashed)
+    cause: The daemon ran out of memory or the OS killed it.
+    fixes:
+      - title: Give the daemon memory
+        steps:
+          - Set org.gradle.jvmargs=-Xmx4g in gradle.properties, and close other heavy apps
+          - In CI, lower parallelism or use a bigger runner
+        limits: None.
+    tags: [gradle, daemon, memory, android]
+
+  - slug: gradle-plugin-not-found
+    title: Gradle plugin was not found in any of the following sources
+    summary: Gradle cannot find a plugin id and version.
+    match:
+      - 'Plugin \[id: ''[\w.-]+''(, version: ''[^'']+'')?\] was not found in any of the following sources'
+    example: |
+      * What went wrong:
+      Plugin [id: 'org.jetbrains.kotlin.jvm', version: '9.9.9'] was not found in any of the following sources:
+    cause: The version does not exist, or pluginManagement repositories lack the source.
+    fixes:
+      - title: Fix the version or repositories
+        steps:
+          - Check the Gradle Plugin Portal for the id and version
+          - Add gradlePluginPortal(), google() and mavenCentral() to pluginManagement repositories
+        limits: None.
+    tags: [gradle, plugins, kotlin, android]
+
+  - slug: gradle-deprecated-features
+    title: Deprecated Gradle features were used in this build
+    summary: Gradle warns that the build uses features removed in the next major version.
+    match:
+      - 'Deprecated Gradle features were used in this build, making it incompatible with Gradle \d+'
+    example: |
+      Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+    cause: Build scripts or plugins use old APIs. It is a warning, not the cause of a failure.
+    fixes:
+      - title: See which ones, when upgrading
+        steps:
+          - Run with --warning-mode all to list them, and update plugins first
+        limits: None.
+    tags: [gradle, deprecation, warning]
+
+  - slug: maven-no-compiler
+    title: Maven no compiler is provided, running on a JRE
+    summary: Maven runs on a Java runtime without the compiler.
+    match:
+      - 'No compiler is provided in this environment\. Perhaps you are running on a JRE rather than a JDK'
+    example: |
+      [ERROR] No compiler is provided in this environment. Perhaps you are running on a JRE rather than a JDK?
+    cause: JAVA_HOME points to a JRE.
+    fixes:
+      - title: Point JAVA_HOME at a JDK
+        steps:
+          - Install a JDK and set JAVA_HOME to it, then check mvn -v
+        limits: None.
+    tags: [maven, jdk, jre, java_home]
+
+  - slug: maven-test-failures
+    title: Maven There are test failures
+    summary: Surefire stopped the build because tests failed; details are in the reports.
+    fallback: true
+    match:
+      - 'There are test failures\.'
+    example: |
+      [ERROR] There are test failures.
+      [ERROR] Please refer to /app/target/surefire-reports for the individual test results.
+    cause: One or more tests failed; the failing test and reason are printed above.
+    fixes:
+      - title: Read the first failing test
+        steps:
+          - Scroll up to the Tests run summary and the first failure, or open target/surefire-reports
+          - Run one test with mvn -Dtest=ClassName#method test
+        limits: None.
+    tags: [maven, surefire, tests]
+
+  - slug: spring-datasource-url-missing
+    title: Spring Boot failed to configure a DataSource, url not specified
+    summary: Spring Boot found a database starter but no database URL.
+    match:
+      - 'Failed to configure a DataSource: ''url'' attribute is not specified'
+    example: |
+      ***************************
+      APPLICATION FAILED TO START
+      ***************************
+      Description:
+      Failed to configure a DataSource: 'url' attribute is not specified and no embedded datasource could be configured.
+    cause: spring.datasource.url is missing for this profile, or a JPA starter was added without a database.
+    fixes:
+      - title: Set the URL for the active profile
+        steps:
+          - Add spring.datasource.url (and username, password), or the SPRING_DATASOURCE_URL variable
+          - Check which profile is active
+        limits: None.
+    tags: [spring-boot, datasource, jpa]
+
+  - slug: spring-whitelabel-error
+    title: Spring Boot Whitelabel Error Page
+    summary: Spring Boot shows its default error page, often a 404 for a mapping that does not exist.
+    match:
+      - 'Whitelabel Error Page'
+    example: |
+      Whitelabel Error Page
+      This application has no explicit mapping for /error, so you are seeing this as a fallback.
+      There was an unexpected error (type=Not Found, status=404).
+    cause: No controller matches the path, the controller is outside the scanned package, or a template is missing.
+    fixes:
+      - title: Check mappings and package layout
+        steps:
+          - Put controllers under the main application's package so they are scanned
+          - Check the request path and method match the mapping
+        limits: None.
+    tags: [spring-boot, 404, controller]
+
+  - slug: spring-circular-dependency
+    title: Spring beans form a cycle
+    summary: Spring Boot refused to start because beans depend on each other.
+    match:
+      - 'The dependencies of some of the beans in the application context form a cycle'
+    example: |
+      Description:
+      The dependencies of some of the beans in the application context form a cycle:
+         orderService defined in file [OrderService.class]
+      ┌─────┐
+      |  paymentService defined in file [PaymentService.class]
+      └─────┘
+    cause: Two services inject each other; Spring Boot 2.6 and newer forbid circular references by default.
+    fixes:
+      - title: Break the cycle
+        steps:
+          - Move the shared logic into a third bean, or use events
+        limits: Allowing circular references hides a design issue.
+    tags: [spring-boot, dependency-injection, circular]
+
+  - slug: hibernate-lazy-initialization
+    title: Hibernate LazyInitializationException, no Session
+    summary: A lazy relation was read after the database session closed.
+    match:
+      - 'LazyInitializationException: (could not initialize proxy|failed to lazily initialize a collection)'
+    example: |
+      org.hibernate.LazyInitializationException: failed to lazily initialize a collection of role: com.example.User.orders: could not initialize proxy - no Session
+    cause: The entity is used outside the transaction, often during JSON serialization.
+    fixes:
+      - title: Load what you need inside the transaction
+        steps:
+          - Use a fetch join or EntityGraph in the query, and map to DTOs before returning
+        limits: None.
+    tags: [hibernate, jpa, lazy-loading, spring]
+
+  - slug: jackson-unrecognized-field
+    title: Jackson UnrecognizedPropertyException unrecognized field
+    summary: JSON has a field that the Java class does not.
+    match:
+      - 'UnrecognizedPropertyException: Unrecognized field "[^"]+"'
+    example: |
+      com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException: Unrecognized field "nickname" (class com.example.User), not marked as ignorable
+    cause: The API added a field, or names differ (snake_case vs camelCase).
+    fixes:
+      - title: Ignore unknown fields or map names
+        steps:
+          - Add @JsonIgnoreProperties(ignoreUnknown = true), or configure FAIL_ON_UNKNOWN_PROPERTIES false
+          - Map names with @JsonProperty or a naming strategy
+        limits: None.
+    tags: [jackson, json, java]
+
+  - slug: jackson-infinite-recursion
+    title: Jackson infinite recursion (StackOverflowError)
+    summary: JSON serialization loops through entities that reference each other.
+    match:
+      - 'Infinite recursion \(StackOverflowError\)'
+    example: |
+      com.fasterxml.jackson.databind.JsonMappingException: Infinite recursion (StackOverflowError) (through reference chain: com.example.User["orders"]->java.util.ArrayList[0]->com.example.Order["user"]->com.example.User["orders"])
+    cause: Two-way JPA relations are serialized both ways.
+    fixes:
+      - title: Return DTOs or mark one side
+        steps:
+          - Map entities to DTOs for responses
+          - Or use @JsonManagedReference and @JsonBackReference, or @JsonIgnore on one side
+        limits: None.
+    tags: [jackson, jpa, json, recursion]
+
+  - slug: kotlin-unresolved-reference
+    title: Kotlin Unresolved reference
+    summary: Kotlin code uses a name the compiler cannot find.
+    match:
+      - 'Unresolved reference:? ''?\w+'
+    example: |
+      e: file:///app/src/main/kotlin/Main.kt:5:5 Unresolved reference 'launch'.
+    cause: A missing import or dependency, or a build plugin (like kotlinx serialization) is not applied.
+    fixes:
+      - title: Import or add the dependency
+        steps:
+          - Add the import (kotlinx.coroutines.launch here) and the library in the build file
+          - Sync the Gradle project in the IDE
+        limits: None.
+    tags: [kotlin, compile, imports]
+
+  - slug: kotlin-lateinit-not-initialized
+    title: Kotlin lateinit property has not been initialized
+    summary: A lateinit var was read before it was set.
+    match:
+      - 'lateinit property \w+ has not been initialized'
+    example: |
+      kotlin.UninitializedPropertyAccessException: lateinit property adapter has not been initialized
+    cause: The property is used before onCreate, setup or injection runs.
+    fixes:
+      - title: Set it first, or make it nullable or lazy
+        steps:
+          - Initialize earlier, use by lazy, or check ::adapter.isInitialized
+        limits: None.
+    tags: [kotlin, lateinit, android]
+
+  - slug: kotlin-jvm-target-mismatch
+    title: Inconsistent JVM-target compatibility between Java and Kotlin
+    summary: Java and Kotlin compile tasks target different JVM versions.
+    match:
+      - 'Inconsistent JVM-target compatibility detected for tasks'
+    example: |
+      Execution failed for task ':app:compileDebugKotlin'.
+      > Inconsistent JVM-target compatibility detected for tasks 'compileDebugJavaWithJavac' (17) and 'compileDebugKotlin' (21).
+    cause: compileOptions and Kotlin jvmTarget are set differently, or not set and default to the JDK.
+    fixes:
+      - title: Use one toolchain
+        steps:
+          - Add kotlin { jvmToolchain(17) } so both use the same version
+        limits: None.
+    tags: [kotlin, gradle, android, jvm-target]
+
+  - slug: android-exported-required
+    title: android:exported needs to be explicitly specified
+    summary: Android 12 targets require exported on components with intent filters.
+    match:
+      - 'android:exported needs to be explicitly specified for element'
+    example: |
+      Manifest merger failed : android:exported needs to be explicitly specified for element <activity#com.example.MainActivity>. Apps targeting Android 12 and higher are required to specify an explicit value for `android:exported` when the corresponding component has an intent filter defined.
+    cause: targetSdk is 31 or higher.
+    fixes:
+      - title: Set exported
+        steps:
+          - Add android:exported="true" to the launcher activity, false elsewhere unless needed
+          - Update libraries whose manifests lack it
+        limits: None.
+    tags: [android, manifest, exported, targetsdk]
+
+  - slug: android-duplicate-class
+    title: Android Duplicate class found in modules
+    summary: Two dependencies include the same class.
+    match:
+      - 'Duplicate class [\w.$]+ found in modules'
+    example: |
+      Duplicate class kotlin.collections.jdk8.CollectionsJDK8Kt found in modules kotlin-stdlib-1.8.22 (org.jetbrains.kotlin:kotlin-stdlib:1.8.22) and kotlin-stdlib-jdk8-1.6.21 (org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.6.21)
+    cause: Old and new artifacts of the same library (Kotlin stdlib split, support vs AndroidX) are both present.
+    fixes:
+      - title: Align versions or exclude one
+        steps:
+          - Upgrade the Kotlin plugin and libraries so versions match, or use a BOM
+          - Exclude the old module from the dependency that pulls it in
+        limits: None.
+    tags: [android, gradle, dependencies, duplicate-class]
+
+  - slug: android-min-sdk-library
+    title: minSdkVersion cannot be smaller than the library's
+    summary: A library needs a higher minSdk than the app sets.
+    match:
+      - 'uses-sdk:minSdkVersion \d+ cannot be smaller than version \d+ declared in library'
+    example: |
+      Manifest merger failed : uses-sdk:minSdkVersion 21 cannot be smaller than version 24 declared in library [androidx.health.connect:connect-client:1.1.0]
+    cause: The library dropped support for older Android versions.
+    fixes:
+      - title: Raise minSdk or use an older library
+        steps:
+          - Set minSdk to the version the error asks for (in Flutter, android/app/build.gradle)
+        limits: Raising minSdk drops support for older devices.
+    tags: [android, minsdk, manifest, flutter]
+
+  - slug: android-namespace-not-specified
+    title: Android namespace not specified
+    summary: Android Gradle Plugin 8 requires a namespace in each module.
+    match:
+      - 'Namespace not specified\. (Specify|Please specify) a namespace in the module''s build file'
+    example: |
+      A problem occurred configuring project ':app'.
+      > Namespace not specified. Specify a namespace in the module's build file: /app/android/app/build.gradle.
+    cause: The package moved from AndroidManifest.xml to the build file in AGP 8.
+    fixes:
+      - title: Add namespace
+        steps:
+          - Add namespace "com.example.app" in the android block, and update old plugins that lack it
+        limits: None.
+    tags: [android, agp, gradle, namespace]
+
+  - slug: adb-no-devices
+    title: adb no devices or emulators found
+    summary: adb sees no connected phone or running emulator.
+    match:
+      - 'adb: no devices/emulators found'
+      - 'error: no devices/emulators found'
+    example: |
+      adb: no devices/emulators found
+    cause: No emulator is running, USB debugging is off, the cable is charge-only, or the computer is not authorized.
+    fixes:
+      - title: Connect and authorize
+        steps:
+          - Start an emulator, or turn on USB debugging and accept the prompt on the phone
+          - adb kill-server, then adb devices
+        limits: None.
+    tags: [android, adb, emulator, usb]
+
+  - slug: android-install-update-incompatible
+    title: INSTALL_FAILED_UPDATE_INCOMPATIBLE
+    summary: An app with the same package but a different signature is already installed.
+    match:
+      - 'INSTALL_FAILED_UPDATE_INCOMPATIBLE'
+    example: |
+      Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Package com.example.app signatures do not match previously installed version; ignoring!]
+    cause: A release build or another machine's debug key installed the app before.
+    fixes:
+      - title: Uninstall the old copy
+        steps:
+          - adb uninstall com.example.app, then install again
+        limits: Uninstalling deletes the app's data on the device.
+    tags: [android, adb, signing, install]
+
+  - slug: android-network-on-main-thread
+    title: Android NetworkOnMainThreadException
+    summary: A network call ran on the UI thread.
+    match:
+      - 'android\.os\.NetworkOnMainThreadException'
+    example: |
+      FATAL EXCEPTION: main
+      android.os.NetworkOnMainThreadException
+          at android.os.StrictMode$AndroidBlockGuardPolicy.onNetwork(StrictMode.java:1565)
+    cause: Android forbids blocking network work on the main thread.
+    fixes:
+      - title: Move it off the main thread
+        steps:
+          - Use coroutines with Dispatchers.IO, or an async HTTP client such as Retrofit with suspend functions
+        limits: None.
+    tags: [android, threading, network, coroutines]
+
+  - slug: android-multidex
+    title: Cannot fit requested classes in a single dex file
+    summary: The app has more than 64K methods and multidex is off.
+    match:
+      - 'Cannot fit requested classes in a single dex file'
+    example: |
+      ERROR:D8: Cannot fit requested classes in a single dex file (# methods: 66123 > 65536)
+    cause: minSdk below 21 without multidex.
+    fixes:
+      - title: Raise minSdk or enable multidex
+        steps:
+          - Set minSdk to 21 or higher (multidex is built in), or enable multiDexEnabled true
+        limits: None.
+    tags: [android, multidex, d8]
+
+  - slug: android-use-androidx-disabled
+    title: Project uses AndroidX dependencies but android.useAndroidX is not enabled
+    summary: AndroidX libraries need the AndroidX Gradle property.
+    match:
+      - 'This project uses AndroidX dependencies, but the ''android\.useAndroidX'' property is not enabled'
+    example: |
+      Configuration `:app:debugRuntimeClasspath` contains AndroidX dependencies, but the `android.useAndroidX` property is not enabled, which may cause runtime issues.
+      This project uses AndroidX dependencies, but the 'android.useAndroidX' property is not enabled.
+    cause: gradle.properties lacks the flag.
+    fixes:
+      - title: Enable AndroidX
+        steps:
+          - Add android.useAndroidX=true to gradle.properties
+        limits: None.
+    tags: [android, androidx, gradle]
+
+  - slug: nuget-unable-to-find-package
+    title: NuGet NU1101 unable to find package
+    summary: dotnet restore could not find a package in any source.
+    match:
+      - 'error NU1101: Unable to find package'
+    example: |
+      error NU1101: Unable to find package Contoso.Widgets. No packages exist with this id in source(s): nuget.org
+    cause: The package id is wrong, or it lives in a private feed not in nuget.config.
+    fixes:
+      - title: Add the feed or fix the name
+        steps:
+          - Check the id on nuget.org, or add the private source to nuget.config with credentials
+        limits: None.
+    tags: [dotnet, nuget, restore]
+
+  - slug: dotnet-cs0246-type-not-found
+    title: C# CS0246 type or namespace could not be found
+    summary: C# code refers to a type the compiler cannot find.
+    match:
+      - 'error CS0246: The type or namespace name ''\w+'' could not be found'
+    example: |
+      Program.cs(4,7): error CS0246: The type or namespace name 'Newtonsoft' could not be found (are you missing a using directive or an assembly reference?)
+    cause: A missing using directive, package reference or project reference.
+    fixes:
+      - title: Add the reference
+        steps:
+          - dotnet add package <name>, or add the using line or project reference
+        limits: None.
+    tags: [dotnet, csharp, compile]
+
+  - slug: dotnet-dev-cert-missing
+    title: ASP.NET Core developer certificate could not be found
+    summary: Kestrel cannot start HTTPS because the dev certificate is missing.
+    match:
+      - 'Unable to configure HTTPS endpoint\. No server certificate was specified, and the default developer certificate could not be found'
+    example: |
+      System.InvalidOperationException: Unable to configure HTTPS endpoint. No server certificate was specified, and the default developer certificate could not be found or is out of date.
+    cause: The dev certificate was never created or is expired; in containers it is not present.
+    fixes:
+      - title: Create and trust it
+        steps:
+          - dotnet dev-certs https --trust
+          - In containers, serve HTTP behind a proxy or mount a real certificate
+        limits: None.
+    tags: [dotnet, aspnetcore, https, dev-certs]
+
+  - slug: dotnet-ef-not-installed
+    title: dotnet ef command not found
+    summary: Entity Framework Core tools are not installed.
+    match:
+      - 'Could not execute because the specified command or file was not found[\s\S]{0,300}dotnet-ef'
+    example: |
+      Could not execute because the specified command or file was not found.
+      Possible reasons for this include:
+        * You misspelled a built-in dotnet command.
+        * You intended to execute a .NET program, but dotnet-ef does not exist.
+    cause: dotnet-ef is a separate tool.
+    fixes:
+      - title: Install the tool
+        steps:
+          - dotnet tool install --global dotnet-ef (or as a local tool with a manifest)
+          - Add Microsoft.EntityFrameworkCore.Design to the startup project
+        limits: None.
+    tags: [dotnet, ef-core, migrations]
+
+  - slug: dotnet-file-locked
+    title: MSB3027 could not copy, the file is locked
+    summary: The build cannot overwrite a DLL because the app is still running.
+    match:
+      - 'error MSB302[67]: Could not copy'
+    example: |
+      error MSB3027: Could not copy "obj\Debug\net8.0\Api.dll" to "bin\Debug\net8.0\Api.dll". Exceeded retry count of 10. Failed. The file is locked by: "Api (12345)"
+    cause: A previous run or debugger still has the file open.
+    fixes:
+      - title: Stop the old process
+        steps:
+          - Stop the running app (or kill the process id shown), then build again
+        limits: None.
+    tags: [dotnet, msbuild, file-lock, windows]
+
+  - slug: dotnet-unable-to-resolve-service
+    title: ASP.NET Core unable to resolve service for type
+    summary: Dependency injection could not create a class because a dependency is not registered.
+    match:
+      - 'Unable to resolve service for type ''[\w.`\[\]]+'' while attempting to activate'
+    example: |
+      System.InvalidOperationException: Unable to resolve service for type 'Api.Services.IEmailSender' while attempting to activate 'Api.Controllers.AccountController'.
+    cause: The interface was never added to the service collection.
+    fixes:
+      - title: Register it
+        steps:
+          - Add builder.Services.AddScoped<IEmailSender, SmtpEmailSender>() (or the right lifetime)
+        limits: None.
+    tags: [dotnet, aspnetcore, dependency-injection]
+
+  - slug: efcore-pending-model-changes
+    title: EF Core model has pending changes
+    summary: EF Core refuses to migrate because the model differs from the last migration.
+    match:
+      - 'The model for context ''\w+'' (has pending changes|changes each time it is built)'
+    example: |
+      System.InvalidOperationException: An error was generated for warning 'Microsoft.EntityFrameworkCore.Migrations.PendingModelChangesWarning': The model for context 'AppDbContext' has pending changes. Add a new migration before updating the database.
+    cause: Entities changed without a new migration, or non-deterministic seed data (DateTime.Now, new Guid) changes each build.
+    fixes:
+      - title: Add a migration and fix seeds
+        steps:
+          - dotnet ef migrations add <Name>, then database update
+          - Use fixed values in HasData
+        limits: None.
+    tags: [dotnet, ef-core, migrations]
+
+  - slug: javac-public-class-file-name
+    title: Public class is not in a file of the same name
+    summary: Java needs a public top-level class to be in a file named after the class.
+    match:
+      - 'error: class \w+ is public, should be declared in a file named \w+\.java'
+    example: |
+      App.java:1: error: class Main is public, should be declared in a file named Main.java
+      public class Main {}
+             ^
+      1 error
+    cause: The file and its public class have different names, often after renaming one of them or pasting a class into a new file.
+    fixes:
+      - title: Make the names match
+        steps:
+          - Rename the file after the class, for example git mv App.java Main.java
+          - Or rename the class after the file and update the code that uses it
+          - Keep one public top-level class per file; other classes in it can be package-private
+        limits: None.
+    tags: [java, javac, class-name, file-name]
+
+  - slug: java-could-not-find-main-class
+    title: Could not find or load main class
+    summary: The java launcher could not find the class named on the command line.
+    match:
+      - 'Error: Could not find or load main class [\w.$-]+'
+    example: |
+      Error: Could not find or load main class Missing
+      Caused by: java.lang.ClassNotFoundException: Missing
+    cause: The class name is wrong or lacks its package (com.example.Main rather than Main), the classpath does not include the folder or jar with the compiled class, or the command runs from the wrong folder. A class in a package must sit in the matching folders under the classpath root.
+    fixes:
+      - title: Run the class by its full name from the classpath root
+        steps:
+          - Compile into a folder, for example javac -d out src/com/example/Main.java, then run java -cp out com.example.Main
+          - Check the package line at the top of the file and use the same name on the command line
+          - For a single file, java Main.java compiles and runs it in one step (Java 11 and later)
+        limits: For a jar, run java -jar app.jar and check that its manifest names the Main-Class.
+    tags: [java, classpath, main-class, launcher]

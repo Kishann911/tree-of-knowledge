@@ -1,0 +1,735 @@
+namespace: db/data-stores
+area: Databases and queues
+cards:
+  - slug: mongoose-cast-objectid
+    title: Mongoose CastError, Cast to ObjectId failed
+    summary: A value that is not a valid MongoDB ObjectId was used as an id.
+    match:
+      - 'CastError: Cast to ObjectId failed for value'
+    example: |
+      CastError: Cast to ObjectId failed for value "profile" (type string) at path "_id" for model "User"
+    cause: A route like /users/:id also caught /users/profile, or the client sent an empty or malformed id.
+    fixes:
+      - title: Validate ids and order routes
+        steps:
+          - Check mongoose.isValidObjectId(id) and return 400 when it is not
+          - Register specific routes (/users/profile) before /users/:id
+        limits: None.
+    tags: [mongoose, mongodb, objectid, casterror]
+
+  - slug: mongoose-validation-failed
+    title: Mongoose ValidationError, path is required
+    summary: A document failed the schema's validation rules.
+    match:
+      - 'ValidationError: \w+ validation failed: '
+    example: |
+      ValidationError: User validation failed: email: Path `email` is required.
+    cause: A required field is missing or has the wrong type, often because the request body was not parsed.
+    fixes:
+      - title: Send the required fields
+        steps:
+          - Log the input before saving and check field names match the schema
+          - Return 400 with error.errors so clients see which field failed
+        limits: None.
+    tags: [mongoose, validation, schema]
+
+  - slug: mongoose-overwrite-model
+    title: Mongoose cannot overwrite model once compiled
+    summary: The same model was defined twice, usually because of hot reload.
+    match:
+      - 'OverwriteModelError: Cannot overwrite `\w+` model once compiled'
+    example: |
+      OverwriteModelError: Cannot overwrite `User` model once compiled.
+    cause: Next.js or other hot reloading runs the model file again.
+    fixes:
+      - title: Reuse an existing model
+        steps:
+          - export default mongoose.models.User || mongoose.model('User', schema)
+        limits: None.
+    tags: [mongoose, model, nextjs, hot-reload]
+
+  - slug: mongodb-invalid-scheme
+    title: MongoParseError invalid scheme
+    summary: The MongoDB connection string does not start with mongodb:// or mongodb+srv://.
+    match:
+      - 'MongoParseError: Invalid scheme, expected connection string to start with'
+    example: |
+      MongoParseError: Invalid scheme, expected connection string to start with "mongodb://" or "mongodb+srv://"
+    cause: The environment variable is empty or undefined, or has quotes or spaces around it.
+    fixes:
+      - title: Load the real URI
+        steps:
+          - Log whether the variable is set (not its value), and load .env before connecting
+          - Remove surrounding quotes and spaces
+        limits: None.
+    tags: [mongodb, connection-string, env]
+
+  - slug: mongodb-atlas-ip-not-allowed
+    title: MongoDB Atlas IP is not whitelisted
+    summary: Atlas refused the connection because this IP is not on the network access list.
+    match:
+      - 'trying to access the database from an IP that isn''t whitelisted'
+    example: |
+      MongooseServerSelectionError: Could not connect to any servers in your MongoDB Atlas cluster. One common reason is that you're trying to access the database from an IP that isn't whitelisted. Make sure your current IP address is on your Atlas cluster's IP whitelist: https://www.mongodb.com/docs/atlas/security-whitelist/
+    cause: Atlas only accepts connections from listed IP ranges, and your IP changed or the host is a cloud platform with changing IPs.
+    fixes:
+      - title: Add the IP
+        steps:
+          - Atlas, Network Access, add your current IP
+          - For platforms with changing IPs, use a fixed outbound IP, private networking, or 0.0.0.0/0 with a strong password
+        limits: 0.0.0.0/0 opens the cluster to the internet.
+    tags: [mongodb, atlas, network-access, ip]
+
+  - slug: redis-oom-maxmemory
+    title: Redis OOM command not allowed when used memory > maxmemory
+    summary: Redis is full and its eviction policy does not allow removing keys.
+    match:
+      - 'OOM command not allowed when used memory > ''maxmemory'''
+    example: |
+      ReplyError: OOM command not allowed when used memory > 'maxmemory'.
+    cause: Keys without TTLs grow until the limit, and maxmemory-policy is noeviction.
+    fixes:
+      - title: Expire keys or allow eviction
+        steps:
+          - Set TTLs on cache keys
+          - For a pure cache, set maxmemory-policy allkeys-lru
+          - Find big keys with redis-cli --bigkeys
+        limits: Eviction loses data; do not use it for queues.
+    tags: [redis, memory, eviction, ttl]
+
+  - slug: redis-max-clients
+    title: Redis ERR max number of clients reached
+    summary: Redis refused new connections because the client limit is reached.
+    match:
+      - 'ERR max number of clients reached'
+    example: |
+      ReplyError: ERR max number of clients reached
+    cause: The app opens a new connection per request or per function call and never closes it (common in serverless).
+    fixes:
+      - title: Reuse one client
+        steps:
+          - Create the client once at module level and reuse it
+          - In serverless, use a connection pool, an HTTP-based Redis, or lower concurrency
+        limits: None.
+    tags: [redis, connections, serverless]
+
+  - slug: redis-cluster-moved
+    title: Redis MOVED error
+    summary: A plain Redis client talked to a cluster and the key lives on another node.
+    match:
+      - '(ReplyError: )?MOVED \d+ [\d.]+:\d+'
+    example: |
+      ReplyError: MOVED 3999 10.0.1.12:6379
+    cause: The server is a Redis cluster, but the client is not in cluster mode.
+    fixes:
+      - title: Use a cluster client
+        steps:
+          - Use new Redis.Cluster([...]) in ioredis, or createCluster in node-redis, or RedisCluster in redis-py
+        limits: None.
+    tags: [redis, cluster, moved]
+
+  - slug: ioredis-max-retries
+    title: ioredis MaxRetriesPerRequestError
+    summary: ioredis gave up on a command after reconnecting too many times.
+    match:
+      - 'MaxRetriesPerRequestError: Reached the max retries per request limit'
+    example: |
+      MaxRetriesPerRequestError: Reached the max retries per request limit (which is 20). Refer to "maxRetriesPerRequest" option for details.
+    cause: Redis is unreachable (wrong host, TLS needed, password wrong), so every command retries until it fails.
+    fixes:
+      - title: Fix the connection
+        steps:
+          - Use rediss:// for TLS endpoints and check host, port and password
+          - BullMQ needs maxRetriesPerRequest null on its connections
+        limits: None.
+    tags: [redis, ioredis, bullmq, connection]
+
+  - slug: redis-readonly-replica
+    title: Redis READONLY you can't write against a read only replica
+    summary: A write went to a Redis replica.
+    match:
+      - 'READONLY You can''t write against a read only replica'
+    example: |
+      ReplyError: READONLY You can't write against a read only replica.
+    cause: The client connects to a replica endpoint, or a failover changed roles and the client kept the old address.
+    fixes:
+      - title: Write to the primary
+        steps:
+          - Use the primary endpoint or a Sentinel or cluster-aware client
+        limits: None.
+    tags: [redis, replica, failover]
+
+  - slug: elasticsearch-index-not-found
+    title: Elasticsearch index_not_found_exception
+    summary: The index in the request does not exist.
+    match:
+      - 'index_not_found_exception'
+    example: |
+      {"error":{"root_cause":[{"type":"index_not_found_exception","reason":"no such index [products]","index":"products"}],"status":404}
+    cause: The index was never created, has another name, or an alias is missing.
+    fixes:
+      - title: Create the index or alias
+        steps:
+          - List indices with GET _cat/indices, and create the index with its mapping before writing
+          - Use an alias so names stay stable across reindexing
+        limits: None.
+    tags: [elasticsearch, opensearch, index]
+
+  - slug: elasticsearch-read-only-disk
+    title: Elasticsearch index read-only, allow delete (disk watermark)
+    summary: Elasticsearch blocked writes because the disk is nearly full.
+    match:
+      - 'FORBIDDEN/12/index read-only / allow delete \(api\)'
+      - 'TOO_MANY_REQUESTS/12/disk usage exceeded flood-stage watermark'
+    example: |
+      cluster_block_exception: index [logs-2026.03] blocked by: [TOO_MANY_REQUESTS/12/disk usage exceeded flood-stage watermark, index has read-only-allow-delete block];
+    cause: Disk use passed the flood-stage watermark (95 percent by default).
+    fixes:
+      - title: Free disk space
+        steps:
+          - Delete old indices or add disk; newer versions lift the block once usage drops
+          - Use index lifecycle policies to remove old data
+        limits: None.
+    tags: [elasticsearch, disk, watermark]
+
+  - slug: elasticsearch-max-map-count
+    title: vm.max_map_count is too low for Elasticsearch
+    summary: Elasticsearch will not start because a kernel setting is too low.
+    match:
+      - 'max virtual memory areas vm\.max_map_count \[\d+\] is too low'
+    example: |
+      bootstrap check failure [1] of [1]: max virtual memory areas vm.max_map_count [65530] is too low, increase to at least [262144]
+    cause: The host's limit is below what Elasticsearch needs; Docker containers inherit it from the host.
+    fixes:
+      - title: Raise it on the host
+        steps:
+          - sudo sysctl -w vm.max_map_count=262144, and add it to /etc/sysctl.conf
+          - On Docker Desktop, set it inside the Docker VM, or run with discovery.type single-node for development
+        limits: None.
+    tags: [elasticsearch, docker, sysctl]
+
+  - slug: elasticsearch-missing-credentials
+    title: Elasticsearch missing authentication credentials
+    summary: Elasticsearch 8 has security on, and the request has no credentials.
+    match:
+      - 'missing authentication credentials for REST request'
+    example: |
+      {"error":{"type":"security_exception","reason":"missing authentication credentials for REST request [/_cat/indices]"},"status":401}
+    cause: Security and TLS are on by default since version 8.
+    fixes:
+      - title: Send credentials over HTTPS
+        steps:
+          - Use https and the elastic user's password (or an API key), with the cluster's CA certificate
+        limits: Do not turn off security outside local tests.
+    tags: [elasticsearch, security, auth]
+
+  - slug: kafka-broker-not-available
+    title: Kafka connection to node could not be established
+    summary: The Kafka client could not reach a broker, often because of advertised listeners.
+    match:
+      - 'Connection to node -?\d+ \([^)]+\) could not be established\. Broker may not be available'
+    example: |
+      [AdminClient clientId=adminclient-1] Connection to node 1 (localhost/127.0.0.1:9092) could not be established. Broker may not be available.
+    cause: The broker advertises an address (localhost or a container name) that the client cannot reach.
+    fixes:
+      - title: Advertise reachable addresses
+        steps:
+          - Set advertised.listeners to an address the client can reach, with separate listeners for inside and outside Docker
+        limits: None.
+    tags: [kafka, advertised-listeners, docker]
+
+  - slug: kafka-leader-not-available
+    title: Kafka LEADER_NOT_AVAILABLE
+    summary: The topic has no leader yet, often right after it was created.
+    match:
+      - 'LEADER_NOT_AVAILABLE'
+    example: |
+      WARN [Producer clientId=producer-1] Error while fetching metadata with correlation id 3 : {orders=LEADER_NOT_AVAILABLE}
+    cause: Auto-created topics take a moment to elect a leader; it persists if brokers are unreachable.
+    fixes:
+      - title: Create topics first
+        steps:
+          - Create topics before producing, and let the client retry
+          - If it persists, check broker health and listener settings
+        limits: None.
+    tags: [kafka, topic, leader]
+
+  - slug: kafkajs-retries-exceeded
+    title: KafkaJSNumberOfRetriesExceeded
+    summary: KafkaJS gave up after repeated failures.
+    match:
+      - 'KafkaJSNumberOfRetriesExceeded'
+    example: |
+      KafkaJSNumberOfRetriesExceeded: Connection error: connect ECONNREFUSED 127.0.0.1:9092
+    cause: The broker is unreachable, or SASL or TLS settings are missing for a hosted cluster.
+    fixes:
+      - title: Check brokers and auth
+        steps:
+          - Use the right broker list, and set ssl true and sasl for hosted clusters
+        limits: None.
+    tags: [kafka, kafkajs, connection]
+
+  - slug: rabbitmq-access-refused
+    title: RabbitMQ ACCESS_REFUSED login was refused
+    summary: RabbitMQ rejected the username or password.
+    match:
+      - 'ACCESS_REFUSED - Login was refused using authentication mechanism PLAIN'
+    example: |
+      Error: Handshake terminated by server: 403 (ACCESS-REFUSED) with message "ACCESS_REFUSED - Login was refused using authentication mechanism PLAIN. For details see the broker logfile."
+    cause: Wrong credentials, or the default guest user is only allowed from localhost.
+    fixes:
+      - title: Create a user for remote access
+        steps:
+          - rabbitmqctl add_user, set_permissions on the vhost, and use those credentials
+        limits: None.
+    tags: [rabbitmq, amqp, auth]
+
+  - slug: rabbitmq-inequivalent-arg
+    title: RabbitMQ PRECONDITION_FAILED inequivalent arg
+    summary: A queue or exchange was declared again with different settings.
+    match:
+      - 'PRECONDITION_FAILED - inequivalent arg ''[\w-]+'' for (queue|exchange)'
+    example: |
+      Channel closed by server: 406 (PRECONDITION-FAILED) with message "PRECONDITION_FAILED - inequivalent arg 'durable' for queue 'jobs' in vhost '/': received 'false' but current is 'true'"
+    cause: Declarations must match the existing queue's settings.
+    fixes:
+      - title: Match or recreate
+        steps:
+          - Declare with the same options everywhere, or delete the queue and declare it again
+        limits: Deleting a queue drops its messages.
+    tags: [rabbitmq, queue, amqp]
+
+  - slug: sequelize-dialect-package
+    title: Sequelize please install the pg package manually
+    summary: Sequelize needs the database driver package installed.
+    match:
+      - 'Please install (pg|mysql2|sqlite3|tedious|mariadb) package manually'
+    example: |
+      Error: Please install pg package manually
+    cause: The driver is not a dependency, or a bundler did not include it.
+    fixes:
+      - title: Install the driver
+        steps:
+          - npm install pg pg-hstore (or mysql2, sqlite3)
+          - For bundlers, pass dialectModule explicitly
+        limits: None.
+    tags: [sequelize, pg, mysql2, orm]
+
+  - slug: sequelize-unique-constraint
+    title: SequelizeUniqueConstraintError
+    summary: An insert or update hit a unique index.
+    match:
+      - 'SequelizeUniqueConstraintError'
+    example: |
+      SequelizeUniqueConstraintError: Validation error
+        errors: [ ValidationErrorItem { message: 'email must be unique', type: 'unique violation', path: 'email' } ]
+    cause: The value already exists.
+    fixes:
+      - title: Check or upsert
+        steps:
+          - Read error.errors to see which field, return 409, or use upsert or findOrCreate
+        limits: None.
+    tags: [sequelize, unique, orm]
+
+  - slug: knex-migration-locked
+    title: Knex migration table is already locked
+    summary: Knex refuses to run migrations because a lock row was left behind.
+    match:
+      - 'Migration table is already locked'
+    example: |
+      Can't take lock to run migrations: Migration table is already locked
+      If you are sure migrations are not running you can release the lock manually by running 'knex migrate:unlock'
+    cause: A previous migration crashed or was interrupted.
+    fixes:
+      - title: Unlock after checking
+        steps:
+          - Make sure no migration is running, then run knex migrate:unlock
+        limits: None.
+    tags: [knex, migrations, lock]
+
+  - slug: prisma-foreign-key-failed
+    title: Prisma P2003 foreign key constraint failed
+    summary: A write refers to a related row that does not exist, or deletes one still referenced.
+    match:
+      - 'Foreign key constraint (failed|violated) on the (field|constraint)'
+    example: |
+      PrismaClientKnownRequestError:
+      Invalid `prisma.post.create()` invocation:
+      Foreign key constraint violated on the constraint: `Post_authorId_fkey`
+      code: 'P2003'
+    cause: The related id is wrong or not created yet, or children still exist when deleting a parent.
+    fixes:
+      - title: Create parents first, set delete rules
+        steps:
+          - Check the related id exists, or use connect or nested create
+          - Set onDelete Cascade or SetNull in the relation when that is intended
+        limits: None.
+    tags: [prisma, foreign-key, p2003]
+
+  - slug: prisma-table-does-not-exist
+    title: Prisma P2021 table does not exist in the current database
+    summary: Prisma queries a table that migrations have not created.
+    match:
+      - 'The table `[\w.]+` does not exist in the current database'
+    example: |
+      PrismaClientKnownRequestError: The table `public.User` does not exist in the current database.
+      code: 'P2021'
+    cause: Migrations were not applied to this database, or DATABASE_URL points somewhere else.
+    fixes:
+      - title: Apply migrations
+        steps:
+          - npx prisma migrate deploy in production, or migrate dev locally
+          - Check DATABASE_URL and the schema parameter
+        limits: None.
+    tags: [prisma, migrations, p2021]
+
+  - slug: prisma-column-does-not-exist
+    title: Prisma P2022 column does not exist in the current database
+    summary: The Prisma schema has a field the database table lacks.
+    match:
+      - 'The column `[\w.()]+` does not exist in the current database'
+    example: |
+      PrismaClientKnownRequestError: The column `User.avatarUrl` does not exist in the current database.
+      code: 'P2022'
+    cause: The schema changed without a migration, or the client was generated from a newer schema than the database.
+    fixes:
+      - title: Migrate and regenerate
+        steps:
+          - Create and apply a migration, then npx prisma generate
+        limits: None.
+    tags: [prisma, migrations, p2022]
+
+  - slug: prisma-pool-timeout
+    title: Prisma P2024 timed out fetching a new connection from the pool
+    summary: All Prisma connections were busy for too long.
+    match:
+      - 'Timed out fetching a new connection from the connection pool'
+    example: |
+      PrismaClientKnownRequestError: Timed out fetching a new connection from the connection pool. More info: http://pris.ly/d/connection-pool (Current connection pool timeout: 10, connection limit: 5)
+      code: 'P2024'
+    cause: Many PrismaClient instances (hot reload, serverless), slow queries holding connections, or a pool too small.
+    fixes:
+      - title: One client, pooled connections
+        steps:
+          - Reuse a single PrismaClient (store it on globalThis in development)
+          - In serverless, use a connection pooler and a small connection_limit
+        limits: None.
+    tags: [prisma, connection-pool, serverless, p2024]
+
+  - slug: prisma-browser-bundle
+    title: PrismaClient is unable to run in this browser environment
+    summary: Prisma code ended up in a client-side bundle.
+    match:
+      - 'PrismaClient is unable to run in this browser environment'
+    example: |
+      Error: PrismaClient is unable to run in this browser environment, or has been bundled for the browser (running in `unknown`).
+    cause: A client component or shared module imports the Prisma client.
+    fixes:
+      - title: Keep Prisma on the server
+        steps:
+          - Import Prisma only in server code (server components, route handlers, API routes)
+          - Add import 'server-only' to the module that creates the client
+        limits: None.
+    tags: [prisma, nextjs, client-bundle]
+
+  - slug: pg-server-no-ssl
+    title: The server does not support SSL connections
+    summary: The client asked for SSL, but the Postgres server does not have it.
+    match:
+      - 'The server does not support SSL connections'
+    example: |
+      Error: The server does not support SSL connections
+    cause: A local or Docker Postgres has no SSL, while the connection string or client forces it.
+    fixes:
+      - title: Match SSL to the server
+        steps:
+          - Remove sslmode=require (or ssl true) for local databases, and keep it for hosted ones
+        limits: None.
+    tags: [postgres, ssl, sslmode]
+
+  - slug: pg-connection-insecure
+    title: Postgres connection is insecure, try sslmode=require
+    summary: A hosted Postgres only accepts TLS connections.
+    match:
+      - 'connection is insecure \(try using `sslmode=require`\)'
+      - 'SSL connection is required'
+    example: |
+      error: connection is insecure (try using `sslmode=require`)
+    cause: Hosted providers require SSL; the connection string lacks it.
+    fixes:
+      - title: Turn on SSL
+        steps:
+          - Add ?sslmode=require to the URL, or pass ssl true in the client config
+        limits: None.
+    tags: [postgres, ssl, neon, supabase]
+
+  - slug: pg-value-too-long
+    title: Postgres value too long for type character varying
+    summary: A string is longer than the column allows.
+    match:
+      - 'value too long for type character varying\(\d+\)'
+    example: |
+      error: value too long for type character varying(255)
+    cause: The column has a length limit.
+    fixes:
+      - title: Widen the column or validate input
+        steps:
+          - Change the column to text, or a larger varchar, in a migration
+          - Validate lengths before writing
+        limits: None.
+    tags: [postgres, varchar, length]
+
+  - slug: pg-operator-does-not-exist
+    title: Postgres operator does not exist, uuid = text
+    summary: A comparison mixes two types that Postgres will not compare.
+    match:
+      - 'operator does not exist: \w+( \w+)? = \w+'
+    example: |
+      ERROR:  operator does not exist: uuid = text
+      HINT:  No operator matches the given name and argument types. You might need to add explicit type casts.
+    cause: A parameter is sent as text for a uuid or integer column, or two columns have different types.
+    fixes:
+      - title: Cast or match the types
+        steps:
+          - Cast the parameter ($1::uuid), or fix the column types so they match
+        limits: None.
+    tags: [postgres, types, cast, uuid]
+
+  - slug: pg-transaction-aborted
+    title: Postgres current transaction is aborted
+    summary: A statement failed inside a transaction, so later statements are refused.
+    match:
+      - 'current transaction is aborted, commands ignored until end of transaction block'
+    example: |
+      ERROR:  current transaction is aborted, commands ignored until end of transaction block
+    cause: An earlier error in the same transaction; this message hides it.
+    fixes:
+      - title: Find the first error and roll back
+        steps:
+          - Log the first failing statement, then ROLLBACK (or use a savepoint) before continuing
+        limits: None.
+    tags: [postgres, transaction, rollback]
+
+  - slug: pg-serialization-failure
+    title: Postgres could not serialize access due to concurrent update
+    summary: Two transactions changed the same rows, and one was cancelled.
+    match:
+      - 'could not serialize access due to (concurrent update|read/write dependencies)'
+    example: |
+      ERROR:  could not serialize access due to concurrent update
+    cause: Repeatable read or serializable isolation detected a conflict.
+    fixes:
+      - title: Retry the transaction
+        steps:
+          - Catch SQLSTATE 40001 and retry the whole transaction a few times
+        limits: None.
+    tags: [postgres, isolation, retry, concurrency]
+
+  - slug: mysql-too-many-connections
+    title: MySQL Too many connections
+    summary: MySQL reached max_connections.
+    match:
+      - 'ER_CON_COUNT_ERROR'
+      - 'ERROR 1040 \(HY000\): Too many connections'
+    example: |
+      Error: ER_CON_COUNT_ERROR: Too many connections
+    cause: The app opens connections without a pool or never releases them.
+    fixes:
+      - title: Use a pool and release connections
+        steps:
+          - Use createPool and release connections in finally
+          - Check SHOW PROCESSLIST for idle connections
+        limits: None.
+    tags: [mysql, connections, pool]
+
+  - slug: mysql-lock-wait-timeout
+    title: MySQL Lock wait timeout exceeded
+    summary: A query waited too long for a row lock held by another transaction.
+    match:
+      - 'Lock wait timeout exceeded; try restarting transaction'
+    example: |
+      Error: ER_LOCK_WAIT_TIMEOUT: Lock wait timeout exceeded; try restarting transaction
+    cause: A long or forgotten open transaction holds locks.
+    fixes:
+      - title: Keep transactions short
+        steps:
+          - Find the blocker with SHOW ENGINE INNODB STATUS or performance_schema
+          - Commit quickly and retry on this error
+        limits: None.
+    tags: [mysql, innodb, locks, transaction]
+
+  - slug: mysql-unknown-column
+    title: MySQL Unknown column in field list
+    summary: A query names a column the table does not have.
+    match:
+      - 'Unknown column ''[\w.]+'' in ''(field list|where clause|order clause)'''
+    example: |
+      Error: ER_BAD_FIELD_ERROR: Unknown column 'createdAt' in 'field list'
+    cause: A typo, a missing migration, or a naming convention mismatch (created_at vs createdAt).
+    fixes:
+      - title: Match the column name
+        steps:
+          - DESCRIBE the table, and run pending migrations or fix the ORM's naming setting
+        limits: None.
+    tags: [mysql, column, migrations]
+
+  - slug: mysql-table-doesnt-exist
+    title: MySQL Table doesn't exist
+    summary: The query refers to a table that is not in the database.
+    match:
+      - 'Table ''[\w.]+'' doesn''t exist'
+    example: |
+      Error: ER_NO_SUCH_TABLE: Table 'shop.orders' doesn't exist
+    cause: Migrations were not run, the database name differs, or table names are case-sensitive on Linux.
+    fixes:
+      - title: Create it or fix the name
+        steps:
+          - Run migrations and check the database in the connection string
+          - Match the exact case of the table name
+        limits: None.
+    tags: [mysql, table, migrations]
+
+  - slug: mysql-foreign-key-fails
+    title: MySQL cannot add or update a child row, foreign key constraint fails
+    summary: An insert or update refers to a parent row that does not exist.
+    match:
+      - 'Cannot (add or update a child row|delete or update a parent row): a foreign key constraint fails'
+    example: |
+      Error: ER_NO_REFERENCED_ROW_2: Cannot add or update a child row: a foreign key constraint fails (`shop`.`orders`, CONSTRAINT `orders_user_fk` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`))
+    cause: The parent id is wrong, or rows are deleted in the wrong order.
+    fixes:
+      - title: Respect the relation
+        steps:
+          - Insert parents first, and delete children first (or use ON DELETE CASCADE)
+        limits: None.
+    tags: [mysql, foreign-key, constraint]
+
+  - slug: mysql-max-allowed-packet
+    title: MySQL got a packet bigger than max_allowed_packet
+    summary: A query or value is larger than the server allows.
+    match:
+      - 'Got a packet bigger than ''max_allowed_packet'' bytes'
+    example: |
+      Error: ER_NET_PACKET_TOO_LARGE: Got a packet bigger than 'max_allowed_packet' bytes
+    cause: Large blobs or huge multi-row inserts.
+    fixes:
+      - title: Send smaller pieces or raise the limit
+        steps:
+          - Batch inserts in smaller chunks, store files in object storage
+          - Raise max_allowed_packet on the server if needed
+        limits: None.
+    tags: [mysql, packet, blob]
+
+  - slug: sqlite-unique-constraint
+    title: SQLite UNIQUE constraint failed
+    summary: An insert or update repeats a value in a unique column.
+    match:
+      - 'UNIQUE constraint failed: [\w.]+'
+    example: |
+      SqliteError: UNIQUE constraint failed: users.email
+    cause: The value already exists.
+    fixes:
+      - title: Check first or upsert
+        steps:
+          - Use INSERT ... ON CONFLICT(email) DO UPDATE, or catch the error and return 409
+        limits: None.
+    tags: [sqlite, unique, constraint]
+
+  - slug: sqlite-readonly-database
+    title: SQLite attempt to write a readonly database
+    summary: SQLite cannot write to the database file or its folder.
+    match:
+      - 'attempt to write a readonly database'
+    example: |
+      SqliteError: attempt to write a readonly database
+    cause: The process cannot write the file or its folder (SQLite creates journal files next to it), or a serverless filesystem is read-only.
+    fixes:
+      - title: Give write access or move the file
+        steps:
+          - Make the folder writable by the app user
+          - On serverless hosts, use a hosted database or write only to /tmp
+        limits: /tmp on serverless is not persistent.
+    tags: [sqlite, permissions, serverless]
+
+  - slug: dynamodb-resource-not-found
+    title: DynamoDB ResourceNotFoundException requested resource not found
+    summary: DynamoDB cannot find the table.
+    match:
+      - 'ResourceNotFoundException: Requested resource not found'
+    example: |
+      ResourceNotFoundException: Requested resource not found
+    cause: The table name is wrong, or the client points at another region or account.
+    fixes:
+      - title: Check name, region and account
+        steps:
+          - aws dynamodb list-tables --region <region>, and set the same region in the client
+        limits: None.
+    tags: [aws, dynamodb, region]
+
+  - slug: pg-canceling-conflict-recovery
+    title: Postgres canceling statement due to conflict with recovery
+    summary: A long query on a read replica was cancelled because replication needed to apply changes.
+    match:
+      - 'canceling statement due to conflict with recovery'
+    example: |
+      ERROR:  canceling statement due to conflict with recovery
+      DETAIL:  User query might have needed to see row versions that must be removed.
+    cause: Replicas cancel queries that block replay of changes from the primary.
+    fixes:
+      - title: Shorten queries or tune the replica
+        steps:
+          - Make the query faster, or run it on the primary
+          - Raise max_standby_streaming_delay or turn on hot_standby_feedback
+        limits: hot_standby_feedback can cause bloat on the primary.
+    tags: [postgres, replica, recovery]
+
+  - slug: redis-ssl-wrong-scheme
+    title: Redis connection reset when TLS is required
+    summary: A hosted Redis needs TLS, but the client connected without it.
+    match:
+      - 'Error: (read ECONNRESET|Socket closed unexpectedly)[\s\S]{0,200}(redis|upstash|6379|6380)'
+    example: |
+      [ioredis] Unhandled error event: Error: read ECONNRESET
+          at TCP.onStreamRead (node:internal/stream_base_commons:216:20) redis://default:***@eu1-example.upstash.io:6379
+    cause: Hosted Redis services often require TLS; the redis:// URL sends plain text.
+    fixes:
+      - title: Use rediss
+        steps:
+          - Change the URL to rediss:// (two s), or set tls {} in the client options
+        limits: None.
+    tags: [redis, tls, rediss, upstash]
+
+  - slug: sqlite-no-such-table
+    title: SQLite no such table
+    summary: The query names a table that this database file does not have.
+    fallback: true
+    match:
+      - 'no such table: [\w.]+'
+    example: |
+      Parse error in 2nd command line argument: no such table: users
+    cause: The migrations have not run on this database file, or the app opened a different file than expected. A relative path resolves against the working directory, and SQLite creates a missing file empty, so a wrong path looks like an empty database.
+    fixes:
+      - title: Run the migrations on the right file
+        steps:
+          - List the tables with sqlite3 <file> .tables
+          - Run the project's migrations, for example prisma migrate dev, alembic upgrade head or python manage.py migrate
+          - Open the database by absolute path, so every process uses the same file
+        limits: "An in-memory database (:memory:) starts empty on every connection, so create the tables on the connection that uses them."
+    tags: [sqlite, migrations, table, database]
+
+  - slug: sqlite-too-many-sql-variables
+    title: SQLite too many SQL variables
+    summary: A query had more placeholders than SQLite allows in one statement.
+    match:
+      - 'too many SQL variables'
+    example: |
+      sqlite3.OperationalError: too many SQL variables
+    cause: SQLite limits the number of bound parameters in one statement (SQLITE_MAX_VARIABLE_NUMBER). The limit was 999 before SQLite 3.32.0 and is 32766 since, and some builds set it lower. A long IN (...) list, or a bulk insert of many rows with one placeholder per value, reaches it.
+    fixes:
+      - title: Send the values in batches
+        steps:
+          - Split the values into chunks below the limit, for example 500, and run the query once per chunk
+          - For bulk inserts, insert fewer rows per statement, or use executemany with one row per call
+          - For a very long IN list, put the values in a temporary table and join it
+        limits: None.
+    tags: [sqlite, sql, placeholders, bulk-insert]

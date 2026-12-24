@@ -1,0 +1,58 @@
+namespace: gotcha/infra
+area: Removed and changed APIs
+cards:
+  - slug: gotcha-actions-artifact-v3
+    kind: gotcha
+    title: upload-artifact and download-artifact v3 no longer run on GitHub
+    summary: GitHub fails any workflow on github.com that uses version 3 or older of these actions.
+    files: ['(?:^|/)\.github/workflows/[^/]+\.ya?ml$', '(?:^|/)action\.ya?ml$']
+    code: ['\bactions/(?:upload|download)-artifact@v[123]\b']
+    example: '- uses: actions/upload-artifact@v3'
+    ok: '- uses: actions/upload-artifact@v4'
+    cause: GitHub switched off the old artifact service on January 30, 2025.
+    fixes:
+      - title: Use version 4 or later of both actions
+        steps:
+          - Change both to @v4 or later, in every job, because old and new versions cannot read each other's artifacts
+          - Give each matrix job its own artifact name, because uploading to the same name twice now fails
+          - Download several at once with pattern and merge-multiple
+        limits: GitHub Enterprise Server may still need version 3.
+    tags: [github-actions, artifact, upload-artifact, ci]
+    refs: [https://github.blog/changelog/2024-04-16-deprecation-notice-v3-of-the-artifact-actions/]
+
+  - slug: gotcha-actions-cache-v2
+    kind: gotcha
+    title: actions/cache v1 and v2 no longer work on GitHub
+    summary: GitHub fails workflows that use version 1 or 2 of actions/cache.
+    files: ['(?:^|/)\.github/workflows/[^/]+\.ya?ml$', '(?:^|/)action\.ya?ml$']
+    code: ['\bactions/cache(?:/(?:save|restore))?@v[12]\b']
+    example: '- uses: actions/cache@v2'
+    ok: '- uses: actions/cache@v4'
+    cause: The old cache service was switched off in 2025.
+    fixes:
+      - title: Use version 4 or later
+        steps:
+          - Change the action to actions/cache@v4 or later. The inputs are the same
+          - Or use the built-in cache of a setup action, such as cache npm in actions/setup-node
+    tags: [github-actions, cache, ci]
+    refs: [https://github.com/actions/cache]
+
+  - slug: gotcha-kubernetes-removed-apis
+    kind: gotcha
+    title: This Kubernetes API version was removed
+    summary: Current clusters reject these beta API versions with "no matches for kind".
+    files: ['\.(?:ya?ml|tpl)$']
+    code:
+      - '^\s*apiVersion:\s*[''"]?(?:extensions/v1beta1|networking\.k8s\.io/v1beta1|policy/v1beta1|batch/v1beta1|autoscaling/v2beta[12]|apiextensions\.k8s\.io/v1beta1|rbac\.authorization\.k8s\.io/v1beta1|admissionregistration\.k8s\.io/v1beta1)\b'
+    example: "apiVersion: networking.k8s.io/v1beta1\nkind: Ingress"
+    ok: "apiVersion: networking.k8s.io/v1\nkind: Ingress"
+    cause: The beta versions were replaced by stable ones and removed between Kubernetes 1.16 and 1.26.
+    fixes:
+      - title: Use the stable version
+        steps:
+          - Ingress uses networking.k8s.io/v1, with pathType on every path and service.name and service.port under backend
+          - CronJob uses batch/v1, PodDisruptionBudget uses policy/v1 and HorizontalPodAutoscaler uses autoscaling/v2
+          - RBAC, webhooks and CustomResourceDefinitions use the v1 of the same group
+          - PodSecurityPolicy has no new version. Use Pod Security Admission
+    tags: [kubernetes, apiversion, ingress, cronjob, manifest]
+    refs: [https://kubernetes.io/docs/reference/using-api/deprecation-guide/]

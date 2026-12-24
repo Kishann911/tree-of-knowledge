@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "tree": {
+      "command": "node",
+      "args": ["./bin/tree-of-knowledge", "mcp", "serve"],
+      "cwd": "."
+    }
+  }
+}

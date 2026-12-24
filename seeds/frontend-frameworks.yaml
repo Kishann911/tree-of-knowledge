@@ -1,0 +1,926 @@
+namespace: npm/frontend-frameworks
+area: Frontend and mobile
+cards:
+  - slug: react-router-usenavigate-outside-router
+    title: useNavigate may be used only in the context of a Router
+    summary: A React Router hook ran in a component that is not inside a router.
+    match:
+      - 'use(Navigate|Location|Params|Href|Routes)\(\) may be used only in the context of a <Router> component'
+    example: |
+      Error: useNavigate() may be used only in the context of a <Router> component.
+    cause: The component renders outside BrowserRouter or RouterProvider, often in a test or because the provider sits lower in the tree.
+    fixes:
+      - title: Wrap the tree in a router
+        steps:
+          - Put BrowserRouter or RouterProvider at the top of the app
+          - In tests, render with MemoryRouter around the component
+        limits: None.
+    tags: [react-router, usenavigate, router, react]
+
+  - slug: react-router-no-routes-matched
+    title: No routes matched location
+    summary: React Router found no route for the current URL.
+    match:
+      - 'No routes matched location "[^"]+"'
+    example: |
+      No routes matched location "/dashboard/settings"
+    cause: The path is missing from the route config, nested routes lack an Outlet, or the app is served from a sub-path without basename.
+    fixes:
+      - title: Add the route or the basename
+        steps:
+          - Add a route for the path, and a catch-all path "*" for unknown pages
+          - Render Outlet in parent layouts for nested routes
+          - Set basename when the app is not served from /
+        limits: None.
+    tags: [react-router, routes, basename, outlet]
+
+  - slug: spa-404-on-refresh
+    title: Single-page app returns 404 after refresh on a deep link
+    summary: The static host has no file for client-side routes like /settings, so a reload returns 404.
+    match:
+      - '404: NOT_FOUND\s+Code: NOT_FOUND'
+      - 'Page Not Found\s+Looks like you''ve followed a broken link'
+    example: |
+      404: NOT_FOUND
+      Code: NOT_FOUND
+      ID: fra1::abcd-1234
+    cause: The browser asks the server for /settings, but only index.html exists; client routing never gets a chance to run.
+    fixes:
+      - title: Rewrite unknown paths to index.html
+        steps:
+          - Vercel, add a rewrite from /(.*) to /index.html in vercel.json
+          - Netlify, add "/* /index.html 200" to a _redirects file
+          - Nginx, use try_files $uri /index.html
+        limits: Real 404s then need handling in the app.
+    tags: [spa, vercel, netlify, react-router, rewrite]
+
+  - slug: react-query-no-queryclient
+    title: No QueryClient set, use QueryClientProvider
+    summary: TanStack Query hooks ran without a QueryClientProvider above them.
+    match:
+      - 'No QueryClient set, use QueryClientProvider to set one'
+    example: |
+      Error: No QueryClient set, use QueryClientProvider to set one
+    cause: The provider is missing, sits below the component, or two copies of @tanstack/react-query are installed.
+    fixes:
+      - title: Add the provider once at the top
+        steps:
+          - Create a QueryClient and wrap the app in QueryClientProvider
+          - In Next.js App Router, put the provider in a client component used by the root layout
+          - Check npm ls @tanstack/react-query for duplicates
+        limits: None.
+    tags: [react-query, tanstack, queryclient, provider]
+
+  - slug: react-query-undefined-data
+    title: Query data cannot be undefined
+    summary: A TanStack Query function returned undefined, which is not allowed.
+    match:
+      - 'Query data cannot be undefined\. Please make sure to return a value other than undefined from your query function'
+    example: |
+      Query data cannot be undefined. Please make sure to return a value other than undefined from your query function. Affected query key: ["user",42]
+    cause: The query function forgot to return, or returns res.json() without await in a branch.
+    fixes:
+      - title: Always return a value
+        steps:
+          - Return the parsed data, or null when there is nothing
+        limits: None.
+    tags: [react-query, tanstack, usequery]
+
+  - slug: redux-non-serializable
+    title: A non-serializable value was detected in the Redux state or action
+    summary: Redux Toolkit found a value like a Date, Promise or class instance in state or an action.
+    match:
+      - 'A non-serializable value was detected in (the state|an action)'
+    example: |
+      A non-serializable value was detected in an action, in the path: `payload.createdAt`. Value: Tue Jan 07 2026 10:00:00 GMT+0000
+    cause: Redux state should be plain data so it can be stored, compared and replayed.
+    fixes:
+      - title: Store plain values
+        steps:
+          - Store dates as ISO strings or timestamps
+          - Keep non-data (sockets, files) outside Redux
+          - For known exceptions, set ignoredActions or ignoredPaths in the serializableCheck middleware option
+        limits: None.
+    tags: [redux, redux-toolkit, serializable]
+
+  - slug: redux-could-not-find-store
+    title: could not find react-redux context value
+    summary: A useSelector or useDispatch ran outside the Redux Provider.
+    match:
+      - 'could not find react-redux context value; please ensure the component is wrapped in a <Provider>'
+    example: |
+      Error: could not find react-redux context value; please ensure the component is wrapped in a <Provider>
+    cause: The Provider is missing above the component, or tests render without it.
+    fixes:
+      - title: Wrap with Provider
+        steps:
+          - Wrap the app (and test renders) in <Provider store={store}>
+        limits: None.
+    tags: [redux, react-redux, provider, useselector]
+
+  - slug: zustand-default-export-deprecated
+    title: Zustand default export is deprecated
+    summary: Code imports create from zustand as a default import, which newer versions removed.
+    match:
+      - '\[DEPRECATED\] Default export is deprecated\. Instead use `import \{ create \} from ''zustand''`'
+      - 'zustand__WEBPACK_IMPORTED_MODULE_\d+__\.default is not a function'
+    example: |
+      [DEPRECATED] Default export is deprecated. Instead use `import { create } from 'zustand'`.
+    cause: Zustand 4.4 deprecated and 5 removed the default export.
+    fixes:
+      - title: Use the named import
+        steps:
+          - Change to import { create } from 'zustand'
+        limits: None.
+    tags: [zustand, import, state]
+
+  - slug: next-middleware-edge-node-api
+    title: Next.js middleware uses a Node.js API not supported in the Edge Runtime
+    summary: Middleware imported a module that needs Node APIs, but middleware runs on the Edge Runtime.
+    match:
+      - 'A Node\.js (API|module) is used \([^)]+\) which is not supported in the Edge Runtime'
+      - 'The edge runtime does not support Node\.js ''[^'']+'' module'
+    example: |
+      Error: The edge runtime does not support Node.js 'crypto' module.
+      Learn More: https://nextjs.org/docs/messages/node-module-in-edge-runtime
+    cause: Database clients, bcrypt, jsonwebtoken and other Node libraries do not run on the Edge Runtime.
+    fixes:
+      - title: Keep middleware light
+        steps:
+          - Do only cookie or header checks in middleware, using Web APIs (for example jose for JWT)
+          - Move database work into route handlers or server components
+          - Recent Next.js versions also allow runtime nodejs for middleware
+        limits: None.
+    tags: [nextjs, middleware, edge-runtime, crypto]
+
+  - slug: next-env-undefined-client
+    title: Next.js environment variable is undefined in the browser
+    summary: Client code reads a variable that Next.js only exposes on the server.
+    match:
+      - 'process\.env\.(?!NEXT_PUBLIC_)[A-Z_]+ is undefined'
+    example: |
+      TypeError: Cannot read properties of undefined (reading 'replace') — process.env.API_URL is undefined in the browser
+    cause: Only variables starting with NEXT_PUBLIC_ are inlined into client bundles, and only at build time.
+    fixes:
+      - title: Prefix public values, keep secrets server-side
+        steps:
+          - Rename to NEXT_PUBLIC_API_URL for values that are safe to expose, then rebuild
+          - Read secrets only in server components, route handlers or server actions
+        limits: NEXT_PUBLIC_ values are fixed at build time.
+    tags: [nextjs, env, next_public]
+
+  - slug: next-route-handler-no-response
+    title: Next.js route handler did not return a Response
+    summary: An App Router route.ts function returned nothing or a plain object.
+    match:
+      - 'No response is returned from route handler'
+    example: |
+      Error: No response is returned from route handler '/app/api/users/route.ts'. Ensure you return a `Response` or a `NextResponse` in all branches of your handler.
+    cause: A branch has no return, or an object is returned instead of a Response.
+    fixes:
+      - title: Return a Response in every branch
+        steps:
+          - Return NextResponse.json(data) or new Response(...) from each path, including errors
+        limits: None.
+    tags: [nextjs, route-handler, response, app-router]
+
+  - slug: next-metadata-in-client-component
+    title: Next.js metadata exported from a client component
+    summary: A file marked 'use client' exports metadata or generateMetadata, which only works in Server Components.
+    match:
+      - 'You are attempting to export "(metadata|generateMetadata)" from a component marked with "use client"'
+    example: |
+      Error: You are attempting to export "metadata" from a component marked with "use client", which is disallowed.
+    cause: Metadata is resolved on the server.
+    fixes:
+      - title: Move metadata to a server file
+        steps:
+          - Keep the page or layout as a Server Component that exports metadata, and move interactive parts into a child client component
+        limits: None.
+    tags: [nextjs, metadata, use-client]
+
+  - slug: next-font-failed-to-fetch
+    title: next/font failed to fetch Google Fonts
+    summary: The build could not download a Google font, usually because of network limits.
+    match:
+      - 'Failed to fetch( font)? `[^`]+` from Google Fonts'
+      - 'next/font: error:\s+Failed to fetch'
+    example: |
+      `next/font` error:
+      Failed to fetch `Inter` from Google Fonts.
+    cause: The build machine has no internet access, a proxy blocks it, or there is a temporary outage.
+    fixes:
+      - title: Allow the download or self-host the font
+        steps:
+          - Allow outbound access to fonts.googleapis.com and fonts.gstatic.com during build
+          - Or download the font files and use next/font/local
+        limits: None.
+    tags: [nextjs, next-font, google-fonts, build]
+
+  - slug: next-turbopack-unsupported
+    title: Turbopack does not support a webpack config option
+    summary: The project runs with Turbopack, but next.config has a webpack function or loader that Turbopack ignores.
+    match:
+      - 'Webpack is configured while Turbopack is not'
+      - 'Turbopack does not support'
+    example: |
+      ⚠ Webpack is configured while Turbopack is not, which may cause problems.
+    cause: Custom webpack() changes in next.config do not apply to Turbopack.
+    fixes:
+      - title: Move the config or run webpack
+        steps:
+          - Port loaders to turbopack.rules in next.config
+          - Or run next dev without --turbopack until the config is ported
+        limits: None.
+    tags: [nextjs, turbopack, webpack, config]
+
+  - slug: next-cookies-set-in-server-component
+    title: Cookies can only be modified in a Server Action or Route Handler
+    summary: A Server Component tried to set or delete a cookie.
+    match:
+      - 'Cookies can only be modified in a Server Action or Route Handler'
+    example: |
+      Error: Cookies can only be modified in a Server Action or Route Handler. Read more: https://nextjs.org/docs/app/api-reference/functions/cookies#options
+    cause: Rendering cannot change response headers once streaming starts.
+    fixes:
+      - title: Set cookies where it is allowed
+        steps:
+          - Move cookies().set into a Server Action, a route handler or middleware
+        limits: None.
+    tags: [nextjs, cookies, server-component, server-action]
+
+  - slug: next-generatestaticparams-missing
+    title: Page is missing generateStaticParams with output export
+    summary: A dynamic route has no generateStaticParams, which a static export needs.
+    match:
+      - 'Page "[^"]+" is missing "generateStaticParams\(\)" so it cannot be used with "output: export" config'
+    example: |
+      Error: Page "/blog/[slug]" is missing "generateStaticParams()" so it cannot be used with "output: export" config.
+    cause: A static export must know every path at build time.
+    fixes:
+      - title: List the paths, or drop static export
+        steps:
+          - Export generateStaticParams that returns all slugs
+          - Or remove output export and deploy with a server
+        limits: None.
+    tags: [nextjs, static-export, generatestaticparams]
+
+  - slug: nuxt-hydration-mismatch
+    title: Vue or Nuxt hydration mismatch
+    summary: Server-rendered HTML differs from the first client render in a Vue or Nuxt app.
+    match:
+      - '\[Vue warn\]: Hydration (node|text content|children|attribute|class) mismatch'
+      - 'Hydration completed but contains mismatches'
+    example: |
+      [Vue warn]: Hydration text content mismatch on <span>
+        - rendered on server: 10:42
+        - expected on client: 10:43
+      Hydration completed but contains mismatches.
+    cause: Output depends on time, randomness, window or locale, or invalid HTML nesting.
+    fixes:
+      - title: Make output stable or client-only
+        steps:
+          - Wrap browser-only parts in ClientOnly (Nuxt) or render them in onMounted
+          - Format dates with a fixed time zone and locale
+        limits: None.
+    tags: [nuxt, vue, hydration, ssr]
+
+  - slug: nuxt-composable-outside-setup
+    title: A composable that requires access to the Nuxt instance was called outside setup
+    summary: A Nuxt composable such as useRuntimeConfig or useState ran outside a component setup or plugin.
+    match:
+      - 'A composable that requires access to the Nuxt instance was called outside of a plugin, Nuxt hook, Nuxt middleware, or Vue setup function'
+    example: |
+      [nuxt] A composable that requires access to the Nuxt instance was called outside of a plugin, Nuxt hook, Nuxt middleware, or Vue setup function.
+    cause: It is called at module top level, after an await in setup, or in a plain utility function.
+    fixes:
+      - title: Call composables synchronously in setup
+        steps:
+          - Call them at the start of setup or a plugin, before any await
+          - Pass values into utilities instead of calling composables there
+        limits: None.
+    tags: [nuxt, composable, setup, vue]
+
+  - slug: pinia-no-active-pinia
+    title: getActivePinia was called with no active Pinia
+    summary: A Pinia store was used before app.use(pinia) ran.
+    match:
+      - 'getActivePinia\(\)"? was called but there was no active Pinia'
+    example: |
+      Error: [🍍]: "getActivePinia()" was called but there was no active Pinia. Are you trying to use a store before calling "app.use(pinia)"?
+    cause: The store is used at module level, in a router guard defined before pinia is installed, or in tests without setActivePinia.
+    fixes:
+      - title: Install Pinia first
+        steps:
+          - Call app.use(createPinia()) before using stores, and call useStore inside functions
+          - In tests, call setActivePinia(createPinia()) in beforeEach
+        limits: None.
+    tags: [pinia, vue, store]
+
+  - slug: vue-vmodel-prop-mutation
+    title: Avoid mutating a prop directly (Vue)
+    summary: A Vue component changed a prop value it received.
+    match:
+      - 'Avoid mutating a prop directly since the value will be overwritten whenever the parent component re-renders'
+      - 'Set operation on key "[^"]+" failed: target is readonly'
+    example: |
+      [Vue warn] Set operation on key "title" failed: target is readonly.
+    cause: Props flow one way, parent to child.
+    fixes:
+      - title: Emit an update or copy into local state
+        steps:
+          - Use defineModel(), or emit update:title for v-model
+          - Copy the prop into a ref when the child needs its own editable copy
+        limits: None.
+    tags: [vue, props, v-model, readonly]
+
+  - slug: sveltekit-500-load
+    title: SvelteKit load function error
+    summary: A load function threw an error while rendering a page.
+    match:
+      - 'Cannot use relative URL \([^)]+\) with global fetch — use `event\.fetch` instead'
+    example: |
+      Error: Cannot use relative URL (/api/posts) with global fetch — use `event.fetch` instead: https://svelte.dev/docs/kit/web-standards#fetch-apis
+    cause: Load functions run on the server too, where relative URLs need the fetch passed in the event.
+    fixes:
+      - title: Use the event fetch
+        steps:
+          - Use the fetch argument from load ({ fetch }) rather than global fetch
+        limits: None.
+    tags: [sveltekit, svelte, load, fetch]
+
+  - slug: svelte5-runes-mode
+    title: Svelte 5 runes and legacy syntax mixed
+    summary: A Svelte 5 component mixes runes like $state with legacy syntax like export let.
+    match:
+      - 'Cannot use `export let` in runes mode'
+      - '`\$:` is not allowed in runes mode'
+    example: |
+      Error: Cannot use `export let` in runes mode — use `$props()` instead
+    cause: Once a component uses a rune, Svelte compiles it in runes mode, where legacy reactivity is not allowed.
+    fixes:
+      - title: Use runes throughout the component
+        steps:
+          - Replace export let with let { name } = $props()
+          - Replace $ reactive statements with $derived or $effect
+        limits: None.
+    tags: [svelte, svelte5, runes]
+
+  - slug: astro-client-directive-missing
+    title: Astro component is not interactive (missing client directive)
+    summary: A framework component in Astro renders as static HTML because it has no client directive.
+    match:
+      - 'is not a valid client directive'
+      - '\[astro\] Unable to render `[^`]+`'
+    example: |
+      [astro] Unable to render `Counter` because it is a framework component without a renderer. Did you forget to add an integration?
+    cause: The framework integration (React, Vue, Svelte) is not installed, or the component lacks client:load or another directive.
+    fixes:
+      - title: Add the integration and a directive
+        steps:
+          - npx astro add react (or vue, svelte)
+          - Add client:load or client:visible to components that need JavaScript
+        limits: None.
+    tags: [astro, islands, client-directive]
+
+  - slug: remix-loader-json
+    title: Remix or React Router loader returned something that is not serializable
+    summary: A loader returned data that cannot be sent to the browser.
+    match:
+      - 'You defined a loader for route "[^"]+" but didn''t return anything from your `loader` function'
+    example: |
+      Error: You defined a loader for route "routes/dashboard" but didn't return anything from your `loader` function. Please return a value or `null`.
+    cause: A code path ends without return.
+    fixes:
+      - title: Return data in every path
+        steps:
+          - Return an object (or null) at the end of the loader, and throw redirects explicitly
+        limits: None.
+    tags: [remix, react-router, loader]
+
+  - slug: angular-cli-version-mismatch
+    title: Angular CLI and framework versions do not match
+    summary: The global Angular CLI and the project's Angular packages are different major versions.
+    match:
+      - 'This version of CLI is only compatible with Angular versions'
+      - 'Your global Angular CLI version \([\d.]+\) is greater than your local version'
+    example: |
+      Error: This version of CLI is only compatible with Angular versions ^19.0.0, but Angular version 17.3.12 was found instead.
+    cause: The global ng differs from the project's @angular/cli.
+    fixes:
+      - title: Use the project's CLI
+        steps:
+          - Run npx ng serve (local CLI), or update the project with ng update @angular/core @angular/cli
+        limits: Upgrades can need code changes.
+    tags: [angular, cli, version]
+
+  - slug: angular-standalone-imports
+    title: Component is standalone and cannot be declared in an NgModule
+    summary: A standalone Angular component is listed in an NgModule's declarations.
+    match:
+      - 'is marked as standalone and can''t be declared in any NgModule'
+    example: |
+      Error: Unexpected "HeaderComponent" found in the "declarations" array of the "AppModule", HeaderComponent is marked as standalone and can't be declared in any NgModule - did you intend to import it instead (by adding it to the "imports" array)?
+    cause: Since Angular 19, components are standalone by default.
+    fixes:
+      - title: Import instead of declare
+        steps:
+          - Move it from declarations to imports, or set standalone false on it
+        limits: None.
+    tags: [angular, standalone, ngmodule]
+
+  - slug: angular-budget-exceeded
+    title: Angular bundle initial exceeded maximum budget
+    summary: The production build is larger than the size budget in angular.json.
+    match:
+      - 'bundle initial exceeded maximum budget\. Budget [\d.]+ [kM]B was not met by'
+    example: |
+      ✘ [ERROR] bundle initial exceeded maximum budget. Budget 1.00 MB was not met by 245.31 kB with a total of 1.24 MB.
+    cause: New dependencies or code made the initial bundle bigger than the limit.
+    fixes:
+      - title: Shrink the bundle, or adjust the budget deliberately
+        steps:
+          - Lazy-load routes and large libraries
+          - Check what grew with the build stats
+          - Raise the budget in angular.json only if the size is acceptable
+        limits: None.
+    tags: [angular, budget, bundle-size]
+
+  - slug: browser-quota-exceeded
+    title: localStorage QuotaExceededError
+    summary: The browser refused to store more data in localStorage.
+    match:
+      - 'QuotaExceededError: (Failed to execute ''setItem'' on ''Storage''|The quota has been exceeded)'
+    example: |
+      QuotaExceededError: Failed to execute 'setItem' on 'Storage': Setting the value of 'cache' exceeded the quota.
+    cause: localStorage holds about 5 MB per origin; large caches or images fill it.
+    fixes:
+      - title: Store less, or use IndexedDB
+        steps:
+          - Keep only small values in localStorage, and catch the error
+          - Use IndexedDB (for example with idb-keyval) for larger data
+        limits: None.
+    tags: [localstorage, quota, indexeddb, browser]
+
+  - slug: browser-clipboard-not-allowed
+    title: Clipboard API not allowed or undefined
+    summary: navigator.clipboard is undefined or the write was rejected.
+    match:
+      - 'Cannot read properties of undefined \(reading ''writeText''\)'
+      - 'NotAllowedError: (Write permission denied|Document is not focused)'
+    example: |
+      TypeError: Cannot read properties of undefined (reading 'writeText')
+    cause: The Clipboard API only exists on secure origins (HTTPS or localhost), needs a user gesture, and the page must have focus.
+    fixes:
+      - title: Use a secure origin and a user action
+        steps:
+          - Serve over HTTPS (or localhost), and call writeText in a click handler
+        limits: None.
+    tags: [clipboard, browser, https]
+
+  - slug: browser-websocket-failed
+    title: WebSocket connection failed
+    summary: The browser could not open a WebSocket connection.
+    match:
+      - 'WebSocket connection to ''wss?://[^'']+'' failed'
+    example: |
+      WebSocket connection to 'wss://api.example.com/socket' failed:
+    cause: The server is down, a proxy does not forward Upgrade headers, the URL uses ws on an HTTPS page, or auth failed during the handshake.
+    fixes:
+      - title: Check the proxy and the scheme
+        steps:
+          - Use wss on HTTPS pages
+          - In Nginx, forward the Upgrade and Connection headers with proxy_http_version 1.1
+          - Check the server logs for handshake errors
+        limits: None.
+    tags: [websocket, wss, nginx, proxy]
+
+  - slug: browser-service-worker-stale
+    title: Service worker serves an old version of the site
+    summary: Users keep seeing the previous build because a service worker cached it.
+    match:
+      - 'ServiceWorker registration failed'
+      - 'The script has an unsupported MIME type \(''text/html''\)'
+    example: |
+      Uncaught (in promise) DOMException: Failed to register a ServiceWorker for scope ('https://app.example.com/') with script ('https://app.example.com/sw.js'): The script has an unsupported MIME type ('text/html').
+    cause: The service worker file is missing (the host returns index.html), or an old worker keeps serving cached files.
+    fixes:
+      - title: Serve the worker file and update it properly
+        steps:
+          - Make sure sw.js is deployed and served as JavaScript
+          - Use skipWaiting and clientsClaim (or a reload prompt) so new versions take over
+          - In DevTools, Application, Service Workers, unregister to test
+        limits: None.
+    tags: [service-worker, pwa, cache, browser]
+
+  - slug: browser-cookie-samesite-blocked
+    title: Cookie blocked because of SameSite or Secure
+    summary: The browser rejected or did not send a cookie because of its SameSite or Secure settings.
+    match:
+      - 'This Set-Cookie was blocked because it had the "SameSite=None" attribute but did not have the "Secure" attribute'
+      - 'This Set-Cookie was blocked because its Domain attribute was invalid'
+    example: |
+      This Set-Cookie was blocked because it had the "SameSite=None" attribute but did not have the "Secure" attribute, which is required in order to use "SameSite=None".
+    cause: Cross-site cookies need SameSite=None and Secure (HTTPS); a cookie domain must match the response's host.
+    fixes:
+      - title: Set the right attributes
+        steps:
+          - For cross-site use, set SameSite=None; Secure, and serve over HTTPS
+          - Prefer serving the API on the same site (subdomain) so SameSite=Lax works
+          - Send requests with credentials include
+        limits: None.
+    tags: [cookies, samesite, browser, auth]
+
+  - slug: browser-autoplay-not-allowed
+    title: play() failed because the user didn't interact with the document first
+    summary: The browser blocked audio or video autoplay.
+    match:
+      - 'play\(\) failed because the user didn''t interact with the document first'
+      - 'NotAllowedError: play\(\) failed'
+    example: |
+      Uncaught (in promise) NotAllowedError: play() failed because the user didn't interact with the document first.
+    cause: Autoplay with sound requires a user gesture.
+    fixes:
+      - title: Start playback from a user action, or mute
+        steps:
+          - Call play() inside a click handler, or set muted for autoplay
+        limits: None.
+    tags: [autoplay, media, browser]
+
+  - slug: sass-import-deprecated
+    title: Sass @import rules are deprecated
+    summary: Dart Sass warns that @import will be removed.
+    match:
+      - 'Deprecation Warning \[import\]: Sass @import rules are deprecated'
+      - 'Deprecation Warning \[legacy-js-api\]'
+    example: |
+      Deprecation Warning [import]: Sass @import rules are deprecated and will be removed in Dart Sass 3.0.0.
+    cause: Dart Sass moved to the module system (@use and @forward), and the legacy JS API is also going away.
+    fixes:
+      - title: Migrate to @use
+        steps:
+          - Run npx sass-migrator module --migrate-deps your-entry.scss
+          - Update the bundler's Sass options to the modern API if it warns about legacy-js-api
+        limits: Silencing hides warnings until the removal.
+    tags: [sass, scss, deprecation]
+
+  - slug: postcss-plugin-requires-postcss8
+    title: PostCSS plugin requires PostCSS 8
+    summary: A PostCSS plugin needs PostCSS 8 but an older version is running.
+    match:
+      - 'PostCSS plugin [\w/@-]+ requires PostCSS 8'
+    example: |
+      Error: PostCSS plugin tailwindcss requires PostCSS 8.
+    cause: An old build tool brings PostCSS 7.
+    fixes:
+      - title: Upgrade PostCSS or the tool
+        steps:
+          - Install postcss@8 directly, and upgrade the build tool that pins the old version
+        limits: None.
+    tags: [postcss, tailwind, version]
+
+  - slug: storybook-builder-error
+    title: Storybook failed to start after an upgrade
+    summary: Storybook's packages are on mixed versions after an upgrade.
+    match:
+      - 'Storybook found (a version mismatch|mismatched versions)'
+      - 'SB_CORE-SERVER_\d+'
+    example: |
+      SB_CORE-SERVER_0002 (CriticalPresetLoadError): Storybook failed to load the following preset: @storybook/react-vite/preset.
+    cause: Some @storybook packages were upgraded and others were not, or an addon is not compatible.
+    fixes:
+      - title: Upgrade all Storybook packages together
+        steps:
+          - Run npx storybook@latest upgrade
+          - Then npx storybook doctor to list remaining mismatches
+        limits: None.
+    tags: [storybook, upgrade, version]
+
+  - slug: expo-sdk-mismatch
+    title: Expo Go and project SDK versions do not match
+    summary: The Expo Go app on the phone does not support the project's Expo SDK version.
+    match:
+      - 'Project is incompatible with this version of Expo Go'
+      - 'The project you requested requires a newer version of Expo Go'
+    example: |
+      Project is incompatible with this version of Expo Go
+      • The installed version of Expo Go is for SDK 52.
+      • The project you opened uses SDK 51.
+    cause: Expo Go supports one SDK at a time.
+    fixes:
+      - title: Align the SDK or use a dev build
+        steps:
+          - Upgrade the project with npx expo install expo@latest --fix
+          - Or create a development build instead of using Expo Go
+        limits: None.
+    tags: [expo, react-native, sdk]
+
+  - slug: expo-install-version-warnings
+    title: Expo packages should be updated for best compatibility
+    summary: Expo warns that installed package versions differ from the ones tested with the SDK.
+    match:
+      - 'The following packages should be updated for best compatibility with the installed expo version'
+    example: |
+      The following packages should be updated for best compatibility with the installed expo version:
+        react-native-reanimated@3.10.1 - expected version: ~3.16.1
+    cause: Packages were installed with npm install instead of npx expo install.
+    fixes:
+      - title: Let Expo pick the versions
+        steps:
+          - Run npx expo install --fix
+        limits: None.
+    tags: [expo, react-native, versions]
+
+  - slug: rn-reanimated-babel-plugin
+    title: Reanimated babel plugin missing or misordered
+    summary: React Native Reanimated cannot run worklets because its Babel plugin is not configured.
+    match:
+      - 'Reanimated 2 failed to create a worklet, maybe you forgot to add Reanimated''s babel plugin'
+      - '\[Reanimated\] Failed to create a worklet'
+    example: |
+      [Reanimated] Failed to create a worklet. See https://docs.swmansion.com/react-native-reanimated/docs/guides/troubleshooting#failed-to-create-a-worklet for more details.
+    cause: react-native-reanimated/plugin (or react-native-worklets/plugin in v4) is missing from babel.config.js or not last, or the cache is stale.
+    fixes:
+      - title: Add the plugin last and clear the cache
+        steps:
+          - Add the Reanimated plugin as the last entry in plugins
+          - Restart Metro with a cleared cache
+        limits: Expo SDK 50+ configures it automatically.
+    tags: [react-native, reanimated, babel, expo]
+
+  - slug: rn-text-outside-text
+    title: Text strings must be rendered within a Text component
+    summary: React Native found a raw string outside a Text component.
+    match:
+      - 'Text strings must be rendered within a <Text> component'
+    example: |
+      Error: Text strings must be rendered within a <Text> component.
+    cause: A string, number or stray space is placed directly in a View, often from a condition like {count && <X/>} when count is 0.
+    fixes:
+      - title: Wrap text and avoid falsy numbers
+        steps:
+          - Wrap strings in Text
+          - Write {count > 0 && <Badge/>} instead of {count && <Badge/>}
+        limits: None.
+    tags: [react-native, text, jsx]
+
+  - slug: rn-virtualizedlist-nested
+    title: VirtualizedLists should never be nested inside plain ScrollViews
+    summary: A FlatList sits inside a ScrollView with the same orientation.
+    match:
+      - 'VirtualizedLists should never be nested inside plain ScrollViews with the same orientation'
+    example: |
+      VirtualizedLists should never be nested inside plain ScrollViews with the same orientation because it can break windowing and other functionality - use another VirtualizedList-backed container instead.
+    cause: The outer ScrollView renders all items, which defeats list virtualization.
+    fixes:
+      - title: Use one list
+        steps:
+          - Remove the ScrollView and put other content in ListHeaderComponent or ListFooterComponent
+        limits: None.
+    tags: [react-native, flatlist, scrollview]
+
+  - slug: android-cleartext-not-permitted
+    title: Cleartext HTTP traffic not permitted (Android)
+    summary: Android blocked a plain HTTP request from the app.
+    match:
+      - 'CLEARTEXT communication to [\w.-]+ not permitted by network security policy'
+      - 'Cleartext HTTP traffic to [\w.-]+ not permitted'
+    example: |
+      java.io.IOException: Cleartext HTTP traffic to 192.168.1.20 not permitted
+    cause: Android 9+ blocks HTTP by default.
+    fixes:
+      - title: Use HTTPS, or allow HTTP only in development
+        steps:
+          - Use HTTPS for real servers
+          - For a local dev server, allow it in a debug network security config or usesCleartextTraffic in the debug manifest only
+        limits: Do not allow cleartext in release builds.
+    tags: [android, http, network-security, react-native]
+
+  - slug: ios-ats-blocked
+    title: App Transport Security blocked a cleartext HTTP load (iOS)
+    summary: iOS refused an HTTP request because App Transport Security requires HTTPS.
+    match:
+      - 'The resource could not be loaded because the App Transport Security policy requires the use of a secure connection'
+    example: |
+      Error Domain=NSURLErrorDomain Code=-1022 "The resource could not be loaded because the App Transport Security policy requires the use of a secure connection."
+    cause: ATS blocks HTTP by default.
+    fixes:
+      - title: Use HTTPS or a narrow exception
+        steps:
+          - Use HTTPS
+          - For development hosts only, add an NSExceptionDomains entry in Info.plist
+        limits: App Review asks about broad exceptions.
+    tags: [ios, ats, http, xcode]
+
+  - slug: xcode-signing-team
+    title: Signing requires a development team (Xcode)
+    summary: Xcode cannot build for a device because no signing team is selected.
+    match:
+      - 'Signing for "[^"]+" requires a development team'
+      - 'No profiles for ''[\w.-]+'' were found'
+    example: |
+      error: Signing for "MyApp" requires a development team. Select a development team in the Signing & Capabilities editor. (in target 'MyApp' from project 'MyApp')
+    cause: The target has no team, or the bundle ID has no provisioning profile.
+    fixes:
+      - title: Select a team and a unique bundle ID
+        steps:
+          - In Xcode, target, Signing and Capabilities, turn on automatic signing and pick your team
+          - Use a bundle ID that is unique to your account
+        limits: Device installs need an Apple account.
+    tags: [xcode, ios, signing, provisioning]
+
+  - slug: pod-install-ruby-ffi
+    title: pod install fails on Apple silicon (ffi or Ruby)
+    summary: CocoaPods crashes because of the Ruby environment, often the ffi gem on Apple silicon.
+    match:
+      - 'LoadError - dlopen\(.+ffi_c\.bundle'
+      - 'cannot load such file -- ffi_c'
+    example: |
+      LoadError - dlopen(/Library/Ruby/Gems/2.6.0/gems/ffi-1.15.5/lib/ffi_c.bundle, 0x0009): tried: '/Library/Ruby/Gems/2.6.0/gems/ffi-1.15.5/lib/ffi_c.bundle' (mach-o file, but is an incompatible architecture (have 'x86_64', need 'arm64'))
+    cause: CocoaPods runs on the old system Ruby with gems built for another architecture.
+    fixes:
+      - title: Install CocoaPods with Homebrew or a Ruby manager
+        steps:
+          - brew install cocoapods, or use rbenv Ruby and gem install cocoapods
+          - Run pod install again from the ios folder
+        limits: None.
+    tags: [cocoapods, ios, ruby, apple-silicon]
+
+  - slug: three-webgl-context-lost
+    title: WebGL context lost
+    summary: The browser dropped the WebGL context, so a 3D canvas went blank.
+    match:
+      - 'THREE\.WebGLRenderer: Context Lost'
+      - 'WebGL: CONTEXT_LOST_WEBGL'
+    example: |
+      THREE.WebGLRenderer: Context Lost.
+    cause: Too many WebGL contexts (each canvas or remount makes one), GPU memory pressure, or a driver reset.
+    fixes:
+      - title: Reuse one renderer and free resources
+        steps:
+          - Avoid creating a new renderer on every render; dispose geometries, textures and renderers on unmount
+          - Listen for webglcontextrestored to rebuild resources
+        limits: None.
+    tags: [webgl, threejs, canvas, gpu]
+
+  - slug: mui-select-out-of-range
+    title: MUI Select out-of-range value
+    summary: A Material UI Select received a value that is not one of its options.
+    match:
+      - 'MUI: You have provided an out-of-range value'
+    example: |
+      MUI: You have provided an out-of-range value `3` for the select component.
+      Consider providing a value that matches one of the available options or ''.
+    cause: The value prop of Select is not in the options, often because options load later than the value.
+    fixes:
+      - title: Keep the value within the options
+        steps:
+          - Set value to '' until options are loaded, or include the current value in options
+        limits: None.
+    tags: [mui, material-ui, select, react]
+
+  - slug: react-hook-form-field-not-registered
+    title: React Hook Form field value not updating
+    summary: A React Hook Form field does not show or submit its value, because a controlled component is not wired with Controller.
+    match:
+      - 'Field is missing `name` attribute'
+      - 'A component is changing a controlled input to be uncontrolled[\s\S]{0,200}(react-hook-form|Controller)'
+    example: |
+      Field is missing `name` attribute: <input type="text" />
+    cause: register needs a name, and UI library inputs that do not forward ref need Controller.
+    fixes:
+      - title: Register correctly
+        steps:
+          - Spread {...register("email")} on native inputs
+          - Wrap custom inputs in Controller with name and control
+        limits: None.
+    tags: [react-hook-form, forms, controller]
+
+  - slug: i18next-missing-key
+    title: i18next missing translation key
+    summary: i18next could not find a translation key and shows the key instead.
+    match:
+      - 'i18next::translator: missingKey'
+    example: |
+      i18next::translator: missingKey en translation welcome.title welcome.title
+    cause: The key is missing in that language's file, the namespace is not loaded, or translations load after first render.
+    fixes:
+      - title: Add the key and load the namespace
+        steps:
+          - Add the key to the language file
+          - Load the namespace in useTranslation('ns') or the init options
+          - Wait for i18n to be ready (Suspense or the ready flag)
+        limits: None.
+    tags: [i18next, i18n, translation]
+
+  - slug: chartjs-not-registered
+    title: Chart.js element is not a registered controller or scale
+    summary: Chart.js 3+ needs chart types and scales registered before use.
+    match:
+      - '"\w+" is not a registered (scale|controller|element)'
+    example: |
+      Error: "category" is not a registered scale.
+    cause: Chart.js is tree-shakable, so you register only what you use.
+    fixes:
+      - title: Register the parts
+        steps:
+          - Import and register them, for example Chart.register(CategoryScale, LinearScale, BarElement, Tooltip)
+          - Or import 'chart.js/auto' to register everything
+        limits: chart.js/auto makes the bundle bigger.
+    tags: [chartjs, chart, register]
+
+  - slug: leaflet-map-container-initialized
+    title: Map container is already initialized (Leaflet)
+    summary: Leaflet created a second map on the same element, often from React re-mounts.
+    match:
+      - 'Map container is already initialized'
+    example: |
+      Error: Map container is already initialized.
+    cause: Strict Mode in development mounts effects twice, or the map is created on every render.
+    fixes:
+      - title: Create the map once and clean up
+        steps:
+          - Create the map in useEffect and call map.remove() in the cleanup
+          - Or use react-leaflet's MapContainer
+        limits: None.
+    tags: [leaflet, maps, react, strict-mode]
+
+  - slug: react-strict-mode-double-effect
+    title: useEffect runs twice in development
+    summary: React Strict Mode mounts components twice in development, so effects run twice.
+    match:
+      - 'useEffect (runs|running|called|fires) twice'
+    example: |
+      my useEffect runs twice in development and sends two requests
+    cause: Strict Mode deliberately remounts to surface missing cleanups. Production runs effects once.
+    fixes:
+      - title: Make effects safe to repeat
+        steps:
+          - Return a cleanup that cancels the work (AbortController for fetch, unsubscribe)
+          - Fetch data with a library or framework loader instead of raw effects
+        limits: Removing StrictMode hides bugs rather than fixing them.
+    tags: [react, strict-mode, useeffect]
+
+  - slug: react-cannot-update-unmounted
+    title: State update on an unmounted component or aborted fetch
+    summary: An async request finished after the component went away.
+    match:
+      - 'AbortError: (The user aborted a request|signal is aborted without reason)'
+    example: |
+      AbortError: signal is aborted without reason
+    cause: An effect cleanup aborted the request, which is expected; the code did not ignore the abort error.
+    fixes:
+      - title: Ignore aborts on purpose
+        steps:
+          - In the catch, return early when error.name === 'AbortError'
+        limits: None.
+    tags: [react, fetch, abortcontroller]
+
+  - slug: vite-env-not-defined
+    title: Vite import.meta.env value is undefined
+    summary: A Vite app reads an environment variable that Vite did not expose.
+    match:
+      - 'import\.meta\.env\.(?!VITE_)[A-Z_]+ is undefined'
+    example: |
+      import.meta.env.API_URL is undefined
+    cause: Vite only exposes variables starting with VITE_ to client code, read from .env files at build time.
+    fixes:
+      - title: Prefix and rebuild
+        steps:
+          - Rename to VITE_API_URL in the .env file and restart the dev server
+          - Add types in src/vite-env.d.ts for TypeScript
+        limits: VITE_ values are public.
+    tags: [vite, env, import-meta]
+
+  - slug: vite-build-chunk-size
+    title: Some chunks are larger than 500 kB after minification
+    summary: Vite warns that a bundle chunk is large.
+    match:
+      - 'Some chunks are larger than 500 kB after minification'
+    example: |
+      (!) Some chunks are larger than 500 kB after minification. Consider:
+      - Using dynamic import() to code-split the application
+    cause: Large libraries or the whole app end up in one chunk.
+    fixes:
+      - title: Split the code
+        steps:
+          - Lazy-load routes and heavy components with dynamic import
+          - Split vendor libraries with build.rollupOptions.output.manualChunks
+        limits: It is a warning; the build still works.
+    tags: [vite, bundle-size, code-splitting]
+
+  - slug: vite-preview-base-path
+    title: Vite build shows a blank page because of the base path
+    summary: The built app loads no assets because they are requested from the wrong path.
+    match:
+      - 'Failed to load module script: Expected a JavaScript[\w -]* script but the server responded with a MIME type of "text/html"'
+    example: |
+      Failed to load module script: Expected a JavaScript-or-Wasm module script but the server responded with a MIME type of "text/html". Strict MIME type checking is enforced for module scripts per HTML spec.
+    cause: The app is served from a sub-path (for example GitHub Pages /repo/) but base is /, so asset requests hit the HTML fallback.
+    fixes:
+      - title: Set base to the deploy path
+        steps:
+          - Set base '/repo/' in vite.config (or the matching option in your framework) and rebuild
+          - Check the host serves the assets folder
+        limits: None.
+    tags: [vite, base, github-pages, deploy]

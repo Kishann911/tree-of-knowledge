@@ -1,0 +1,811 @@
+namespace: npm/typescript
+area: TypeScript
+cards:
+  - slug: ts2307-cannot-find-module
+    title: TS2307 Cannot find module or its type declarations
+    summary: TypeScript cannot resolve an import to a file or an installed package with types.
+    match:
+      - 'TS2307: Cannot find module'
+    example: |
+      src/api/client.ts:3:23 - error TS2307: Cannot find module 'axios' or its corresponding type declarations.
+    cause: The package is not installed, the relative path or file extension is wrong, a path alias is not set in tsconfig paths, or moduleResolution does not match how the package publishes its files.
+    fixes:
+      - title: Install it or fix the path
+        steps:
+          - For a package, install it in this workspace package
+          - For a relative import, check the path from the importing file
+          - For an alias like @/x, define it in compilerOptions.paths (and in the bundler config)
+        limits: None.
+      - title: Match moduleResolution to the setup
+        steps:
+          - Use moduleResolution bundler for Vite, Next.js and other bundlers
+          - Use nodenext for code that Node runs directly
+        limits: Changing it can surface other import errors.
+    tags: [typescript, ts2307, import, module, resolution]
+
+  - slug: ts7016-no-declaration-file
+    title: TS7016 Could not find a declaration file for module
+    summary: The package works but has no TypeScript types, so its import is implicitly any.
+    match:
+      - 'TS7016: Could not find a declaration file for module'
+    example: |
+      src/server.ts:2:21 - error TS7016: Could not find a declaration file for module 'express'. '/app/node_modules/express/index.js' implicitly has an 'any' type.
+        Try `npm i --save-dev @types/express` if it exists or add a new declaration (.d.ts) file containing `declare module 'express';`
+    cause: The package does not ship types and the matching @types package is not installed.
+    fixes:
+      - title: Install the types
+        steps:
+          - npm install -D @types/<package> if it exists
+        limits: Not every package has @types.
+      - title: Declare the module yourself
+        steps:
+          - Create src/types/<package>.d.ts containing declare module '<package>';
+          - Make sure the file is included by tsconfig
+        limits: The import stays untyped.
+    tags: [typescript, ts7016, types, declaration, "@types"]
+
+  - slug: ts2322-not-assignable
+    title: TS2322 Type is not assignable to type
+    summary: A value of one type was assigned where another type is required.
+    match:
+      - 'TS2322: Type .+ is not assignable to type'
+    example: |
+      src/user.ts:14:5 - error TS2322: Type 'string | undefined' is not assignable to type 'string'.
+        Type 'undefined' is not assignable to type 'string'.
+    cause: The value can be a type the target does not accept, very often undefined or null, or a string where a literal union is expected.
+    avoid:
+      - tried: Casting with as any
+        why: Hides the error and the real bug with it
+    fixes:
+      - title: Narrow the value first
+        steps:
+          - Read the last line of the error; it names the exact part that does not fit
+          - Check for undefined or null before using it, or give a default with ??
+          - For literal unions, declare the value with as const or the union type
+        limits: None.
+    tags: [typescript, ts2322, assignable, types]
+
+  - slug: ts2345-argument-not-assignable
+    title: TS2345 Argument is not assignable to parameter
+    summary: A function was called with an argument of the wrong type.
+    match:
+      - 'TS2345: Argument of type .+ is not assignable to parameter of type'
+    example: |
+      src/cart.ts:22:18 - error TS2345: Argument of type 'string' is not assignable to parameter of type 'number'.
+    cause: The argument type and the parameter type differ, often a string from input or JSON where a number is expected, or a possibly undefined value.
+    fixes:
+      - title: Convert or narrow the argument
+        steps:
+          - Convert explicitly, for example Number(value), after checking it
+          - Narrow possibly undefined values before the call
+          - If the function signature is wrong, fix the signature instead
+        limits: None.
+    tags: [typescript, ts2345, argument, parameter]
+
+  - slug: ts2339-property-does-not-exist
+    title: TS2339 Property does not exist on type
+    summary: Code reads a property that the type does not declare.
+    match:
+      - 'TS2339: Property ''[^'']+'' does not exist on type'
+      - 'TS2551: Property ''[^'']+'' does not exist on type'
+    example: |
+      src/profile.ts:9:20 - error TS2339: Property 'avatarUrl' does not exist on type 'User'.
+    cause: A typo, a type that is out of date with the data, a union where only some members have the property, or a value typed as a wider type like object or {}.
+    fixes:
+      - title: Fix the name or the type
+        steps:
+          - Check the spelling against the type definition
+          - Add the property to the interface if the data really has it
+          - For unions, narrow first with 'prop' in value or a discriminant check
+        limits: None.
+      - title: Extend a global or library type
+        steps:
+          - For window or Express Request, add a declaration that extends the interface (declaration merging)
+        limits: The declaration file must be included by tsconfig.
+    tags: [typescript, ts2339, property, interface]
+
+  - slug: ts18048-possibly-undefined
+    title: TS18048 or TS2532 Object is possibly undefined
+    summary: Code uses a value that TypeScript knows can be undefined or null, with strictNullChecks on.
+    match:
+      - 'TS(18048|18047|2532|2531|18049): .+ is possibly ''(undefined|null)'''
+      - 'TS(2532|2531): Object is possibly ''(undefined|null)'''
+    example: |
+      src/order.ts:31:7 - error TS18048: 'order.customer' is possibly 'undefined'.
+    cause: The type includes undefined or null, for example an optional field, Array.find or Map.get, and the code uses it without checking.
+    avoid:
+      - tried: Adding ! everywhere
+        why: The non-null assertion hides real crashes at run time
+    fixes:
+      - title: Handle the missing case
+        steps:
+          - Check before use with if (!value) return, or use optional chaining value?.x
+          - Supply a default with value ?? fallback
+          - Use ! only where you can prove the value exists
+        limits: None.
+    tags: [typescript, ts18048, ts2532, undefined, strictnullchecks]
+
+  - slug: ts7006-implicit-any-parameter
+    title: TS7006 Parameter implicitly has an any type
+    summary: A function parameter has no type annotation and TypeScript cannot infer one, with noImplicitAny on.
+    match:
+      - 'TS7006: Parameter ''[^'']+'' implicitly has an ''any'' type'
+    example: |
+      src/utils.ts:4:24 - error TS7006: Parameter 'item' implicitly has an 'any' type.
+    cause: Standalone functions and callbacks passed to untyped code get no contextual type.
+    fixes:
+      - title: Annotate the parameter
+        steps:
+          - "Add the type, for example (item: Product) => ..."
+          - Or type the array or function it is passed to, so the callback gets a contextual type
+        limits: None.
+    tags: [typescript, ts7006, any, noimplicitany]
+
+  - slug: ts2304-cannot-find-name
+    title: TS2304 Cannot find name
+    summary: TypeScript does not know a variable, type or global by that name.
+    match:
+      - 'TS2304: Cannot find name ''[^'']+'''
+    example: |
+      src/index.ts:7:3 - error TS2304: Cannot find name 'describe'.
+    cause: A missing import, a typo, or global types (test runner, DOM, Node) that are not loaded through tsconfig types or lib.
+    fixes:
+      - title: Import it or load the global types
+        steps:
+          - Import the name if it comes from a module
+          - For test globals (describe, it, expect), add the runner's types to compilerOptions.types, for example vitest/globals or jest
+          - For DOM names, include dom in compilerOptions.lib
+        limits: None.
+    tags: [typescript, ts2304, globals, types]
+
+  - slug: ts2580-node-types-missing
+    title: TS2580 Cannot find name require, process or Buffer
+    summary: Node globals are used but the Node type definitions are not installed or loaded.
+    match:
+      - 'TS2580: Cannot find name ''(require|process|Buffer|__dirname|module|global)'''
+      - 'TS2591: Cannot find name ''(require|process|Buffer|__dirname|module|global)'''
+    example: |
+      src/config.ts:1:19 - error TS2580: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node`.
+    cause: '@types/node is missing, or compilerOptions.types lists other packages and leaves node out.'
+    fixes:
+      - title: Add the Node types
+        steps:
+          - npm install -D @types/node
+          - If tsconfig has a types array, add node to it
+        limits: None.
+    tags: [typescript, ts2580, node, "@types/node", process]
+
+  - slug: ts2584-dom-lib-missing
+    title: TS2584 Cannot find name document or window
+    summary: Browser globals are used but the DOM library is not in tsconfig lib.
+    match:
+      - 'TS2584: Cannot find name ''(document|window|console|navigator|localStorage)'''
+    example: |
+      src/main.ts:3:1 - error TS2584: Cannot find name 'document'. Do you need to change your target library? Try changing the 'lib' compiler option to include 'dom'.
+    cause: compilerOptions.lib was set without dom, which removes browser types.
+    fixes:
+      - title: Include dom in lib
+        steps:
+          - Set lib to ["ES2022", "DOM", "DOM.Iterable"] or similar
+        limits: Do not add DOM types to code that only runs in Node.
+    tags: [typescript, ts2584, dom, lib, browser]
+
+  - slug: ts1259-esmoduleinterop
+    title: TS1259 Module can only be default-imported with esModuleInterop
+    summary: A CommonJS package is imported with a default import, which needs esModuleInterop.
+    match:
+      - 'TS1259: Module .+ can only be default-imported using the ''esModuleInterop'' flag'
+    example: |
+      src/server.ts:1:8 - error TS1259: Module '"/app/node_modules/@types/express/index"' can only be default-imported using the 'esModuleInterop' flag
+    cause: CommonJS modules have no real default export. esModuleInterop makes TypeScript emit the helper that maps module.exports to the default.
+    fixes:
+      - title: Turn on esModuleInterop
+        steps:
+          - Set esModuleInterop true in tsconfig compilerOptions
+        limits: None.
+      - title: Use a namespace import
+        steps:
+          - import * as express from 'express'
+        limits: Calling the namespace object breaks in strict ES module setups.
+    tags: [typescript, ts1259, esmoduleinterop, commonjs, import]
+
+  - slug: ts1192-no-default-export
+    title: TS1192 Module has no default export
+    summary: Code uses a default import for a module that only has named exports.
+    match:
+      - 'TS1192: Module .+ has no default export'
+    example: |
+      src/app.tsx:2:8 - error TS1192: Module '"/app/src/components/Button"' has no default export.
+    cause: The module uses export const or export function, or it is a CommonJS module and esModuleInterop is off.
+    fixes:
+      - title: Use the named import
+        steps:
+          - Change import Button from './Button' to import { Button } from './Button'
+        limits: None.
+    tags: [typescript, ts1192, default, export, import]
+
+  - slug: ts2305-no-exported-member
+    title: TS2305 Module has no exported member
+    summary: A named import does not exist in the module, often after a library upgrade.
+    match:
+      - 'TS2305: Module .+ has no exported member'
+      - 'TS2724: .+ has no exported member named'
+    example: |
+      src/router.tsx:1:10 - error TS2305: Module '"react-router-dom"' has no exported member 'Switch'.
+    cause: The export was renamed or removed in the installed version, it is a default export, or the name is misspelled.
+    fixes:
+      - title: Check the installed version's exports
+        steps:
+          - Check the version with npm ls <package>
+          - Read the migration guide for renamed exports (for example Switch became Routes in React Router 6)
+          - Or pin the version the code was written for
+        limits: None.
+    tags: [typescript, ts2305, export, upgrade, import]
+
+  - slug: ts2769-no-overload
+    title: TS2769 No overload matches this call
+    summary: None of a function's overloaded signatures accept the arguments given.
+    match:
+      - 'TS2769: No overload matches this call'
+    example: |
+      src/chart.tsx:18:5 - error TS2769: No overload matches this call.
+        Overload 1 of 2, '(props: ChartProps): Chart', gave the following error.
+          Type 'string' is not assignable to type 'number'.
+    cause: An argument or prop has the wrong type. The nested lines show why each overload failed.
+    fixes:
+      - title: Read the last overload's error
+        steps:
+          - Look at the indented lines; the most specific mismatch is the deepest one
+          - Fix that argument's type, or pick the overload you meant
+        limits: None.
+    tags: [typescript, ts2769, overload]
+
+  - slug: ts2741-property-missing
+    title: TS2741 Property is missing in type
+    summary: An object lacks a required property of the target type.
+    match:
+      - 'TS2741: Property ''[^'']+'' is missing in type'
+      - 'TS2739: Type .+ is missing the following properties'
+    example: |
+      src/App.tsx:12:6 - error TS2741: Property 'onClose' is missing in type '{ title: string; }' but required in type 'ModalProps'.
+    cause: A required field or prop was not passed.
+    fixes:
+      - title: Provide it, or make it optional
+        steps:
+          - Pass the missing property
+          - If it is truly optional, mark it with ? in the type and handle its absence
+        limits: None.
+    tags: [typescript, ts2741, props, required]
+
+  - slug: ts2554-expected-arguments
+    title: TS2554 Expected N arguments but got M
+    summary: A function was called with the wrong number of arguments.
+    match:
+      - 'TS2554: Expected \d+(-\d+)? arguments?, but got \d+'
+    example: |
+      src/email.ts:40:3 - error TS2554: Expected 2 arguments, but got 1.
+    cause: The function signature changed, an argument was forgotten, or a library upgrade changed the API.
+    fixes:
+      - title: Match the signature
+        steps:
+          - Open the function's declaration and pass the required arguments
+          - If the argument should be optional, mark it with ? or give it a default
+        limits: None.
+    tags: [typescript, ts2554, arguments]
+
+  - slug: ts2564-no-initializer
+    title: TS2564 Property has no initializer
+    summary: A class property is declared but not assigned in the constructor, with strictPropertyInitialization on.
+    match:
+      - 'TS2564: Property ''[^'']+'' has no initializer'
+    example: |
+      src/user.entity.ts:8:3 - error TS2564: Property 'email' has no initializer and is not definitely assigned in the constructor.
+    cause: Frameworks like Angular, TypeORM or class-validator fill properties later, which TypeScript cannot see.
+    fixes:
+      - title: Initialize it or mark it definitely assigned
+        steps:
+          - Give it a value in the declaration or the constructor
+          - "When a framework assigns it, write email!: string (the definite assignment assertion)"
+          - Or make it optional with ?
+        limits: None.
+    tags: [typescript, ts2564, class, strictpropertyinitialization]
+
+  - slug: ts7053-implicit-any-index
+    title: TS7053 Element implicitly has an any type because of the index
+    summary: An object is indexed with a string key that its type does not allow.
+    match:
+      - 'TS7053: Element implicitly has an ''any'' type because expression of type'
+    example: |
+      src/labels.ts:9:10 - error TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ open: string; closed: string; }'.
+    cause: The key is typed as string, but the object only has specific keys.
+    fixes:
+      - title: Type the key or the object
+        steps:
+          - Type the key as keyof typeof obj when it is one of the known keys
+          - Or type the object as Record<string, string> when any key is allowed
+        limits: None.
+    tags: [typescript, ts7053, index, keyof, record]
+
+  - slug: ts2802-downlevel-iteration
+    title: TS2802 Can only be iterated with downlevelIteration or a newer target
+    summary: Spreading or looping over a Set or Map fails because the compile target is older than ES2015.
+    match:
+      - 'TS2802: Type .+ can only be iterated through when using the ''--downlevelIteration'' flag'
+    example: |
+      src/tags.ts:5:16 - error TS2802: Type 'Set<string>' can only be iterated through when using the '--downlevelIteration' flag or with a '--target' of 'es2015' or higher.
+    cause: target is ES5 or ES3, often because tsconfig sets no target.
+    fixes:
+      - title: Raise the target
+        steps:
+          - Set target to ES2020 or later in tsconfig
+        limits: Needs runtimes that support it, which all current ones do.
+    tags: [typescript, ts2802, target, iteration]
+
+  - slug: ts1378-top-level-await
+    title: TS1378 Top-level await is not allowed with this module setting
+    summary: The file uses await at the top level, but tsconfig module or target is too old.
+    match:
+      - 'TS1378: Top-level ''await'' expressions are only allowed when'
+    example: |
+      src/index.ts:3:14 - error TS1378: Top-level 'await' expressions are only allowed when the 'module' option is set to 'es2022', 'esnext', 'system', 'node16', 'node18', 'nodenext', or 'preserve', and the 'target' option is set to 'es2017' or higher.
+    cause: Top-level await only exists in ES modules, so module must be an ES module format and target at least ES2017.
+    fixes:
+      - title: Use an ES module setup
+        steps:
+          - Set module to nodenext (or esnext with a bundler) and target to ES2022
+          - "Make sure the output runs as ES modules (\"type\": \"module\" in package.json, or .mts files)"
+        limits: Not possible in CommonJS output; wrap the code in an async function there.
+    tags: [typescript, ts1378, await, esm, module]
+
+  - slug: ts2835-relative-import-extension
+    title: TS2835 Relative import paths need explicit file extensions
+    summary: Under node16 or nodenext resolution, relative imports must include the file extension.
+    match:
+      - 'TS2835: Relative import paths need explicit file extensions'
+      - 'TS2834: Relative import paths need explicit file extensions'
+    example: |
+      src/index.ts:1:23 - error TS2835: Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './utils.js'?
+    cause: Node requires extensions in ES module imports, and TypeScript enforces it with these settings.
+    fixes:
+      - title: Add .js to relative imports
+        steps:
+          - Write import { x } from './utils.js' even though the source file is utils.ts
+        limits: None.
+      - title: Use bundler resolution if a bundler runs the code
+        steps:
+          - Set moduleResolution bundler when Vite, webpack or similar handles imports
+        limits: Wrong for code that Node runs directly.
+    tags: [typescript, ts2835, extension, esm, nodenext]
+
+  - slug: ts18003-no-inputs
+    title: TS18003 No inputs were found in config file
+    summary: tsc found no files to compile with the include and exclude settings.
+    match:
+      - 'TS18003: No inputs were found in config file'
+    example: |
+      error TS18003: No inputs were found in config file '/app/tsconfig.json'. Specified 'include' paths were '["src/**/*"]' and 'exclude' paths were '["node_modules","dist"]'.
+    cause: The include globs do not match where the files are, tsc ran in the wrong folder, or there are no .ts files yet.
+    fixes:
+      - title: Point include at the sources
+        steps:
+          - Check the folder from which tsc runs and the include paths
+          - Add at least one .ts file under the included folder
+        limits: None.
+    tags: [typescript, ts18003, tsconfig, include]
+
+  - slug: ts6059-not-under-rootdir
+    title: TS6059 File is not under rootDir
+    summary: A file outside rootDir is part of the compilation.
+    match:
+      - 'TS6059: File ''[^'']+'' is not under ''rootDir'''
+    example: |
+      error TS6059: File '/app/scripts/seed.ts' is not under 'rootDir' '/app/src'. 'rootDir' is expected to contain all source files.
+    cause: include matches files outside rootDir, or code in src imports a file from outside it (for example package.json or a shared folder).
+    fixes:
+      - title: Align rootDir and include
+        steps:
+          - Move the file under rootDir, or exclude it from this tsconfig
+          - For files imported from outside, remove rootDir or raise it to the common parent
+          - In monorepos, use project references for shared code
+        limits: Changing rootDir changes the output folder layout.
+    tags: [typescript, ts6059, rootdir, tsconfig]
+
+  - slug: ts17004-jsx-flag
+    title: TS17004 Cannot use JSX unless the jsx flag is provided
+    summary: A .tsx file was compiled without a jsx setting in tsconfig.
+    match:
+      - 'TS17004: Cannot use JSX unless the ''--jsx'' flag is provided'
+    example: |
+      src/App.tsx:5:10 - error TS17004: Cannot use JSX unless the '--jsx' flag is provided.
+    cause: compilerOptions.jsx is missing, or the editor or tsc uses a different tsconfig than expected.
+    fixes:
+      - title: Set jsx
+        steps:
+          - Set jsx to react-jsx for React 17+ (preserve for Next.js and some bundlers)
+          - Check the tsconfig in use with tsc --showConfig
+        limits: None.
+    tags: [typescript, ts17004, jsx, react, tsconfig]
+
+  - slug: ts2786-not-valid-jsx-component
+    title: TS2786 Cannot be used as a JSX component
+    summary: A component's type is not accepted as JSX, usually because two versions of React types are installed.
+    match:
+      - 'TS2786: ''[^'']+'' cannot be used as a JSX component'
+    example: |
+      src/App.tsx:14:8 - error TS2786: 'Header' cannot be used as a JSX component.
+        Its return type 'ReactNode' is not a valid JSX element.
+    cause: Mismatched @types/react versions (one from the app, one from a dependency), or a component that returns something JSX cannot render.
+    fixes:
+      - title: Use one version of the React types
+        steps:
+          - Run npm ls @types/react to find duplicates
+          - Align @types/react and @types/react-dom with the installed React major, using overrides or resolutions if needed
+        limits: None.
+    tags: [typescript, ts2786, react, jsx, "@types/react"]
+
+  - slug: ts2503-jsx-namespace
+    title: TS2503 Cannot find namespace JSX
+    summary: Code uses the global JSX namespace, which React 19 types no longer provide.
+    match:
+      - 'TS2503: Cannot find namespace ''JSX'''
+    example: |
+      src/icons.tsx:4:30 - error TS2503: Cannot find namespace 'JSX'.
+    cause: Since @types/react 19, JSX types live under React.JSX, not a global JSX.
+    fixes:
+      - title: Use React.JSX
+        steps:
+          - Replace JSX.Element with React.JSX.Element (import type React or import type { JSX } from 'react')
+        limits: None.
+    tags: [typescript, ts2503, jsx, react19, namespace]
+
+  - slug: ts2589-excessively-deep
+    title: TS2589 Type instantiation is excessively deep
+    summary: TypeScript gave up on a type that recurses too deeply.
+    match:
+      - 'TS2589: Type instantiation is excessively deep and possibly infinite'
+    example: |
+      src/form.ts:22:14 - error TS2589: Type instantiation is excessively deep and possibly infinite.
+    cause: Deep recursive types, often from form, ORM or schema libraries inferring through large objects, or two incompatible versions of such a library.
+    fixes:
+      - title: Cut the inference short
+        steps:
+          - Add an explicit type annotation at the point of error
+          - Check for duplicate versions of the library with npm ls
+          - Split large schemas or route definitions into smaller typed pieces
+        limits: None.
+    tags: [typescript, ts2589, recursion, inference]
+
+  - slug: ts1208-isolated-modules-global
+    title: TS1208 File cannot be compiled under isolatedModules
+    summary: A file with no imports or exports is treated as a global script, which isolatedModules forbids.
+    match:
+      - 'TS1208: .+ cannot be compiled under ''--isolatedModules'' because it is considered a global script file'
+    example: |
+      src/setup.ts:1:1 - error TS1208: 'setup.ts' cannot be compiled under '--isolatedModules' because it is considered a global script file. Add an import, export, or an empty 'export {}' statement to make it a module.
+    cause: Each file must be a module when tools like Babel, esbuild or SWC compile files one at a time.
+    fixes:
+      - title: Make it a module
+        steps:
+          - Add export {} at the end of the file
+        limits: None.
+    tags: [typescript, ts1208, isolatedmodules]
+
+  - slug: ts1205-reexport-type
+    title: TS1205 Re-exporting a type requires export type
+    summary: A type is re-exported with a plain export while isolatedModules is on.
+    match:
+      - 'TS1205: Re-exporting a type when'
+    example: |
+      src/index.ts:2:10 - error TS1205: Re-exporting a type when 'isolatedModules' is enabled requires using 'export type'.
+    cause: Single-file compilers cannot know the export is only a type, so it must say so.
+    fixes:
+      - title: Use export type
+        steps:
+          - Change export { User } from './types' to export type { User } from './types'
+        limits: None.
+    tags: [typescript, ts1205, isolatedmodules, export]
+
+  - slug: ts1484-verbatim-type-import
+    title: TS1484 Must be imported using a type-only import
+    summary: A type is imported with a normal import while verbatimModuleSyntax is on.
+    match:
+      - 'TS1484: ''[^'']+'' is a type and must be imported using a type-only import'
+    example: |
+      src/api.ts:1:10 - error TS1484: 'User' is a type and must be imported using a type-only import when 'verbatimModuleSyntax' is enabled.
+    cause: verbatimModuleSyntax keeps imports exactly as written, so type imports must be marked to be removed.
+    fixes:
+      - title: Mark it as a type import
+        steps:
+          - Use import type { User } from './types', or import { type User } from './types'
+          - ESLint consistent-type-imports with autofix can fix all files at once
+        limits: None.
+    tags: [typescript, ts1484, verbatimmodulesyntax, import]
+
+  - slug: ts2688-type-definition-not-found
+    title: TS2688 Cannot find type definition file
+    summary: tsconfig types or a triple-slash directive names a type package that is not installed.
+    match:
+      - 'TS2688: Cannot find type definition file for'
+    example: |
+      error TS2688: Cannot find type definition file for 'jest'.
+        The file is in the program because:
+          Entry point of type library 'jest' specified in compilerOptions
+    cause: compilerOptions.types lists a package that is missing, or an empty or broken folder sits in node_modules/@types.
+    fixes:
+      - title: Install it or remove it from types
+        steps:
+          - npm install -D @types/<name>, or remove the name from compilerOptions.types
+          - Delete empty folders under node_modules/@types and reinstall
+        limits: None.
+    tags: [typescript, ts2688, types, tsconfig]
+
+  - slug: ts5097-ts-extension-import
+    title: TS5097 Import path can only end with .ts with allowImportingTsExtensions
+    summary: An import ends in .ts, which TypeScript only allows when it does not emit JavaScript.
+    match:
+      - 'TS5097: An import path can only end with a ''\.tsx?'' extension'
+      - 'TS2691: An import path cannot end with a ''\.tsx?'' extension'
+    example: |
+      src/index.ts:1:22 - error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+    cause: When tsc emits JavaScript, imports must name the output file (.js).
+    fixes:
+      - title: Import the .js name, or let a bundler or runtime run the .ts
+        steps:
+          - When tsc builds the code, import './utils.js'
+          - When Vite, Bun, Deno or Node type stripping runs .ts directly, set allowImportingTsExtensions true with noEmit true (or rewriteRelativeImportExtensions in TS 5.7+)
+        limits: None.
+    tags: [typescript, ts5097, extension, import]
+
+  - slug: ts2742-inferred-type-cannot-be-named
+    title: TS2742 Inferred type cannot be named without a reference
+    summary: Declaration output needs to name a type from a package that this package cannot reference directly.
+    match:
+      - 'TS2742: The inferred type of ''[^'']+'' cannot be named without a reference to'
+    example: |
+      src/store.ts:5:14 - error TS2742: The inferred type of 'useStore' cannot be named without a reference to '.pnpm/zustand@5.0.2/node_modules/zustand'. This is likely not portable. A type annotation is necessary.
+    cause: With declaration on, exported values need types that can be written in a .d.ts. In pnpm monorepos the inferred type points into another package's internals.
+    fixes:
+      - title: Annotate the export
+        steps:
+          - Add an explicit type to the exported value, imported from the library
+          - Or add the library as a direct dependency of this package
+        limits: None.
+    tags: [typescript, ts2742, declaration, pnpm, monorepo]
+
+  - slug: ts2448-used-before-declaration
+    title: TS2448 Block-scoped variable used before its declaration
+    summary: Code uses a let or const variable above the line that declares it.
+    match:
+      - 'TS2448: Block-scoped variable ''[^'']+'' used before its declaration'
+      - 'TS2454: Variable ''[^'']+'' is used before being assigned'
+    example: |
+      src/main.ts:3:13 - error TS2448: Block-scoped variable 'config' used before its declaration.
+    cause: The declaration is below the use, or a circular import loads one module before the other finishes.
+    fixes:
+      - title: Reorder or break the cycle
+        steps:
+          - Move the declaration above its first use
+          - If two modules import each other, move the shared value to a third module
+        limits: None.
+    tags: [typescript, ts2448, hoisting, circular]
+
+  - slug: ts2349-not-callable
+    title: TS2349 This expression is not callable
+    summary: Code calls a value whose type is not a function.
+    match:
+      - 'TS2349: This expression is not callable'
+    example: |
+      src/index.ts:4:1 - error TS2349: This expression is not callable.
+        Type 'typeof import("/app/node_modules/dayjs/index")' has no call signatures.
+    cause: A namespace import (import * as x) of a CommonJS function, or a property that is an object rather than a function.
+    fixes:
+      - title: Import the callable value
+        steps:
+          - Use a default import with esModuleInterop on, for example import dayjs from 'dayjs'
+          - Check the library docs for the function to call
+        limits: None.
+    tags: [typescript, ts2349, callable, import]
+
+  - slug: ts2367-no-overlap-comparison
+    title: TS2367 This comparison appears to be unintentional
+    summary: Two values are compared but their types never overlap, so the check is always false.
+    match:
+      - 'TS2367: This comparison appears to be unintentional because the types .+ have no overlap'
+    example: |
+      src/status.ts:12:7 - error TS2367: This comparison appears to be unintentional because the types '"active" | "paused"' and '"archived"' have no overlap.
+    cause: A typo in a string literal, a stale union type, or a number compared with a string.
+    fixes:
+      - title: Fix the value or the type
+        steps:
+          - Check the spelling of the literal
+          - Add the missing member to the union if the value is valid
+          - Convert types before comparing
+        limits: None.
+    tags: [typescript, ts2367, comparison, union]
+
+  - slug: ts2306-file-is-not-a-module
+    title: TS2306 File is not a module
+    summary: An import targets a file that has no exports.
+    match:
+      - 'TS2306: File ''[^'']+'' is not a module'
+    example: |
+      src/index.ts:1:22 - error TS2306: File '/app/src/types.ts' is not a module.
+    cause: The file declares things globally without export, or it is empty.
+    fixes:
+      - title: Export what is imported
+        steps:
+          - Add export to the declarations the other file needs
+          - If the file only holds globals, do not import it; include it through tsconfig instead
+        limits: None.
+    tags: [typescript, ts2306, module, export]
+
+  - slug: ts2792-module-resolution
+    title: TS2792 Cannot find module, did you mean to set moduleResolution
+    summary: TypeScript could not resolve a package with the current moduleResolution setting.
+    match:
+      - 'TS2792: Cannot find module'
+    example: |
+      src/index.ts:1:22 - error TS2792: Cannot find module 'vitest/config'. Did you mean to set the 'moduleResolution' option to 'nodenext', or to add aliases to the 'paths' option?
+    cause: The package exposes entry points through package.json "exports", which the old node10 resolution ignores.
+    fixes:
+      - title: Use a modern moduleResolution
+        steps:
+          - Set moduleResolution bundler (with module esnext or preserve) for bundled apps
+          - Set module and moduleResolution nodenext for code run by Node
+        limits: May surface other import errors to fix.
+    tags: [typescript, ts2792, moduleresolution, exports]
+
+  - slug: ts4111-index-signature-access
+    title: TS4111 Property comes from an index signature
+    summary: A dynamic property is read with dot notation while noPropertyAccessFromIndexSignature is on.
+    match:
+      - 'TS4111: Property ''[^'']+'' comes from an index signature'
+    example: |
+      src/env.ts:2:33 - error TS4111: Property 'DATABASE_URL' comes from an index signature, so it must be accessed with ['DATABASE_URL'].
+    cause: The setting asks for bracket access on keys that may not exist, such as process.env values.
+    fixes:
+      - title: Use bracket access
+        steps:
+          - Write process.env['DATABASE_URL'] and handle undefined
+        limits: None.
+    tags: [typescript, ts4111, index, process.env]
+
+  - slug: ts2717-duplicate-property-types
+    title: TS2717 Subsequent property declarations must have the same type
+    summary: Two copies of the same type definitions are loaded and disagree.
+    match:
+      - 'TS2717: Subsequent property declarations must have the same type'
+      - 'TS2300: Duplicate identifier'
+    example: |
+      node_modules/@types/react/index.d.ts:3218:14 - error TS2717: Subsequent property declarations must have the same type.  Property 'svg' must be of type 'SVGProps<SVGSVGElement>', but here has type 'SVGProps<SVGSVGElement>'.
+    cause: Different versions of a @types package are installed side by side, or global types from two libraries clash (for example jest and mocha).
+    fixes:
+      - title: Keep one version of the types
+        steps:
+          - Find duplicates with npm ls @types/<name>
+          - Dedupe with npm dedupe, or pin one version with overrides or resolutions
+          - Set skipLibCheck true to stop checking .d.ts files from dependencies
+        limits: skipLibCheck hides problems inside dependencies' types.
+    tags: [typescript, ts2717, duplicate, types, skiplibcheck]
+
+  - slug: ts-path-alias-runtime
+    title: Path alias works in the editor but not at run time
+    summary: Code compiled by tsc fails to find '@/...' imports because tsc does not rewrite path aliases.
+    match:
+      - 'Error: Cannot find module ''[@~#]/[^'']+''\s+Require stack:'
+      - 'Cannot find (module|package) ''[@~#]/[^'']+'' imported from'
+    example: |
+      Error: Cannot find module '@/lib/db'
+      Require stack:
+      - /app/dist/server.js
+    cause: compilerOptions.paths only affects type checking. The emitted JavaScript keeps '@/lib/db', which Node cannot resolve.
+    fixes:
+      - title: Let a tool rewrite or resolve the alias
+        steps:
+          - Run with tsx, or bundle with esbuild, tsup or Vite, which understand paths
+          - Or rewrite after tsc with tsc-alias
+        limits: None.
+      - title: Use Node subpath imports
+        steps:
+          - "Define \"imports\": { \"#lib/*\": \"./dist/lib/*\" } in package.json and import from #lib/db"
+        limits: Needs the # prefix.
+    tags: [typescript, paths, alias, tsc, runtime]
+
+  - slug: ts-node-unable-to-compile
+    title: ts-node Unable to compile TypeScript
+    summary: ts-node stopped because the code has type errors.
+    match:
+      - 'TSError: ⨯ Unable to compile TypeScript'
+    example: |
+      TSError: ⨯ Unable to compile TypeScript:
+      src/index.ts:5:7 - error TS2451: Cannot redeclare block-scoped variable 'name'.
+    cause: ts-node type-checks before running, so any type error stops the script.
+    fixes:
+      - title: Fix the listed error, or run without type checking
+        steps:
+          - Fix the TS error shown below this line
+          - To run while types are broken, use ts-node --transpile-only, or tsx
+        limits: Skipping the check hides type errors until CI.
+    tags: [typescript, ts-node, tserror, compile]
+
+  - slug: ts-unknown-compiler-option
+    title: TS5023 Unknown compiler option
+    summary: tsconfig contains an option this TypeScript version does not know.
+    match:
+      - 'TS5023: Unknown compiler option'
+      - 'TS5025: Unknown compiler option'
+    example: |
+      tsconfig.json:12:5 - error TS5023: Unknown compiler option 'erasableSyntaxOnly'.
+    cause: The option is newer than the installed TypeScript, belongs to another tool, or is misspelled.
+    fixes:
+      - title: Upgrade TypeScript or remove the option
+        steps:
+          - Check the version with npx tsc --version
+          - Upgrade typescript in the project, or remove the option
+        limits: None.
+    tags: [typescript, ts5023, tsconfig, version]
+
+  - slug: ts1005-syntax-expected
+    title: TS1005 Expected a token (syntax error)
+    summary: The file has a syntax error, or the compiler is older than the syntax used.
+    match:
+      - 'TS1005: ''[^'']+'' expected'
+      - 'TS1128: Declaration or statement expected'
+    example: |
+      src/index.ts:10:19 - error TS1005: ';' expected.
+    cause: A missing bracket or comma above the reported line, or code using syntax newer than the installed TypeScript (for example satisfies or using).
+    fixes:
+      - title: Look above the reported line
+        steps:
+          - Check the previous lines for an unclosed bracket, string or JSX tag
+          - If the code is valid, upgrade TypeScript to a version that knows the syntax
+        limits: None.
+    tags: [typescript, ts1005, syntax]
+
+  - slug: ts2590-union-too-complex
+    title: TS2590 Union type is too complex to represent
+    summary: An expression produces a union with too many members for TypeScript to handle.
+    match:
+      - 'TS2590: Expression produces a union type that is too complex to represent'
+    example: |
+      src/theme.tsx:31:9 - error TS2590: Expression produces a union type that is too complex to represent.
+    cause: Very large generated unions, often from styling libraries (styled-system, MUI sx props) or mixed library versions.
+    fixes:
+      - title: Narrow the type early
+        steps:
+          - Annotate the value with a simpler explicit type
+          - Check for duplicate versions of the styling library
+        limits: None.
+    tags: [typescript, ts2590, union, mui]
+
+  - slug: ts2365-operator-cannot-be-applied
+    title: TS2365 Operator cannot be applied to types
+    summary: Arithmetic or comparison was used on types that do not support it.
+    match:
+      - 'TS2365: Operator ''[^'']+'' cannot be applied to types'
+      - 'TS2362: The left-hand side of an arithmetic operation must be'
+    example: |
+      src/price.ts:6:10 - error TS2365: Operator '+' cannot be applied to types 'number' and 'string | undefined'.
+    cause: One side can be undefined or a string, for example a value read from a form, query string or environment variable.
+    fixes:
+      - title: Convert and check the value
+        steps:
+          - Convert with Number() after checking it is defined
+          - For dates, subtract date.getTime() values instead of Date objects
+        limits: None.
+    tags: [typescript, ts2365, arithmetic, operator]
+
+  - slug: ts2614-module-has-no-exported-member-default
+    title: TS2614 Module has no exported member, did you mean to use import x from
+    summary: A named import was used for a value the module exports as default.
+    match:
+      - 'TS2614: Module .+ has no exported member ''[^'']+''\. Did you mean to use ''import'
+    example: |
+      src/App.tsx:3:10 - error TS2614: Module '"./Header"' has no exported member 'Header'. Did you mean to use 'import Header from "./Header"' instead?
+    cause: The module uses export default, so braces in the import look for a named export that does not exist.
+    fixes:
+      - title: Use a default import
+        steps:
+          - Change import { Header } from './Header' to import Header from './Header'
+        limits: None.
+    tags: [typescript, ts2614, default, import]

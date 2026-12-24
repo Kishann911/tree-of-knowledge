@@ -1,0 +1,438 @@
+namespace: tool/containers
+area: DevOps and containers
+cards:
+  - slug: docker-daemon-not-running
+    title: Cannot connect to the Docker daemon
+    summary: The docker command cannot reach the Docker engine.
+    match:
+      - 'Cannot connect to the Docker daemon at'
+      - 'error during connect: .+ open //\./pipe/docker_engine'
+      - 'failed to connect to the docker API at'
+    example: |
+      Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?
+    cause: Docker Desktop (or Colima, OrbStack, the docker service) is not started, or the CLI points at another context.
+    fixes:
+      - title: Start the engine and check the context
+        steps:
+          - Start Docker Desktop, or sudo systemctl start docker on Linux
+          - Run docker context ls and switch with docker context use if needed
+        limits: None.
+    tags: [docker, daemon, socket, desktop]
+
+  - slug: docker-socket-permission-denied
+    title: permission denied while trying to connect to the Docker daemon socket
+    summary: The user is not allowed to use the Docker socket.
+    match:
+      - 'permission denied while trying to connect to the Docker daemon socket'
+    example: |
+      permission denied while trying to connect to the Docker daemon socket at unix:///var/run/docker.sock: Get "http://%2Fvar%2Frun%2Fdocker.sock/v1.47/containers/json": dial unix /var/run/docker.sock: connect: permission denied
+    cause: On Linux the socket belongs to the docker group, and the user is not in it.
+    fixes:
+      - title: Add the user to the docker group
+        steps:
+          - sudo usermod -aG docker $USER, then log out and in (or run newgrp docker)
+        limits: Membership of the docker group is equivalent to root access. Rootless Docker avoids that.
+    tags: [docker, permission, socket, linux]
+
+  - slug: docker-port-already-allocated
+    title: Docker port is already allocated
+    summary: A container could not publish a port because something on the host uses it.
+    match:
+      - 'Bind for [\d.:]+:\d+ failed: port is already allocated'
+      - 'ports are not available: exposing port TCP [\d.:]+ -> [\d.:]+: listen tcp [\d.:]+: bind: address already in use'
+    example: |
+      Error response from daemon: driver failed programming external connectivity on endpoint web-1: Bind for 0.0.0.0:5432 failed: port is already allocated
+    cause: Another container or a local service (often a local Postgres or Redis) already listens on that host port.
+    fixes:
+      - title: Free the port or map another
+        steps:
+          - Find it with docker ps and lsof -i :5432
+          - Stop the old container or local service, or map another host port, for example 5433:5432
+        limits: None.
+    tags: [docker, port, compose, bind]
+
+  - slug: docker-container-name-in-use
+    title: Container name is already in use
+    summary: docker run or compose tried to create a container with a name that exists.
+    match:
+      - 'Conflict\. The container name "[^"]+" is already in use'
+    example: |
+      docker: Error response from daemon: Conflict. The container name "/postgres" is already in use by container "4f1e2d3c". You have to remove (or rename) that container to be able to reuse that name.
+    cause: A stopped container with that name still exists.
+    fixes:
+      - title: Remove the old container
+        steps:
+          - docker rm -f postgres, or run with --rm so containers clean up
+        limits: Removing a container deletes its non-volume data.
+    tags: [docker, container, name, conflict]
+
+  - slug: docker-no-space-left
+    title: No space left on device (Docker)
+    summary: Docker's disk is full of images, build cache, volumes or logs.
+    match:
+      - 'no space left on device'
+    example: |
+      failed to copy files: copy file range failed: no space left on device
+    cause: Old images, stopped containers, dangling volumes and build cache add up; on macOS and Windows the Docker VM disk has a fixed size.
+    fixes:
+      - title: Clean up Docker data
+        steps:
+          - docker system df to see usage
+          - docker system prune (add -a for unused images, --volumes for unused volumes, after checking)
+          - docker builder prune for build cache
+        limits: Pruning volumes deletes data in them.
+    tags: [docker, disk, prune, space]
+
+  - slug: docker-exec-format-error
+    title: exec format error (wrong CPU architecture)
+    summary: A container image built for one CPU architecture ran on another.
+    match:
+      - 'exec format error'
+      - 'The requested image''s platform \(linux/\w+\) does not match the detected host platform'
+    example: |
+      exec /usr/local/bin/docker-entrypoint.sh: exec format error
+    cause: An image built on an Apple silicon Mac (arm64) runs on an amd64 server, or the opposite. A script with Windows line endings or no shebang causes the same message.
+    fixes:
+      - title: Build for the target platform
+        steps:
+          - docker buildx build --platform linux/amd64 (or both, linux/amd64,linux/arm64)
+          - Add a shebang line and LF line endings to entrypoint scripts
+        limits: Emulated builds are slower.
+    tags: [docker, platform, arm64, amd64, buildx]
+
+  - slug: docker-image-not-found
+    title: pull access denied or manifest unknown
+    summary: Docker could not pull an image because the name, tag or login is wrong.
+    match:
+      - 'pull access denied for [^,]+, repository does not exist or may require ''docker login'''
+      - 'manifest for [^ ]+ not found: manifest unknown'
+      - 'no matching manifest for linux/\w+'
+    example: |
+      Error response from daemon: pull access denied for acme/api, repository does not exist or may require 'docker login': denied: requested access to the resource is denied
+    cause: A typo in the name or tag, a private registry without login, a local-only image that was never pushed, or no build for this CPU.
+    fixes:
+      - title: Check name, tag and login
+        steps:
+          - Check the tag exists in the registry
+          - docker login to the registry for private images
+          - For local images, build them first (compose uses build instead of image)
+        limits: None.
+      - title: If there is no matching manifest for this platform
+        steps:
+          - The image has no build for this CPU, for example linux/arm64 on Apple Silicon
+          - Use a tag that is published for this architecture, or run the amd64 image under emulation with --platform linux/amd64
+        limits: Emulated images run slower, and some do not work under emulation.
+    tags: [docker, image, pull, registry, tag]
+
+  - slug: docker-toomanyrequests
+    title: Docker Hub rate limit (toomanyrequests)
+    summary: Docker Hub refused pulls because the anonymous or account limit was reached.
+    match:
+      - 'toomanyrequests: You have reached your (unauthenticated )?pull rate limit'
+    example: |
+      Error response from daemon: toomanyrequests: You have reached your unauthenticated pull rate limit. https://www.docker.com/increase-rate-limit
+    cause: Unauthenticated pulls share a limit per IP, which CI runners and offices hit quickly.
+    fixes:
+      - title: Log in or use a mirror
+        steps:
+          - docker login with a free Docker Hub account (higher limit)
+          - Use a registry mirror or the public ECR or GHCR copies of common images
+        limits: None.
+    tags: [docker, rate-limit, hub, ci]
+
+  - slug: docker-copy-file-not-found
+    title: Docker COPY failed, file not found in build context
+    summary: A Dockerfile COPY refers to a path that is not in the build context.
+    match:
+      - 'failed to compute cache key: failed to calculate checksum of ref .+ not found'
+      - 'COPY failed: file not found in build context'
+    example: |
+      ERROR: failed to solve: failed to compute cache key: failed to calculate checksum of ref 7c2a: "/package-lock.json": not found
+    cause: The file is outside the context folder, excluded by .dockerignore, or the build runs from a different folder.
+    fixes:
+      - title: Check context and .dockerignore
+        steps:
+          - Paths in COPY are relative to the context (the last argument of docker build), not the Dockerfile
+          - Remove the file from .dockerignore if it is needed
+          - Set the context in compose with build.context
+        limits: None.
+    tags: [docker, dockerfile, copy, dockerignore, context]
+
+  - slug: docker-localhost-inside-container
+    title: Container cannot reach a service on localhost
+    summary: Inside a container, localhost is the container itself, not the host or another container.
+    match:
+      - 'connect ECONNREFUSED 127\.0\.0\.1:\d+[\s\S]{0,200}(docker|container)'
+      - 'Is the server running on that host and accepting TCP/IP connections\?[\s\S]{0,80}127\.0\.0\.1'
+    example: |
+      api-1  | Error: connect ECONNREFUSED 127.0.0.1:5432
+      api-1  |     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1607:16)
+      docker compose: service api exited with code 1
+    cause: The database URL says localhost, which inside the container points to the container.
+    fixes:
+      - title: Use the service name or host gateway
+        steps:
+          - In Compose, connect to the service name, for example postgres://db:5432
+          - To reach the host machine, use host.docker.internal (add extra_hosts host-gateway on Linux)
+        limits: None.
+    tags: [docker, compose, localhost, network, econnrefused]
+
+  - slug: compose-depends-on-not-ready
+    title: Compose service starts before its database is ready
+    summary: depends_on only waits for the container to start, not for the service inside to accept connections.
+    match:
+      - 'dependency failed to start: container [\w-]+ is unhealthy'
+    example: |
+      ✘ Container app-db-1   Error
+      dependency failed to start: container app-db-1 is unhealthy
+    cause: The healthcheck failed or timed out, or no healthcheck exists so the app starts too early.
+    fixes:
+      - title: Use a healthcheck and wait on it
+        steps:
+          - Add a healthcheck to the database (for example pg_isready) with enough retries and start_period
+          - Use depends_on with condition service_healthy
+          - Make the app retry connections at startup too
+        limits: None.
+    tags: [compose, depends_on, healthcheck, database]
+
+  - slug: compose-version-obsolete
+    title: Compose attribute version is obsolete
+    summary: Compose v2 ignores the top-level version key and warns about it.
+    match:
+      - 'the attribute `version` is obsolete, it will be ignored'
+    example: |
+      WARN[0000] /app/docker-compose.yml: the attribute `version` is obsolete, it will be ignored, please remove it to avoid potential confusion
+    cause: The Compose Specification no longer uses version.
+    fixes:
+      - title: Remove the version line
+        steps:
+          - Delete the version line at the top of the compose file
+        limits: None.
+    tags: [compose, version, warning]
+
+  - slug: docker-compose-command-not-found
+    title: docker-compose command not found
+    summary: The old standalone docker-compose binary is not installed.
+    match:
+      - 'docker-compose: command not found'
+      - 'command not found: docker-compose'
+    example: |
+      bash: docker-compose: command not found
+    cause: Compose v2 is a Docker CLI plugin used as docker compose (with a space); v1 is retired.
+    fixes:
+      - title: Use docker compose
+        steps:
+          - Run docker compose up instead of docker-compose up
+          - Install the compose plugin if docker compose is also missing
+        limits: None.
+    tags: [compose, docker, v2, command]
+
+  - slug: docker-container-exited-oom-137
+    title: Container exited with code 137 (killed, often out of memory)
+    summary: The container was killed by SIGKILL, usually because it ran out of memory.
+    match:
+      - 'exit(?:ed|ing)? with (?:code|status) 137'
+      - '"OOMKilled":\s*true'
+    example: |
+      api-1 exited with code 137
+    cause: The process went over the container memory limit (or the Docker VM's memory), or something ran docker kill.
+    fixes:
+      - title: Find the memory use
+        steps:
+          - Check docker inspect for OOMKilled true, and docker stats while it runs
+          - Raise the memory limit, or Docker Desktop's VM memory
+          - For Node, set --max-old-space-size below the container limit
+        limits: None.
+    tags: [docker, oom, memory, 137, kubernetes]
+
+  - slug: docker-build-npm-ci-fails
+    title: npm ci fails in Docker build because the lock file is missing
+    summary: The Docker build runs npm ci without package-lock.json copied in.
+    match:
+      - 'RUN npm ci[\s\S]{0,200}The `npm ci` command can only install with an existing package-lock\.json'
+    example: |
+      #9 [5/7] RUN npm ci
+      #9 1.402 npm error code EUSAGE
+      #9 1.402 npm error The `npm ci` command can only install with an existing package-lock.json or
+      #9 1.402 npm error npm-shrinkwrap.json with lockfileVersion >= 1.
+    cause: The Dockerfile copies only package.json, the lock file is in .dockerignore, or the project uses another package manager.
+    fixes:
+      - title: Copy the lock file
+        steps:
+          - COPY package.json package-lock.json ./ before RUN npm ci
+          - Commit the lock file and keep it out of .dockerignore
+        limits: None.
+    tags: [docker, npm, ci, lockfile]
+
+  - slug: docker-volume-node-modules-overwritten
+    title: Bind mount hides node_modules installed in the image
+    summary: Mounting the project folder over the app folder replaces the node_modules built in the image.
+    match:
+      - 'Error: Cannot find module ''[^'']+''[\s\S]{0,300}/app/node_modules'
+    example: |
+      web-1  | Error: Cannot find module 'express'
+      web-1  | Require stack:
+      web-1  | - /app/server.js
+      web-1  |     at Module._resolveFilename (node:internal/modules/cjs/loader:1225:15) /app/node_modules not present
+    cause: The volume ./:/app replaces /app, including node_modules, with the host folder, which may lack them or have builds for another OS.
+    fixes:
+      - title: Keep node_modules in the container
+        steps:
+          - Add an anonymous volume for it, for example - /app/node_modules
+          - Or use Compose watch (develop.watch) with sync instead of a bind mount
+        limits: None.
+    tags: [docker, compose, volume, node_modules]
+
+  - slug: dockerfile-cmd-not-found
+    title: Container start failed, executable file not found in PATH
+    summary: The container's command or entrypoint names a program that is not in the image.
+    match:
+      - 'exec: "[^"]+": executable file not found in \$PATH'
+    example: |
+      Error response from daemon: failed to create task for container: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: exec: "uvicorn": executable file not found in $PATH: unknown
+    cause: The tool is installed in a path that is not on PATH (a venv, a user folder), not installed at all in the final stage, or the shell form is needed.
+    fixes:
+      - title: Install it in the final image or call it by path
+        steps:
+          - Check the multi-stage build copies the tool into the final stage
+          - Use the full path (for example /app/.venv/bin/uvicorn) or add the folder to ENV PATH
+        limits: None.
+    tags: [docker, cmd, entrypoint, path]
+
+  - slug: docker-apt-get-fails
+    title: apt-get fails in Docker build (Unable to locate package)
+    summary: apt-get in a Dockerfile cannot find packages.
+    match:
+      - 'E: Unable to locate package'
+      - 'E: Package ''[^'']+'' has no installation candidate'
+    example: |
+      #6 0.812 E: Unable to locate package libpq-dev
+    cause: apt-get update was not run in the same RUN step, or the package name differs on this Debian or Ubuntu release.
+    fixes:
+      - title: Update in the same layer
+        steps:
+          - RUN apt-get update && apt-get install -y --no-install-recommends <packages> && rm -rf /var/lib/apt/lists/*
+          - Check the package name for the base image's release
+        limits: None.
+    tags: [docker, apt, debian, dockerfile]
+
+  - slug: docker-alpine-musl
+    title: Native module fails on Alpine (musl)
+    summary: A binary or native package built for glibc does not run on Alpine Linux.
+    match:
+      - 'Error relocating .+: symbol not found'
+      - 'ld-linux-x86-64\.so\.2: No such file or directory'
+      - 'libc\.musl-x86_64\.so\.1: cannot open shared object file'
+    example: |
+      Error: Error relocating /app/node_modules/sharp/build/Release/sharp-linux-x64.node: __memcpy_chk: symbol not found
+    cause: Alpine uses musl libc. Packages installed on a glibc system (or a lock with glibc builds) do not work there, and the reverse.
+    fixes:
+      - title: Install inside the same image, or use a glibc base
+        steps:
+          - Run the install inside the Alpine image rather than copying node_modules or venvs from another system
+          - Or switch the base to a Debian slim image
+        limits: None.
+    tags: [docker, alpine, musl, native]
+
+  - slug: k8s-crashloopbackoff
+    title: Kubernetes pod in CrashLoopBackOff
+    summary: The container keeps starting and exiting, and Kubernetes waits longer between restarts.
+    match:
+      - 'CrashLoopBackOff'
+      - 'Back-off restarting failed container'
+    example: |
+      NAME                   READY   STATUS             RESTARTS      AGE
+      api-7f9c6d5b8-x2kqp    0/1     CrashLoopBackOff   6 (42s ago)   8m
+    cause: The app exits on start (missing config or secret, failed DB connection, bad command), or a liveness probe kills it.
+    fixes:
+      - title: Read the previous container's logs
+        steps:
+          - kubectl logs <pod> --previous
+          - kubectl describe pod <pod> for exit code, OOMKilled, and probe failures
+          - Fix the startup error; give slow apps a startupProbe
+        limits: None.
+    tags: [kubernetes, k8s, crashloopbackoff, pod]
+
+  - slug: k8s-imagepullbackoff
+    title: Kubernetes ImagePullBackOff or ErrImagePull
+    summary: The node could not pull the container image.
+    match:
+      - 'ImagePullBackOff'
+      - 'ErrImagePull'
+    example: |
+      Warning  Failed     12s   kubelet  Failed to pull image "registry.example.com/api:1.4.2": rpc error: code = NotFound desc = failed to pull and unpack image
+      Warning  Failed     12s   kubelet  Error: ErrImagePull
+    cause: The tag does not exist, the registry needs credentials (imagePullSecrets), or the image lacks the node's CPU architecture.
+    fixes:
+      - title: Check tag, credentials and platform
+        steps:
+          - kubectl describe pod for the exact pull error
+          - Create a docker-registry secret and reference it in imagePullSecrets
+          - Build multi-arch images if nodes are arm64
+        limits: None.
+    tags: [kubernetes, k8s, image, registry]
+
+  - slug: k8s-pending-insufficient
+    title: Kubernetes pod Pending, insufficient CPU or memory
+    summary: The scheduler found no node with enough free resources for the pod.
+    match:
+      - '\d+/\d+ nodes are available: .*Insufficient (cpu|memory)'
+    example: |
+      Warning  FailedScheduling  20s  default-scheduler  0/3 nodes are available: 3 Insufficient memory. preemption: 0/3 nodes are available: 3 No preemption victims found for incoming pod.
+    cause: Requests are larger than free capacity, or node selectors and taints exclude nodes.
+    fixes:
+      - title: Lower requests or add capacity
+        steps:
+          - Compare requests with kubectl describe nodes allocations
+          - Set realistic requests, or add nodes or enable the autoscaler
+        limits: None.
+    tags: [kubernetes, k8s, scheduling, resources]
+
+  - slug: kubectl-connection-refused
+    title: kubectl connection to the server was refused
+    summary: kubectl cannot reach a Kubernetes API server.
+    match:
+      - 'The connection to the server [\w.:-]+ was refused'
+    example: |
+      The connection to the server localhost:8080 was refused - did you specify the right host or port?
+    cause: No kubeconfig is set (so it falls back to localhost:8080), the local cluster is stopped, or the wrong context is active.
+    fixes:
+      - title: Point kubectl at a running cluster
+        steps:
+          - kubectl config get-contexts and kubectl config use-context <name>
+          - Start the local cluster (minikube start, kind, Docker Desktop Kubernetes)
+          - For cloud clusters, fetch credentials (for example aws eks update-kubeconfig)
+        limits: None.
+    tags: [kubernetes, kubectl, kubeconfig, context]
+
+  - slug: k8s-forbidden-rbac
+    title: Kubernetes forbidden, user cannot perform action
+    summary: The account lacks RBAC permission for the request.
+    match:
+      - 'is forbidden: User "[^"]+" cannot \w+ resource "[^"]+"'
+    example: |
+      Error from server (Forbidden): pods is forbidden: User "system:serviceaccount:ci:deployer" cannot list resource "pods" in API group "" in the namespace "prod"
+    cause: No Role or ClusterRole binding grants that verb on that resource in that namespace.
+    fixes:
+      - title: Grant the minimum role
+        steps:
+          - Check with kubectl auth can-i list pods -n prod --as <user>
+          - Create a Role and RoleBinding for the needed verbs
+        limits: None.
+    tags: [kubernetes, rbac, forbidden, serviceaccount]
+
+  - slug: helm-another-operation-in-progress
+    title: Helm another operation is in progress
+    summary: Helm refuses to change a release that is stuck in a pending state.
+    match:
+      - 'another operation \(install/upgrade/rollback\) is in progress'
+    example: |
+      Error: UPGRADE FAILED: another operation (install/upgrade/rollback) is in progress
+    cause: An earlier helm command was interrupted, leaving the release pending.
+    fixes:
+      - title: Roll back the stuck release
+        steps:
+          - helm history <release> to find the last deployed revision
+          - helm rollback <release> <revision>, then upgrade again
+        limits: None.
+    tags: [helm, kubernetes, release]

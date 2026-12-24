@@ -1,0 +1,786 @@
+namespace: rt/python-frameworks
+area: Python and data
+cards:
+  - slug: django-no-such-table
+    title: Django OperationalError no such table
+    summary: Django queried a table that has not been created, because migrations did not run.
+    match:
+      - 'django\.db\.utils\.OperationalError: no such table'
+    example: |
+      django.db.utils.OperationalError: no such table: blog_post
+    cause: Migrations were not created or not applied for this database, or the app is missing from INSTALLED_APPS.
+    fixes:
+      - title: Create and apply migrations
+        steps:
+          - Check the app is in INSTALLED_APPS
+          - Run python manage.py makemigrations, then python manage.py migrate
+          - For tests, make sure migrations exist so the test database gets the table
+        limits: None.
+    tags: [django, migrations, sqlite, table]
+
+  - slug: django-relation-does-not-exist
+    title: Django ProgrammingError relation does not exist
+    summary: Django queried a PostgreSQL table that does not exist in this database.
+    match:
+      - 'django\.db\.utils\.ProgrammingError: relation "[^"]+" does not exist'
+    example: |
+      django.db.utils.ProgrammingError: relation "accounts_profile" does not exist
+      LINE 1: SELECT "accounts_profile"."id" FROM "accounts_profile"
+    cause: Migrations were not applied to this database, or code queries the database at import time (in a form, admin or module level), before migrate runs.
+    fixes:
+      - title: Apply migrations, and avoid queries at import time
+        steps:
+          - Run python manage.py showmigrations to see what is missing, then migrate
+          - Move module-level queries (for example form choices) into functions or callables
+        limits: None.
+    tags: [django, postgres, migrations, relation]
+
+  - slug: django-apps-not-ready
+    title: Django AppRegistryNotReady Apps aren't loaded yet
+    summary: Models were imported before Django finished setting up.
+    match:
+      - 'AppRegistryNotReady: Apps aren''t loaded yet'
+      - 'Requested setting \w+, but settings are not configured'
+    example: |
+      django.core.exceptions.AppRegistryNotReady: Apps aren't loaded yet.
+    cause: A standalone script, Celery worker or test imports models without DJANGO_SETTINGS_MODULE and django.setup(), or an app's __init__ imports models.
+    fixes:
+      - title: Set up Django first
+        steps:
+          - Set DJANGO_SETTINGS_MODULE, then call django.setup() before importing models in scripts
+          - Prefer a management command for scripts
+          - Do not import models in an app's __init__.py
+        limits: None.
+    tags: [django, setup, settings, scripts]
+
+  - slug: django-disallowed-host
+    title: Django DisallowedHost Invalid HTTP_HOST header
+    summary: Django rejected a request because its Host is not in ALLOWED_HOSTS.
+    match:
+      - 'Invalid HTTP_HOST header: ''[^'']+''\. You may need to add'
+    example: |
+      django.core.exceptions.DisallowedHost: Invalid HTTP_HOST header: 'api.example.com'. You may need to add 'api.example.com' to ALLOWED_HOSTS.
+    cause: With DEBUG off, Django only serves the hosts listed in ALLOWED_HOSTS.
+    fixes:
+      - title: Add the host
+        steps:
+          - Add the domain (and container or load-balancer hosts if they reach Django) to ALLOWED_HOSTS, ideally from an environment variable
+        limits: Avoid "*" in production.
+    tags: [django, allowed_hosts, deploy]
+
+  - slug: django-csrf-failed
+    title: Django CSRF verification failed
+    summary: Django rejected a POST because the CSRF token or origin check failed.
+    match:
+      - 'CSRF verification failed\. Request aborted'
+      - 'Origin checking failed - [^ ]+ does not match any trusted origins'
+    example: |
+      Forbidden (403)
+      CSRF verification failed. Request aborted.
+      Reason given for failure:
+          Origin checking failed - https://app.example.com does not match any trusted origins.
+    cause: The form lacks the csrf token, a frontend on another origin sends POSTs, or (Django 4+) the HTTPS origin is not in CSRF_TRUSTED_ORIGINS behind a proxy.
+    fixes:
+      - title: Send the token and trust the origin
+        steps:
+          - Include the csrf_token tag in forms, or send the X-CSRFToken header from JavaScript
+          - Add the full origin with scheme to CSRF_TRUSTED_ORIGINS
+          - Behind a proxy, set SECURE_PROXY_SSL_HEADER so Django knows the request was HTTPS
+        limits: None.
+    tags: [django, csrf, security, forms]
+
+  - slug: django-improperly-configured-db
+    title: Django ImproperlyConfigured settings or database
+    summary: Django found a missing or invalid setting at startup.
+    match:
+      - 'django\.core\.exceptions\.ImproperlyConfigured: (settings\.DATABASES is improperly configured|Error loading [\w ]+ module|The SECRET_KEY setting must not be empty)'
+    example: |
+      django.core.exceptions.ImproperlyConfigured: Error loading psycopg2 or psycopg module
+    cause: A required setting is empty (often an environment variable not loaded), or the database driver is not installed.
+    fixes:
+      - title: Set the value or install the driver
+        steps:
+          - Install the driver (psycopg[binary], mysqlclient)
+          - Check the environment variables Django reads are set in this shell or container
+        limits: None.
+    tags: [django, settings, database, driver]
+
+  - slug: django-static-files-404
+    title: Django static files missing in production (DEBUG False)
+    summary: CSS and JavaScript return 404 once DEBUG is off.
+    match:
+      - 'You''re using the staticfiles app without having set the required STATIC_URL setting'
+      - 'Missing staticfiles manifest entry for'
+    example: |
+      ValueError: Missing staticfiles manifest entry for 'css/site.css'
+    cause: Django only serves static files in DEBUG mode. Production needs collectstatic and a server (or WhiteNoise) to serve them.
+    fixes:
+      - title: Collect and serve them
+        steps:
+          - Set STATIC_ROOT and run python manage.py collectstatic during deploy
+          - Serve with WhiteNoise middleware or the web server
+        limits: None.
+    tags: [django, static, collectstatic, whitenoise]
+
+  - slug: django-migration-conflict
+    title: Django conflicting migrations detected
+    summary: Two branches added migrations with the same parent, so there are two leaf nodes.
+    match:
+      - 'Conflicting migrations detected; multiple leaf nodes in the migration graph'
+    example: |
+      CommandError: Conflicting migrations detected; multiple leaf nodes in the migration graph: (0007_order_status, 0007_order_note in shop).
+      To fix them run 'python manage.py makemigrations --merge'
+    cause: Two developers created migrations at the same time on different branches.
+    fixes:
+      - title: Merge the migrations
+        steps:
+          - Run python manage.py makemigrations --merge and review the merge file
+        limits: None.
+    tags: [django, migrations, merge, git]
+
+  - slug: django-template-does-not-exist
+    title: Django TemplateDoesNotExist
+    summary: Django could not find a template in the configured folders.
+    match:
+      - 'django\.template\.exceptions\.TemplateDoesNotExist'
+      - 'TemplateDoesNotExist at /'
+    example: |
+      django.template.exceptions.TemplateDoesNotExist: shop/product_list.html
+    cause: The template folder is not in TEMPLATES DIRS, APP_DIRS is off, the app is not installed, or the path inside templates is different.
+    fixes:
+      - title: Check where Django looks
+        steps:
+          - Read the "Template-loader postmortem" in the debug page for the folders searched
+          - Put app templates in app/templates/app/ and keep APP_DIRS true
+        limits: None.
+    tags: [django, templates, path]
+
+  - slug: flask-working-outside-context
+    title: Flask working outside of application context
+    summary: Code used current_app, g, or the database outside an app or request context.
+    match:
+      - 'RuntimeError: Working outside of (application|request) context'
+    example: |
+      RuntimeError: Working outside of application context.
+      This typically means that you attempted to use functionality that needed the current application.
+    cause: Scripts, background threads, tests and module-level code run without a context.
+    fixes:
+      - title: Push a context
+        steps:
+          - Wrap the code in with app.app_context()
+          - For request data in tests, use app.test_request_context() or the test client
+        limits: None.
+    tags: [flask, context, sqlalchemy, app_context]
+
+  - slug: flask-template-not-found
+    title: Flask jinja2 TemplateNotFound
+    summary: Flask could not find the template file.
+    match:
+      - 'jinja2\.exceptions\.TemplateNotFound'
+    example: |
+      jinja2.exceptions.TemplateNotFound: index.html
+    cause: Templates must be in a templates folder next to the app module (or the blueprint's template_folder).
+    fixes:
+      - title: Put templates where Flask looks
+        steps:
+          - Create templates/ beside the file that creates Flask(__name__) and move the file there
+          - For blueprints, set template_folder
+        limits: None.
+    tags: [flask, jinja2, templates]
+
+  - slug: flask-app-not-found
+    title: Flask Could not locate a Flask application
+    summary: flask run did not find the app to start.
+    match:
+      - 'Could not locate a Flask application'
+      - 'Failed to find Flask application or factory in module'
+    example: |
+      Error: Could not locate a Flask application. Use the 'flask --app' option, 'FLASK_APP' environment variable, or a 'wsgi.py' or 'app.py' file in the current directory.
+    cause: The app file has another name, or is in another folder.
+    fixes:
+      - title: Point at the app
+        steps:
+          - Run flask --app myproject run (or flask --app "myproject:create_app()" for factories)
+        limits: None.
+    tags: [flask, flask_app, run]
+
+  - slug: fastapi-422-unprocessable
+    title: FastAPI 422 Unprocessable Entity, field required
+    summary: The request did not match the parameters or body model the endpoint expects.
+    match:
+      - '"detail":\s*\[\s*\{\s*"type":\s*"(missing|json_invalid|int_parsing|string_type)"'
+      - '"detail":\s*\[\s*\{\s*"loc":\s*\['
+      - '"(GET|POST|PUT|PATCH|DELETE) [^"]+ HTTP/[\d.]+" 422 Unprocessable (Entity|Content)'
+      - 'FastAPI[^\n]{0,80}\b422\b|\b422\b[^\n]{0,80}FastAPI'
+    example: |
+      INFO:     127.0.0.1:51234 - "POST /users HTTP/1.1" 422 Unprocessable Entity
+      {"detail":[{"type":"missing","loc":["body","email"],"msg":"Field required","input":null}]}
+    cause: The client sends form data instead of JSON (or the opposite), a field name differs, a body is expected but query parameters are sent, or a type does not parse.
+    fixes:
+      - title: Read loc in the error
+        steps:
+          - loc tells where FastAPI looked (body, query, path) and which field
+          - Send JSON with Content-Type application/json for Pydantic body models; use Form() for form posts
+          - Check whether a plain function parameter should be in the body (use a model or Body())
+        limits: None.
+    tags: [fastapi, pydantic, validation, 422]
+
+  - slug: fastapi-form-needs-multipart
+    title: Form data requires python-multipart
+    summary: FastAPI needs the python-multipart package to read forms and file uploads.
+    match:
+      - 'Form data requires "python-multipart" to be installed'
+    example: |
+      RuntimeError: Form data requires "python-multipart" to be installed.
+      You can install "python-multipart" with:
+      pip install python-multipart
+    cause: Form() or UploadFile is used without the optional dependency.
+    fixes:
+      - title: Install it
+        steps:
+          - pip install python-multipart (or install fastapi[standard])
+        limits: None.
+    tags: [fastapi, forms, upload, multipart]
+
+  - slug: uvicorn-could-not-import-app
+    title: uvicorn Error loading ASGI app
+    summary: uvicorn could not import the module or find the app attribute.
+    match:
+      - 'Error loading ASGI app\. (Could not import module|Attribute "[^"]+" not found in module)'
+    example: |
+      ERROR:    Error loading ASGI app. Could not import module "main".
+    cause: uvicorn runs from a different folder, the module path is wrong, or the variable is not called app.
+    fixes:
+      - title: Give the import path from the working folder
+        steps:
+          - Use dotted paths, for example uvicorn app.main:app from the project root
+          - Make sure app is the FastAPI() variable name
+        limits: None.
+    tags: [uvicorn, fastapi, asgi, import]
+
+  - slug: pydantic-v2-migration
+    title: Pydantic V1 API used with Pydantic V2
+    summary: Code or a library written for Pydantic 1 runs with Pydantic 2.
+    match:
+      - 'PydanticUserError: .+ (is not supported|has been removed|is no longer supported)'
+      - 'pydantic\.errors\.PydanticImportError: `BaseSettings` has been moved'
+      - 'The `dict` method is deprecated; use `model_dump` instead'
+    example: |
+      pydantic.errors.PydanticImportError: `BaseSettings` has been moved to the `pydantic-settings` package. See https://docs.pydantic.dev/2.9/migration/#basesettings-has-moved-to-pydantic-settings for more details.
+    cause: Pydantic 2 renamed many APIs (.dict() to model_dump(), validator to field_validator, Config to model_config) and moved BaseSettings out.
+    fixes:
+      - title: Update to the V2 API
+        steps:
+          - pip install pydantic-settings and import BaseSettings from pydantic_settings
+          - Run bump-pydantic to rewrite common patterns
+        limits: None.
+      - title: Pin Pydantic 1 for an old dependency
+        steps:
+          - If a library needs V1, pin pydantic<2 or import from pydantic.v1 in your code
+        limits: V1 is no longer developed.
+    tags: [pydantic, v2, migration, basesettings]
+
+  - slug: pydantic-validation-error
+    title: Pydantic ValidationError
+    summary: Data did not match a Pydantic model's fields or types.
+    fallback: true
+    match:
+      - 'pydantic_core\._pydantic_core\.ValidationError: \d+ validation errors? for'
+      - '\d+ validation errors? for \w+'
+    example: |
+      pydantic_core._pydantic_core.ValidationError: 1 validation error for Settings
+      database_url
+        Field required [type=missing, input_value={}, input_type=dict]
+    cause: A required field is missing (often an environment variable for settings), has the wrong type, or uses another name or alias.
+    fixes:
+      - title: Read the field and type
+        steps:
+          - The line under the error names the field; [type=...] says what is wrong
+          - For settings, check the env var name (case, prefix) and that the .env file is loaded
+          - Make fields optional with a default if they may be absent
+        limits: None.
+    tags: [pydantic, validation, settings, env]
+
+  - slug: sqlalchemy-detached-instance
+    title: SQLAlchemy DetachedInstanceError
+    summary: An object was used after its session closed, so lazy loading failed.
+    match:
+      - 'DetachedInstanceError: (Parent )?[Ii]nstance <[^>]+> is not bound to a Session'
+    example: |
+      sqlalchemy.orm.exc.DetachedInstanceError: Parent instance <User at 0x7f8b> is not bound to a Session; lazy load operation of attribute 'orders' cannot proceed
+    cause: The session closed (end of request, with block, or commit with expire_on_commit) and a relationship was accessed later.
+    fixes:
+      - title: Load what you need before closing
+        steps:
+          - Eager-load relationships with selectinload or joinedload
+          - Or keep the session open while using the object, or set expire_on_commit=False
+        limits: None.
+    tags: [sqlalchemy, session, lazy-load, orm]
+
+  - slug: sqlalchemy-missing-greenlet
+    title: SQLAlchemy greenlet_spawn has not been called (async)
+    summary: A lazy load or sync call happened inside async SQLAlchemy, which needs explicit awaits.
+    match:
+      - 'greenlet_spawn has not been called; can''t call await_only\(\) here'
+      - 'MissingGreenlet'
+    example: |
+      sqlalchemy.exc.MissingGreenlet: greenlet_spawn has not been called; can't call await_only() here. Was IO attempted in an unexpected place?
+    cause: With AsyncSession, accessing a not-loaded relationship triggers IO that cannot run implicitly.
+    fixes:
+      - title: Load eagerly or await explicitly
+        steps:
+          - Use selectinload in the query for relationships you read
+          - Or use AsyncAttrs and await obj.awaitable_attrs.orders
+          - Set expire_on_commit=False on the async session factory
+        limits: None.
+    tags: [sqlalchemy, asyncio, greenlet, lazy-load]
+
+  - slug: sqlalchemy-2-text-required
+    title: SQLAlchemy Textual SQL expression should be declared as text()
+    summary: SQLAlchemy 2 no longer runs plain strings as SQL.
+    match:
+      - 'Textual SQL expression ''[^'']+'' should be explicitly declared as text'
+      - 'Not an executable object: ''[^'']+'''
+    example: |
+      sqlalchemy.exc.ObjectNotExecutableError: Not an executable object: 'SELECT 1'
+    cause: SQLAlchemy 2 requires raw SQL to be wrapped in text().
+    fixes:
+      - title: Wrap SQL in text()
+        steps:
+          - from sqlalchemy import text, then conn.execute(text("SELECT 1"))
+          - 'Use bound parameters, text("SELECT * FROM users WHERE id = :id") with {"id": 1}'
+        limits: None.
+    tags: [sqlalchemy, sqlalchemy2, text, raw-sql]
+
+  - slug: alembic-target-not-up-to-date
+    title: Alembic Target database is not up to date
+    summary: Alembic refused to autogenerate because the database is behind the migration head.
+    match:
+      - 'Target database is not up to date'
+    example: |
+      ERROR [alembic.util.messaging] Target database is not up to date.
+        FAILED: Target database is not up to date.
+    cause: Existing migrations have not been applied to this database.
+    fixes:
+      - title: Upgrade first
+        steps:
+          - Run alembic upgrade head, then alembic revision --autogenerate
+        limits: None.
+    tags: [alembic, migrations, sqlalchemy]
+
+  - slug: alembic-cant-locate-revision
+    title: Alembic Can't locate revision identified by
+    summary: The database records a migration revision that the code does not have.
+    match:
+      - 'Can''t locate revision identified by ''[0-9a-f]+'''
+    example: |
+      ERROR [alembic.util.messaging] Can't locate revision identified by '3f2a1c9d8b7e'
+    cause: A migration file was deleted or exists only on another branch, but the database alembic_version still points to it.
+    fixes:
+      - title: Restore the file or re-stamp
+        steps:
+          - Get the missing migration from git history or the other branch
+          - If you are sure the schema matches, use alembic stamp <revision> to set the current revision
+        limits: Stamping wrongly hides schema differences.
+    tags: [alembic, migrations, revision]
+
+  - slug: alembic-multiple-heads
+    title: Alembic Multiple head revisions are present
+    summary: Two migrations share the same parent, so there are two heads.
+    match:
+      - 'Multiple head revisions are present for given argument ''head'''
+    example: |
+      FAILED: Multiple head revisions are present for given argument 'head'; please specify a specific target revision, '<branchname>@head' to narrow to a specific head, or 'heads' for all heads
+    cause: Migrations were created on two branches.
+    fixes:
+      - title: Merge the heads
+        steps:
+          - alembic merge heads -m "merge"
+          - Then alembic upgrade head
+        limits: None.
+    tags: [alembic, migrations, heads, merge]
+
+  - slug: pytest-fixture-not-found
+    title: pytest fixture not found
+    summary: A test asks for a fixture that pytest cannot find.
+    match:
+      - 'fixture (''[^'']+'' )?not found'
+    example: |
+      E       fixture 'client' not found
+      >       available fixtures: cache, capfd, capsys, monkeypatch, tmp_path
+    cause: The fixture is in a conftest.py that is not on the test's path, in a plugin that is not installed (for example pytest-asyncio, pytest-django), or misspelled.
+    fixes:
+      - title: Put the fixture where pytest finds it
+        steps:
+          - Define shared fixtures in conftest.py in the test folder or a parent
+          - Install the plugin that provides it
+        limits: None.
+    tags: [pytest, fixture, conftest]
+
+  - slug: pytest-import-error-collecting
+    title: pytest ImportError while importing test module
+    summary: pytest could not import a test file, usually because the package is not on the path.
+    match:
+      - 'ImportError while importing test module'
+      - 'ERROR collecting [\w/.-]+\.py'
+    example: |
+      ==================================== ERRORS ====================================
+      ________________ ERROR collecting tests/test_api.py ________________
+      ImportError while importing test module '/app/tests/test_api.py'.
+      E   ModuleNotFoundError: No module named 'app'
+    cause: The project is not installed and pytest's rootdir setup does not add the source folder to sys.path.
+    fixes:
+      - title: Make the package importable
+        steps:
+          - Install the project in editable mode, pip install -e .
+          - Or set pythonpath = ["src"] (or ".") under [tool.pytest.ini_options]
+        limits: None.
+    tags: [pytest, import, pythonpath, src-layout]
+
+  - slug: pytest-async-not-supported
+    title: async def functions are not natively supported (pytest)
+    summary: pytest found async tests but no async plugin is set up.
+    match:
+      - 'async def functions are not natively supported'
+    example: |
+      PytestUnhandledCoroutineWarning: async def functions are not natively supported and have been skipped.
+      You need to install a suitable plugin for your async framework, for example:
+        - anyio
+        - pytest-asyncio
+    cause: pytest itself does not run coroutines.
+    fixes:
+      - title: Install and configure an async plugin
+        steps:
+          - pip install pytest-asyncio and set asyncio_mode = "auto" in config, or mark tests with @pytest.mark.asyncio
+          - Or use anyio's pytest plugin with @pytest.mark.anyio
+        limits: None.
+    tags: [pytest, asyncio, pytest-asyncio]
+
+  - slug: pandas-setting-with-copy
+    title: pandas SettingWithCopyWarning
+    summary: A value was set on something that may be a copy of a DataFrame slice, so the change may be lost.
+    match:
+      - 'SettingWithCopyWarning'
+    example: |
+      SettingWithCopyWarning:
+      A value is trying to be set on a copy of a slice from a DataFrame.
+      Try using .loc[row_indexer,col_indexer] = value instead
+    cause: Chained indexing like df[df.a > 0]["b"] = 1, or modifying a filtered frame without .copy().
+    fixes:
+      - title: Set with .loc or copy explicitly
+        steps:
+          - Use df.loc[df.a > 0, "b"] = 1
+          - When you want a separate frame, write sub = df[mask].copy()
+        limits: None.
+    tags: [pandas, dataframe, copy, loc]
+
+  - slug: pandas-keyerror-column
+    title: pandas KeyError for a column
+    summary: A DataFrame column was requested that does not exist.
+    match:
+      - 'raise KeyError\(key\) from err'
+      - 'KeyError: "None of \[Index\(\['
+    example: |2
+        File "/app/.venv/lib/python3.12/site-packages/pandas/core/indexes/base.py", line 3812, in get_loc
+          raise KeyError(key) from err
+      KeyError: 'Price'
+    cause: Column names differ by case or have spaces (often from CSV headers), or the column was renamed.
+    fixes:
+      - title: Check the real column names
+        steps:
+          - Print df.columns.tolist()
+          - Normalise headers, for example df.columns = df.columns.str.strip().str.lower()
+        limits: None.
+    tags: [pandas, keyerror, columns, csv]
+
+  - slug: pandas-ambiguous-truth-value
+    title: The truth value of a Series or array is ambiguous
+    summary: A whole Series or array was used where Python needs a single True or False.
+    match:
+      - 'The truth value of an? (Series|DataFrame|array with more than one element) is ambiguous'
+    example: |
+      ValueError: The truth value of a Series is ambiguous. Use a.empty, a.bool(), a.item(), a.any() or a.all().
+    cause: Using and/or/not or if with Series, for example df[(df.a > 1) and (df.b < 2)].
+    fixes:
+      - title: Use element-wise operators
+        steps:
+          - Use & | ~ with parentheses around each condition
+          - Use .any() or .all() when you need one boolean
+        limits: None.
+    tags: [pandas, numpy, boolean, series]
+
+  - slug: numpy2-abi-mismatch
+    title: Module compiled with NumPy 1.x cannot run in NumPy 2
+    summary: A compiled package was built against NumPy 1 but NumPy 2 is installed.
+    match:
+      - 'A module that was compiled using NumPy 1\.x cannot be run in\s+NumPy 2'
+      - 'numpy\.dtype size changed, may indicate binary incompatibility'
+    example: |
+      A module that was compiled using NumPy 1.x cannot be run in
+      NumPy 2.0.0 as it may crash. To support both 1.x and 2.x
+      versions of NumPy, modules must be compiled with NumPy 2.0.
+    cause: An older release of pandas, scipy, opencv, torch or similar ships binaries for NumPy 1.
+    fixes:
+      - title: Upgrade the package or pin NumPy 1
+        steps:
+          - Upgrade the package named in the traceback to a release built for NumPy 2
+          - If none exists, pin numpy<2
+        limits: None.
+    tags: [numpy, numpy2, binary, pandas]
+
+  - slug: numpy-api-version-too-old
+    title: Module compiled against a newer NumPy C API
+    summary: A compiled package needs a newer NumPy than the one installed.
+    match:
+      - 'module compiled against (?:ABI|API) version 0x[0-9a-f]+ but this version of numpy is 0x[0-9a-f]+'
+      - 'numpy\.core\.multiarray failed to import'
+    example: |
+      RuntimeError: module compiled against API version 0xf but this version of numpy is 0xe
+      ImportError: numpy.core.multiarray failed to import
+    cause: The package's binary wheel was built against a newer NumPy C API than the NumPy in this environment, often after scipy, pandas, opencv or torch was upgraded without NumPy.
+    avoid:
+      - tried: Reinstalling the package that raised the error
+        why: pip installs the same wheel, which still needs the newer NumPy
+    fixes:
+      - title: Install a NumPy the packages support
+        steps:
+          - Run pip check to see which NumPy versions the installed packages accept
+          - Install a NumPy in that range, for example pip install -U "numpy<2" when a package does not support NumPy 2 yet
+          - Restart the Python process or notebook kernel
+        limits: A package that needs an older NumPy than the others may have to be upgraded as well.
+      - title: Recreate the environment
+        steps:
+          - Create a new virtual environment
+          - Install all the packages in one pip install so the resolver picks versions that work together
+        limits: None.
+    tags: [numpy, binary, abi, scipy]
+
+  - slug: numpy-shape-mismatch
+    title: operands could not be broadcast together
+    summary: Arrays with incompatible shapes were combined.
+    match:
+      - 'operands could not be broadcast together with shapes'
+      - 'shapes \([\d, ]+\) and \([\d, ]+\) not aligned'
+    example: |
+      ValueError: operands could not be broadcast together with shapes (3,4) (3,)
+    cause: Shapes do not line up from the right, for example a row vector where a column is expected.
+    fixes:
+      - title: Reshape explicitly
+        steps:
+          - Print .shape of each array
+          - Add an axis with x[:, None] or reshape, or transpose
+          - For matrix products use @ with matching inner sizes
+        limits: None.
+    tags: [numpy, shape, broadcast]
+
+  - slug: matplotlib-no-display
+    title: Matplotlib cannot show a window (non-GUI backend)
+    summary: plt.show() ran where no display exists, such as a server, container or SSH session.
+    match:
+      - 'FigureCanvasAgg is non-interactive, and thus cannot be shown'
+      - 'Matplotlib is currently using agg, which is a non-GUI backend'
+    example: |
+      UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+        plt.show()
+    cause: Without a display, matplotlib falls back to the Agg backend, which only draws to files.
+    fixes:
+      - title: Save the figure
+        steps:
+          - Use plt.savefig("chart.png") instead of plt.show()
+        limits: None.
+    tags: [matplotlib, backend, headless, plot]
+
+  - slug: jupyter-kernel-wrong-env
+    title: Jupyter uses a different Python than the one with the package
+    summary: Packages installed in a venv are missing in the notebook because the kernel uses another interpreter.
+    match:
+      - 'Kernel died|The kernel appears to have died'
+    example: |
+      The kernel appears to have died. It will restart automatically.
+    cause: The kernel crashed (often out of memory or a native library crash), or the kernel points to another environment than the one you installed into.
+    fixes:
+      - title: Check the kernel's interpreter and memory
+        steps:
+          - In a cell, run import sys; print(sys.executable) and install with %pip install <pkg> so it goes to the kernel's Python
+          - Register the venv as a kernel, python -m ipykernel install --user --name myenv
+          - If it crashed from memory, load less data at once
+        limits: None.
+    tags: [jupyter, kernel, venv, ipykernel]
+
+  - slug: celery-broker-connection
+    title: Celery cannot connect to the broker
+    summary: Celery could not reach Redis or RabbitMQ.
+    match:
+      - 'consumer: Cannot connect to (redis|amqp)://\S+'
+    example: |
+      [2026-03-02 10:14:22,511: ERROR/MainProcess] consumer: Cannot connect to redis://localhost:6379/0: Error 111 connecting to localhost:6379. Connection refused..
+      Trying again in 2.00 seconds... (1/100)
+    cause: The broker is not running, or in Docker the URL uses localhost instead of the service name.
+    fixes:
+      - title: Start the broker and fix the URL
+        steps:
+          - Start Redis or RabbitMQ
+          - In Compose, use the service name, for example redis://redis:6379/0
+        limits: None.
+    tags: [celery, redis, rabbitmq, broker]
+
+  - slug: gunicorn-worker-timeout
+    title: Gunicorn WORKER TIMEOUT
+    summary: A Gunicorn worker took longer than the timeout on a request and was killed.
+    match:
+      - '\[CRITICAL\] WORKER TIMEOUT \(pid:\d+\)'
+    example: |
+      [2026-04-11 08:22:01 +0000] [1] [CRITICAL] WORKER TIMEOUT (pid:14)
+      [2026-04-11 08:22:02 +0000] [1] [ERROR] Worker (pid:14) was sent SIGKILL! Perhaps out of memory?
+    cause: A slow request (external API, big query, model load at first request), or the worker ran out of memory.
+    fixes:
+      - title: Find the slow work
+        steps:
+          - Move long jobs to a background queue
+          - Load heavy resources at startup instead of in the first request
+          - Raise --timeout only for endpoints that are slow on purpose
+        limits: None.
+    tags: [gunicorn, timeout, worker, deploy]
+
+  - slug: streamlit-duplicate-widget-id
+    title: Streamlit DuplicateWidgetID
+    summary: Two Streamlit widgets have the same label and settings, so they get the same ID.
+    match:
+      - 'DuplicateWidgetID: There are multiple (identical )?`?st\.\w+`? widgets'
+      - 'There are multiple `\w+` elements with the same auto-generated ID'
+    example: |
+      streamlit.errors.StreamlitDuplicateElementId: There are multiple `button` elements with the same auto-generated ID.
+    cause: Widgets created in a loop or in two places have identical parameters.
+    fixes:
+      - title: Give each widget a key
+        steps:
+          - Pass a unique key, for example st.button("Delete", key=f"del-{item.id}")
+        limits: None.
+    tags: [streamlit, widget, key]
+
+  - slug: torch-cuda-oom
+    title: CUDA out of memory
+    summary: The GPU ran out of memory while allocating tensors.
+    match:
+      - 'CUDA out of memory\. Tried to allocate'
+      - 'torch\.OutOfMemoryError: CUDA out of memory'
+    example: |
+      torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 2.00 GiB. GPU 0 has a total capacity of 23.65 GiB of which 1.12 GiB is free.
+    cause: The batch, model or sequence length is too large for the GPU, or memory is held by old tensors, another process, or gradients kept during inference.
+    fixes:
+      - title: Use less memory
+        steps:
+          - Lower the batch size or sequence length
+          - Use torch.no_grad() or inference_mode for inference
+          - Use mixed precision (bf16 or fp16) or gradient accumulation
+          - Check other processes with nvidia-smi
+        limits: None.
+    tags: [pytorch, cuda, gpu, memory]
+
+  - slug: torch-cuda-not-available
+    title: Torch not compiled with CUDA enabled
+    summary: PyTorch was asked to use CUDA, but the installed build is CPU-only or no GPU driver is present.
+    match:
+      - 'Torch not compiled with CUDA enabled'
+      - 'Found no NVIDIA driver on your system'
+    example: |
+      AssertionError: Torch not compiled with CUDA enabled
+    cause: pip installed the CPU wheel (the default on macOS and on some index setups), or the machine has no NVIDIA driver.
+    fixes:
+      - title: Install the CUDA build or use the right device
+        steps:
+          - Install PyTorch with the CUDA index URL from the selector on pytorch.org
+          - Pick the device dynamically, cuda if torch.cuda.is_available(), mps on Apple silicon, else cpu
+        limits: None.
+    tags: [pytorch, cuda, gpu, install]
+
+  - slug: torch-device-mismatch
+    title: Expected all tensors to be on the same device
+    summary: A model and its inputs are on different devices (CPU and GPU).
+    match:
+      - 'Expected all tensors to be on the same device'
+    example: |
+      RuntimeError: Expected all tensors to be on the same device, but found at least two devices, cuda:0 and cpu!
+    cause: The model was moved with .to("cuda") but the input batch was not, or a new tensor was created on the CPU.
+    fixes:
+      - title: Move everything to one device
+        steps:
+          - Move inputs with batch = batch.to(device) and the model with model.to(device)
+          - Create new tensors with device=x.device
+        limits: None.
+    tags: [pytorch, cuda, device, tensor]
+
+  - slug: hf-gated-repo
+    title: Hugging Face gated repo or 401 when downloading a model
+    summary: The model requires accepting terms or a token, and the download was not authenticated.
+    match:
+      - 'GatedRepoError'
+      - 'Cannot access gated repo for url'
+    example: |
+      huggingface_hub.errors.GatedRepoError: 401 Client Error.
+      Cannot access gated repo for url https://huggingface.co/meta-llama/Llama-3.1-8B/resolve/main/config.json.
+      Access to model meta-llama/Llama-3.1-8B is restricted. You must have access to it and be authenticated to access it. Please log in.
+    cause: Gated models need you to accept the license on the website and to send a token.
+    fixes:
+      - title: Accept and authenticate
+        steps:
+          - Accept the terms on the model page while logged in
+          - Run huggingface-cli login or set the HF_TOKEN environment variable
+        limits: Approval can take time for some models.
+    tags: [huggingface, token, gated, model]
+
+  - slug: llm-api-rate-limit-429
+    title: LLM API rate limit (429)
+    summary: An AI provider API rejected requests for going over the rate or token limit.
+    match:
+      - '(RateLimitError|rate_limit_error).{0,80}429'
+      - 'Error code: 429 - \{'
+    example: |
+      anthropic.RateLimitError: Error code: 429 - {'type': 'error', 'error': {'type': 'rate_limit_error', 'message': 'Number of request tokens has exceeded your per-minute rate limit'}}
+    cause: Too many requests or tokens per minute for the account's tier, often from parallel calls without backoff.
+    fixes:
+      - title: Back off and pace requests
+        steps:
+          - Retry with exponential backoff and honour the retry-after header (the official SDKs retry some errors automatically)
+          - Limit concurrency and batch work
+          - Check the account's limits in the provider console
+        limits: None.
+    tags: [llm, api, rate-limit, 429, anthropic, openai]
+
+  - slug: llm-api-auth-401
+    title: LLM API authentication error (401, invalid API key)
+    summary: An AI provider API rejected the API key.
+    match:
+      - '(AuthenticationError|authentication_error).{0,80}401'
+      - 'Incorrect API key provided'
+      - 'invalid x-api-key'
+    example: |
+      anthropic.AuthenticationError: Error code: 401 - {'type': 'error', 'error': {'type': 'authentication_error', 'message': 'invalid x-api-key'}}
+    cause: The key is missing from the environment the code runs in, copied with spaces, revoked, or for another provider or workspace.
+    fixes:
+      - title: Check the key the process sees
+        steps:
+          - Confirm the variable (for example ANTHROPIC_API_KEY or OPENAI_API_KEY) is set in this shell, container or CI secret
+          - Load .env files explicitly if the framework does not
+          - Create a new key if it was revoked
+        limits: Never commit keys.
+    tags: [llm, api, auth, api-key, 401]
+
+  - slug: llm-context-length-exceeded
+    title: LLM prompt too long or context length exceeded
+    summary: The request has more tokens than the model's context window.
+    match:
+      - 'prompt is too long: \d+ tokens > \d+ maximum'
+      - 'context_length_exceeded'
+      - 'maximum context length is \d+ tokens'
+    example: |
+      anthropic.BadRequestError: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'prompt is too long: 215443 tokens > 200000 maximum'}}
+    cause: Too much text was put into one request (whole files, long chat history, large tool results).
+    fixes:
+      - title: Send less per request
+        steps:
+          - Trim or summarise older conversation turns
+          - Retrieve only relevant chunks instead of whole documents
+          - Count tokens before sending with the provider's token counting API
+        limits: None.
+    tags: [llm, tokens, context, prompt]
