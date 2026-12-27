@@ -2,7 +2,7 @@
   "mcpServers": {
     "tree": {
       "command": "node",
-      "args": ["./bin/tree-of-knowledge", "mcp", "serve"],
+      "args": ["./cli/tree-of-knowledge.cjs", "mcp", "serve"],
       "cwd": "."
     }
   }

@@ -200,7 +200,7 @@ describe("Code checked as it is written", () => {
 
 	it("runs from the installed plugin", () => {
 		npmDeps({ express: "5.1.0" });
-		const r = spawnSync("node", [join(plugin, "bin/tree-of-knowledge"), "hook", "edit"], {
+		const r = spawnSync("node", [join(plugin, "cli/tree-of-knowledge.cjs"), "hook", "edit"], {
 			input: JSON.stringify({
 				session_id: "bin",
 				cwd,

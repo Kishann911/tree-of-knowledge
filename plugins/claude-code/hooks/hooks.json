@@ -6,7 +6,7 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/bin/tree-of-knowledge", "hook", "prompt"],
+            "args": ["${CLAUDE_PLUGIN_ROOT}/cli/tree-of-knowledge.cjs", "hook", "prompt"],
             "timeout": 10
           }
         ]
@@ -19,7 +19,7 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/bin/tree-of-knowledge", "hook", "failure"],
+            "args": ["${CLAUDE_PLUGIN_ROOT}/cli/tree-of-knowledge.cjs", "hook", "failure"],
             "timeout": 10
           }
         ]
@@ -32,7 +32,7 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/bin/tree-of-knowledge", "hook", "failure"],
+            "args": ["${CLAUDE_PLUGIN_ROOT}/cli/tree-of-knowledge.cjs", "hook", "failure"],
             "timeout": 10
           }
         ]
@@ -43,7 +43,7 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/bin/tree-of-knowledge", "hook", "edit"],
+            "args": ["${CLAUDE_PLUGIN_ROOT}/cli/tree-of-knowledge.cjs", "hook", "edit"],
             "timeout": 10
           }
         ]
@@ -55,7 +55,7 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/bin/tree-of-knowledge", "hook", "stop"],
+            "args": ["${CLAUDE_PLUGIN_ROOT}/cli/tree-of-knowledge.cjs", "hook", "stop"],
             "timeout": 10
           }
         ]
@@ -67,7 +67,7 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/bin/tree-of-knowledge", "hook", "end"],
+            "args": ["${CLAUDE_PLUGIN_ROOT}/cli/tree-of-knowledge.cjs", "hook", "end"],
             "timeout": 10
           }
         ]

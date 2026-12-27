@@ -29,7 +29,7 @@ import { proofs } from "../evals/proofs/proofs.mjs";
 import { uuidFromSlug } from "./card-id.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const BIN = join(root, "plugins/claude-code/bin/tree-of-knowledge");
+const BIN = join(root, "plugins/claude-code/cli/tree-of-knowledge.cjs");
 const RESULTS = join(root, "evals/proofs/results.json");
 const args = process.argv.slice(2);
 const check = args.includes("--check");

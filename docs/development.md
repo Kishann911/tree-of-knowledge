@@ -8,11 +8,11 @@ You need Node.js 20 or later and [pnpm](https://pnpm.io).
 
 ```bash
 pnpm install
-pnpm build:plugins   # builds everything and writes plugins/*/{bin,packs,skills}
+pnpm build:plugins   # builds everything and writes plugins/*/{README.md,cli,packs,skills}
 pnpm test
 ```
 
-`plugins/*/{bin,packs,skills}` are generated but must be committed, because plugins are installed straight from git. CI fails when they are out of date. The build also writes `bin/package.json` with `"type": "commonjs"`, so `bin/tree-of-knowledge` still runs when a folder above the install has a `package.json` that says `"type": "module"`.
+`plugins/*/{README.md,cli,packs,skills}` are generated but must be committed, because plugins are installed straight from git. CI fails when they are out of date. Don't name a folder in a plugin `bin`: claude.ai and Cowork [refuse a plugin that has one](https://claude.com/docs/plugins/platform-support).
 
 ## Try your changes in an agent
 
@@ -27,7 +27,7 @@ You can also run a hook without an agent. Each one reads the tool's payload on s
 
 ```bash
 echo '{"session_id":"s","cwd":".","prompt":"Error: listen EADDRINUSE: address already in use :::3000"}' \
-  | node plugins/claude-code/bin/tree-of-knowledge hook prompt claude-code
+  | node plugins/claude-code/cli/tree-of-knowledge.cjs hook prompt claude-code
 ```
 
 Set `TREE_OF_KNOWLEDGE_HOME` to an empty folder to keep such a run away from your own cards and stats.

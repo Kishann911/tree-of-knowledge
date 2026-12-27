@@ -20,7 +20,7 @@ beforeEach(() => {
 });
 
 function tree(args: string[], input = "", plugin = "claude-code") {
-	const r = spawnSync("node", [join(pluginDir(plugin), "bin/tree-of-knowledge"), ...args], {
+	const r = spawnSync("node", [join(pluginDir(plugin), "cli/tree-of-knowledge.cjs"), ...args], {
 		input,
 		cwd,
 		env: { ...process.env, TREE_OF_KNOWLEDGE_HOME: home },
@@ -367,10 +367,9 @@ describe("Installed plugin", () => {
 		const parent = mkdtempSync(join(tmpdir(), "tree-esm-"));
 		writeFileSync(join(parent, "package.json"), JSON.stringify({ type: "module" }));
 		for (const plugin of ["claude-code", "antigravity", "codex", "gemini"]) {
-			cpSync(join(pluginDir(plugin), "bin"), join(parent, plugin, "bin"), { recursive: true });
-			const run = spawnSync("node", [join(parent, plugin, "bin/tree-of-knowledge"), "--version"], {
-				encoding: "utf-8",
-			});
+			const cli = join(parent, plugin, "cli/tree-of-knowledge.cjs");
+			cpSync(join(pluginDir(plugin), "cli/tree-of-knowledge.cjs"), cli);
+			const run = spawnSync("node", [cli, "--version"], { encoding: "utf-8" });
 			expect([plugin, run.status]).toEqual([plugin, 0]);
 		}
 	});

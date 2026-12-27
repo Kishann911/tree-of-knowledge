@@ -3,7 +3,7 @@
     "PreInvocation": [
       {
         "type": "command",
-        "command": "node ./bin/tree-of-knowledge hook prompt antigravity",
+        "command": "node ./cli/tree-of-knowledge.cjs hook prompt antigravity",
         "timeout": 10
       }
     ],
@@ -13,7 +13,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node ./bin/tree-of-knowledge hook failure antigravity",
+            "command": "node ./cli/tree-of-knowledge.cjs hook failure antigravity",
             "timeout": 10
           }
         ]
@@ -23,7 +23,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node ./bin/tree-of-knowledge hook edit antigravity",
+            "command": "node ./cli/tree-of-knowledge.cjs hook edit antigravity",
             "timeout": 10
           }
         ]
@@ -32,7 +32,7 @@
     "Stop": [
       {
         "type": "command",
-        "command": "node ./bin/tree-of-knowledge hook stop antigravity",
+        "command": "node ./cli/tree-of-knowledge.cjs hook stop antigravity",
         "timeout": 10
       }
     ]

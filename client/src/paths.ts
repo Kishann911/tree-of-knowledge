@@ -10,7 +10,7 @@ export function userPacksDir(): string {
 	return join(treeHome(), "packs");
 }
 
-/** Packs ship next to the binary: <plugin>/bin/tree-of-knowledge and <plugin>/packs. */
+/** Packs ship next to the CLI: <plugin>/cli/tree-of-knowledge.cjs and <plugin>/packs. */
 export function bundledPacksDir(): string {
 	return (
 		process.env.TREE_OF_KNOWLEDGE_PACKS ??

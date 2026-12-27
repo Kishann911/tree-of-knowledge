@@ -2,7 +2,7 @@
   "mcpServers": {
     "tree": {
       "command": "node",
-      "args": ["${PLUGIN_ROOT}/bin/tree-of-knowledge", "mcp", "serve"]
+      "args": ["${PLUGIN_ROOT}/cli/tree-of-knowledge.cjs", "mcp", "serve"]
     }
   }
 }

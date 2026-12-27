@@ -6,7 +6,7 @@
           {
             "name": "tree-prompt",
             "type": "command",
-            "command": "node \"${extensionPath}/bin/tree-of-knowledge\" hook prompt gemini",
+            "command": "node \"${extensionPath}/cli/tree-of-knowledge.cjs\" hook prompt gemini",
             "timeout": 10000
           }
         ]
@@ -19,7 +19,7 @@
           {
             "name": "tree-failure",
             "type": "command",
-            "command": "node \"${extensionPath}/bin/tree-of-knowledge\" hook failure gemini",
+            "command": "node \"${extensionPath}/cli/tree-of-knowledge.cjs\" hook failure gemini",
             "timeout": 10000
           }
         ]
@@ -30,7 +30,7 @@
           {
             "name": "tree-edit",
             "type": "command",
-            "command": "node \"${extensionPath}/bin/tree-of-knowledge\" hook edit gemini",
+            "command": "node \"${extensionPath}/cli/tree-of-knowledge.cjs\" hook edit gemini",
             "timeout": 10000
           }
         ]
@@ -42,7 +42,7 @@
           {
             "name": "tree-stop",
             "type": "command",
-            "command": "node \"${extensionPath}/bin/tree-of-knowledge\" hook stop gemini",
+            "command": "node \"${extensionPath}/cli/tree-of-knowledge.cjs\" hook stop gemini",
             "timeout": 10000
           }
         ]
@@ -54,7 +54,7 @@
           {
             "name": "tree-end",
             "type": "command",
-            "command": "node \"${extensionPath}/bin/tree-of-knowledge\" hook end gemini",
+            "command": "node \"${extensionPath}/cli/tree-of-knowledge.cjs\" hook end gemini",
             "timeout": 10000
           }
         ]

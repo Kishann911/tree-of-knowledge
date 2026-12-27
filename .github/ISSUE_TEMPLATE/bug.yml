@@ -13,7 +13,7 @@ body:
     id: version
     attributes:
       label: Tree of Knowledge version
-      description: Output of `node <plugin folder>/bin/tree-of-knowledge --version`, or the version shown in your plugin list.
+      description: Output of `node <plugin folder>/cli/tree-of-knowledge.cjs --version`, or the version shown in your plugin list.
   - type: textarea
     id: what
     attributes:

@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 
 const BIN = fileURLToPath(
-	new URL("../../plugins/claude-code/bin/tree-of-knowledge", import.meta.url),
+	new URL("../../plugins/claude-code/cli/tree-of-knowledge.cjs", import.meta.url),
 );
 const NPM = "npm error code ERESOLVE\nnpm error ERESOLVE unable to resolve dependency tree";
 // A tool no card will ever cover, so these tests do not depend on the shipped cards.

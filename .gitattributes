@@ -4,6 +4,7 @@
 *.gif binary
 *.webp binary
 # Generated from the rest of the repository.
-plugins/*/bin/** linguist-generated
+plugins/*/README.md linguist-generated
+plugins/*/cli/** linguist-generated
 plugins/*/packs/** linguist-generated
 plugins/*/skills/** linguist-generated

@@ -12,7 +12,7 @@ import { uuidFromSlug } from "../../scripts/card-id.mjs";
 const here = fileURLToPath(new URL(".", import.meta.url));
 const seedsDir = fileURLToPath(new URL("../../seeds", import.meta.url));
 const BIN = fileURLToPath(
-	new URL("../../plugins/claude-code/bin/tree-of-knowledge", import.meta.url),
+	new URL("../../plugins/claude-code/cli/tree-of-knowledge.cjs", import.meta.url),
 );
 
 // Cards are named by seed file and slug, such as git/git-index-lock.

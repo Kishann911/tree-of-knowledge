@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Plugins are installed by copying their folder from git, so each one needs its own
-// committed copy of the bundled CLI, the card packs and the shared skills.
+// committed copy of the bundled CLI, the card packs, the shared skills and the README.
 
-import { chmodSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -20,14 +20,16 @@ const pluginManifests = {
 
 for (const plugin of Object.keys(pluginManifests)) {
 	const dir = join(root, "plugins", plugin);
-	for (const generated of ["bin", "packs", "skills"]) {
+	for (const generated of ["cli", "packs", "skills"]) {
 		rmSync(join(dir, generated), { recursive: true, force: true });
 		mkdirSync(join(dir, generated), { recursive: true });
 	}
 
+	// The folder is not called bin/, because claude.ai and Cowork refuse a plugin that has one.
+	// The .cjs ending keeps it running when a folder above the install says "type": "module".
 	await build({
 		entryPoints: [join(root, "client/dist/cli.js")],
-		outfile: join(dir, "bin/tree-of-knowledge"),
+		outfile: join(dir, "cli/tree-of-knowledge.cjs"),
 		bundle: true,
 		platform: "node",
 		target: "node20",
@@ -35,11 +37,6 @@ for (const plugin of Object.keys(pluginManifests)) {
 		legalComments: "none",
 		define: { __TREE_VERSION__: JSON.stringify(version) },
 	});
-	chmodSync(join(dir, "bin/tree-of-knowledge"), 0o755);
-	// bin/tree-of-knowledge is CommonJS without a file extension, so Node takes its format from the nearest
-	// package.json. Pin it here, or a "type": "module" file above the install folder (for example
-	// in the user's home) makes Node load it as an ES module and fail.
-	writeFileSync(join(dir, "bin/package.json"), `${JSON.stringify({ type: "commonjs" })}\n`);
 
 	for (const { namespace } of manifest.packs) {
 		cpSync(
@@ -48,6 +45,7 @@ for (const plugin of Object.keys(pluginManifests)) {
 		);
 	}
 	cpSync(join(root, "plugins/skills"), join(dir, "skills"), { recursive: true });
+	cpSync(join(root, "plugins/README.md"), join(dir, "README.md"));
 
 	const manifestPath = join(dir, pluginManifests[plugin]);
 	const pluginJson = readFileSync(manifestPath, "utf-8");

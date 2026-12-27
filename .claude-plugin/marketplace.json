@@ -8,7 +8,7 @@
     {
       "name": "tree",
       "source": "./plugins/claude-code",
-      "description": "Matches command errors to known fixes and gives the fix to your AI coding agent. Runs locally."
+      "description": "Known fixes for the errors your coding agent keeps hitting. When a command fails, the agent gets the cause, what not to try, and the fix. Runs locally."
     }
   ]
 }
