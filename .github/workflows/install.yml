@@ -1,0 +1,47 @@
+name: Install commands
+
+# Runs the install commands from the README on all three systems, with the newest version of each
+# agent, because these tools change often. It installs what is public: the main branch, and for
+# Gemini CLI the latest release.
+on:
+  schedule:
+    - cron: "40 5 * * 1"
+  push:
+    branches: [main]
+    paths: [README.md, scripts/check-install.mjs, .github/workflows/install.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Get Claude Code, Codex and Gemini CLI
+        run: npm install --global @anthropic-ai/claude-code @openai/codex @google/gemini-cli
+      - name: Get Antigravity
+        if: runner.os != 'Windows'
+        run: |
+          curl -fsSL https://antigravity.google/cli/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Get Antigravity (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          irm https://antigravity.google/cli/install.ps1 | iex
+          "$env:LOCALAPPDATA\agy\bin" >> $env:GITHUB_PATH
+      - name: Run the commands from the README
+        run: node scripts/check-install.mjs claude codex antigravity gemini
+        env:
+          # Gemini CLI asks GitHub for the latest release, and shared machines run into its limit.
+          GITHUB_TOKEN: ${{ github.token }}

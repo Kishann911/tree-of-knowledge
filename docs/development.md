@@ -47,6 +47,16 @@ Three hook events do the work:
 
 A saved card stays on the machine until the user shares it. `kb_share` builds a link to the `share-a-card.yml` issue form, with the form's fields filled in from the URL, and opens it in the browser. Nothing is sent until the user presses Submit. Set `TREE_OF_KNOWLEDGE_BROWSER` to a program to open links with something else, for example in tests. Links stay under 7,000 characters, so a long error example is shortened first.
 
+## The install commands
+
+The README has one block of commands for each way to install. To run every one of them for real, each in an empty home folder:
+
+```bash
+node scripts/check-install.mjs
+```
+
+`.github/workflows/install.yml` does the same every week on macOS, Linux and Windows, with the newest version of each agent.
+
 ## Where things are
 
 | Path | Contents |
@@ -60,6 +70,6 @@ A saved card stays on the machine until the user shares it. `kb_share` builds a 
 | `plugins/skills` | Skills that the build copies into every plugin |
 | `seeds` | The cards, in YAML ([format](../seeds/README.md)) |
 | `evals` | Tests: ID vectors, cards, all four plugins from end to end, shared cards and the [error corpus](../evals/corpus/README.md) of real failed commands and requests. Also `proofs` (errors and fixes that are run for real) and `benchmark` (tasks with and without Tree of Knowledge) |
-| `scripts` | `build-packs.mjs` (checks and packs the cards), `build-plugins.mjs`, `prove-cards.mjs` (runs the proofs) and `check-shared-card.mjs` (run on each shared card by a workflow) |
+| `scripts` | `build-packs.mjs` (checks and packs the cards), `build-plugins.mjs`, `prove-cards.mjs` (runs the proofs), `check-shared-card.mjs` (run on each shared card by a workflow) and `check-install.mjs` (runs the install commands from the README) |
 | `docs/art` | The pictures in the README |
 | `specs` | The card schema, the ID format and a design for constraints that is not built yet |

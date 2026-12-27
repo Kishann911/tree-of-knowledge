@@ -23,16 +23,15 @@
 
 ## Install
 
-You need [Node.js](https://nodejs.org) 20 or later on your PATH. Pick your agent.
+You need [Node.js](https://nodejs.org) 20 or later on your PATH. Pick your agent and paste its command into your terminal.
 
 **Claude Code**
 
 ```bash
-claude plugin marketplace add Kishann911/tree-of-knowledge
-claude plugin install tree@tree-of-knowledge
+claude plugin install tree --marketplace Kishann911/tree-of-knowledge
 ```
 
-You can also type these inside Claude Code, one at a time, with `/plugin` in place of `claude plugin`.
+If you are already inside Claude Code, paste this instead: `/plugin install tree --marketplace Kishann911/tree-of-knowledge`
 
 **OpenAI Codex**
 
@@ -43,14 +42,41 @@ codex plugin add tree@tree-of-knowledge
 
 Then start `codex` and open `/hooks` to trust the hooks of Tree of Knowledge. Codex does not run a plugin's hooks until you trust them.
 
+**Google Antigravity**
+
+```bash
+agy plugin install https://github.com/Kishann911/tree-of-knowledge/tree/main/plugins/antigravity
+```
+
+Use the whole link. With only the link of the repository, Antigravity also installs the plugins for the other agents, and they replace the right one.
+
 **Gemini CLI**
 
 ```bash
-git clone https://github.com/Kishann911/tree-of-knowledge.git
-gemini extensions install ./tree-of-knowledge/plugins/gemini
+gemini extensions install https://github.com/Kishann911/tree-of-knowledge
 ```
 
-Gemini CLI asks you to confirm the install.
+Gemini CLI asks you to confirm the install. Since June 2026, it [only works with a paid API key or a company license](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/). Everyone else can use Antigravity.
+
+### Or clone it
+
+You can also download the whole plugin with [Git](https://git-scm.com) and install it from its folder.
+
+**Claude Code**
+
+```bash
+git clone https://github.com/Kishann911/tree-of-knowledge.git
+claude plugin marketplace add ./tree-of-knowledge
+claude plugin install tree@tree-of-knowledge
+```
+
+**OpenAI Codex**
+
+```bash
+git clone https://github.com/Kishann911/tree-of-knowledge.git
+codex plugin marketplace add ./tree-of-knowledge
+codex plugin add tree@tree-of-knowledge
+```
 
 **Google Antigravity**
 
@@ -58,6 +84,27 @@ Gemini CLI asks you to confirm the install.
 git clone https://github.com/Kishann911/tree-of-knowledge.git
 agy plugin install ./tree-of-knowledge/plugins/antigravity
 ```
+
+**Gemini CLI**
+
+```bash
+git clone https://github.com/Kishann911/tree-of-knowledge.git
+gemini extensions install ./tree-of-knowledge/plugins/gemini
+```
+
+<details>
+<summary><b>Did a command not work?</b></summary>
+
+Update your agent first, because older versions lack some of these commands. Versions of Claude Code before 2.1.292 need two commands:
+
+```bash
+claude plugin marketplace add Kishann911/tree-of-knowledge
+claude plugin install tree@tree-of-knowledge
+```
+
+Every week, a [workflow](.github/workflows/install.yml) runs the install commands on macOS, Linux and Windows. If one still fails for you, please [open an issue](https://github.com/Kishann911/tree-of-knowledge/issues/new/choose).
+
+</details>
 
 ### Try it
 
@@ -333,9 +380,9 @@ New cards arrive with each new version, and these commands fetch it.
 
 **Codex:** run `codex plugin marketplace upgrade tree-of-knowledge`, then `codex plugin add tree@tree-of-knowledge`. To remove it, run `codex plugin remove tree@tree-of-knowledge`.
 
-**Gemini CLI:** run `git pull` in the cloned folder and install again. To remove it, run `gemini extensions uninstall tree`.
+**Antigravity:** run the install command again. To remove it, run `agy plugin uninstall tree`.
 
-**Antigravity:** run `git pull` in the cloned folder and install again. To remove it, run `agy plugin uninstall tree`.
+**Gemini CLI:** run `gemini extensions update tree`. To remove it, run `gemini extensions uninstall tree`.
 
 Your saved cards stay in `~/.tree-of-knowledge`. Delete that folder if you don't want them.
 

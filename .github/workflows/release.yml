@@ -39,5 +39,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           notes="$(awk -v v="## ${GITHUB_REF_NAME#v}" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md)"
-          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/tree-gemini-extension.tar.gz" \
-            --title "Tree of Knowledge $GITHUB_REF_NAME" --notes "${notes:-See CHANGELOG.md}"
+          package="$RUNNER_TEMP/tree-gemini-extension.tar.gz"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$package" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$package" \
+              --title "Tree of Knowledge $GITHUB_REF_NAME" --notes "${notes:-See CHANGELOG.md}"
+          fi
