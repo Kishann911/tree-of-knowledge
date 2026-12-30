@@ -35,3 +35,7 @@ Cards you save, and notes such as which errors came up and which fixes worked, s
 ## If something goes wrong
 
 Run `node cli/tree-of-knowledge.cjs --version` in this folder. If it prints a version but no card ever shows up, check that your agent trusts the plugin's hooks. If you are still stuck, please [open an issue](https://github.com/Kishann911/tree-of-knowledge/issues/new/choose).
+
+## Who made it
+
+Created by **Kishan Ojha**: [GitHub @Kishann911](https://github.com/Kishann911) · [LinkedIn](https://www.linkedin.com/in/kishan911/) · [X @kishann911](https://x.com/kishann911)
