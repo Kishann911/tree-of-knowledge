@@ -8,7 +8,12 @@ on:
     - cron: "40 5 * * 1"
   push:
     branches: [main]
-    paths: [README.md, scripts/check-install.mjs, .github/workflows/install.yml]
+    paths:
+      - README.md
+      - gemini-extension.json
+      - hooks/**
+      - scripts/check-install.mjs
+      - .github/workflows/install.yml
   workflow_dispatch:
 
 permissions:
