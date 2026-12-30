@@ -373,6 +373,19 @@ describe("Installed plugin", () => {
 			expect([plugin, run.status]).toEqual([plugin, 0]);
 		}
 	});
+
+	it("also works in Gemini CLI as a copy of the whole repository", () => {
+		// Gemini CLI copies the repository when GitHub does not give it the release.
+		const root = fileURLToPath(new URL("../..", import.meta.url));
+		const files = ["gemini-extension.json", "hooks/hooks.json"];
+		const text = files.map((file) => readFileSync(join(root, file), "utf-8")).join("");
+		const programs = [...text.matchAll(/\$\{extensionPath\}\/([^"\\]+)/g)].map(([, path]) => path!);
+		expect(programs).toHaveLength(6);
+		for (const program of programs) {
+			const run = spawnSync("node", [join(root, program), "--version"], { encoding: "utf-8" });
+			expect([program, run.status]).toEqual([program, 0]);
+		}
+	});
 });
 
 describe("Codex hooks", () => {
