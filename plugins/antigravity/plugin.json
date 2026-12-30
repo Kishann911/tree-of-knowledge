@@ -5,7 +5,7 @@
   "version": "0.2.0",
   "description": "Known fixes for the errors your coding agent keeps hitting. When a command fails, the agent gets the cause, what not to try, and the fix. Runs locally.",
   "author": {
-    "name": "Kishann911",
+    "name": "Kishan Ojha",
     "url": "https://github.com/Kishann911"
   },
   "homepage": "https://tree-of-knowledge.vercel.app/",
