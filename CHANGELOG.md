@@ -4,6 +4,8 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 
 ## Unreleased
 
+- The README, the plugins and a new `NOTICE` file say who made Tree of Knowledge.
+
 ## 0.2.0
 
 The first public release.
