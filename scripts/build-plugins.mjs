@@ -55,3 +55,17 @@ for (const plugin of Object.keys(pluginManifests)) {
 	if (updated !== pluginJson) writeFileSync(manifestPath, updated);
 	console.log(`Built plugins/${plugin} ${version}`);
 }
+
+// Gemini CLI installs from the latest release. When GitHub does not give it the release, it copies
+// the repository instead and looks for the extension at the top, so these files stand there and
+// run the program in plugins/gemini.
+const gemini = join(root, "plugins/gemini");
+for (const file of ["gemini-extension.json", "hooks/hooks.json"]) {
+	const text = readFileSync(join(gemini, file), "utf-8")
+		.replaceAll("${/}", "/")
+		.replaceAll("${extensionPath}/", "${extensionPath}/plugins/gemini/");
+	mkdirSync(join(root, file, ".."), { recursive: true });
+	writeFileSync(join(root, file), text);
+}
+rmSync(join(root, "skills"), { recursive: true, force: true });
+cpSync(join(root, "plugins/skills"), join(root, "skills"), { recursive: true });
