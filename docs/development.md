@@ -12,7 +12,7 @@ pnpm build:plugins   # builds everything and writes plugins/*/{README.md,cli,pac
 pnpm test
 ```
 
-`plugins/*/{README.md,cli,packs,skills}` are generated but must be committed, because plugins are installed straight from git. CI fails when they are out of date. Don't name a folder in a plugin `bin`: claude.ai and Cowork [refuse a plugin that has one](https://claude.com/docs/plugins/platform-support).
+`plugins/*/{README.md,cli,packs,skills}` are generated but must be committed, because plugins are installed straight from git. CI fails when they are out of date. The same goes for `gemini-extension.json`, `hooks` and `skills` at the top of the repository: Gemini CLI uses them when GitHub does not give it the release and it copies the repository instead. Don't name a folder in a plugin `bin`: claude.ai and Cowork [refuse a plugin that has one](https://claude.com/docs/plugins/platform-support).
 
 ## Try your changes in an agent
 

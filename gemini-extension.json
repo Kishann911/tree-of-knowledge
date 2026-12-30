@@ -1,0 +1,11 @@
+{
+  "name": "tree",
+  "version": "0.2.0",
+  "description": "Known fixes for the errors your coding agent keeps hitting. When a command fails, the agent gets the cause, what not to try, and the fix. Runs locally.",
+  "mcpServers": {
+    "tree": {
+      "command": "node",
+      "args": ["${extensionPath}/plugins/gemini/cli/tree-of-knowledge.cjs", "mcp", "serve"]
+    }
+  }
+}
