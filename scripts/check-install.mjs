@@ -65,7 +65,10 @@ async function problem({ agent, commands, refused }, home) {
 	}
 	let folder = join(home, AGENTS[agent].folder);
 	if (!existsSync(folder)) return `nothing was installed in ${AGENTS[agent].folder}`;
-	const cli = refused ? "plugins/gemini/cli" : "cli";
+	// After a refusal, simulated or real, Gemini CLI has a copy of the whole repository.
+	const copied = existsSync(join(folder, "plugins/gemini/cli"));
+	if (refused && !copied) return "GitHub was not refusing, so this checked nothing";
+	const cli = copied ? "plugins/gemini/cli" : "cli";
 	// Some agents keep one folder for each version.
 	if (!existsSync(join(folder, cli))) folder = join(folder, readdirSync(folder)[0]);
 	if (!existsSync(join(folder, "hooks.json")) && !existsSync(join(folder, "hooks/hooks.json")))
