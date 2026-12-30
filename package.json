@@ -3,6 +3,10 @@
   "version": "0.2.0",
   "private": true,
   "description": "Known fixes for the errors your coding agent keeps hitting. A plugin for Claude Code, Codex, Gemini CLI and Antigravity.",
+  "author": {
+    "name": "Kishan Ojha",
+    "url": "https://github.com/Kishann911"
+  },
   "homepage": "https://tree-of-knowledge.vercel.app/",
   "repository": {
     "type": "git",

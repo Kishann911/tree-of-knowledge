@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "description": "Known fixes for the errors your coding agent keeps hitting. When a command fails, the agent gets the cause, what not to try, and the fix. Runs locally.",
   "author": {
-    "name": "Kishann911",
+    "name": "Kishan Ojha",
     "url": "https://github.com/Kishann911"
   },
   "homepage": "https://tree-of-knowledge.vercel.app/",
@@ -16,7 +16,7 @@
     "displayName": "Tree of Knowledge",
     "shortDescription": "Known fixes for the errors your commands hit",
     "longDescription": "When a shell command fails, or you paste or describe an error, Tree of Knowledge finds the matching card among more than 1,000 and gives it to Codex: the cause, the fixes, their limits, and what not to try. No server, no account, no network requests.",
-    "developerName": "Kishann911",
+    "developerName": "Kishan Ojha",
     "category": "Developer Tools",
     "capabilities": ["Read", "Write"],
     "websiteURL": "https://tree-of-knowledge.vercel.app/",

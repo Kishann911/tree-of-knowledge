@@ -13,6 +13,8 @@
 
 **[See the website](https://tree-of-knowledge.vercel.app/)** · [Install](#install) · [How it works](#how-it-works) · [What it knows](#what-it-knows) · [Does it help?](#does-it-make-the-agent-better) · [Share a card](#share-it-with-everyone)
 
+Created by **Kishan Ojha**: [GitHub @Kishann911](https://github.com/Kishann911) · [LinkedIn](https://www.linkedin.com/in/kishan911/) · [X @kishann911](https://x.com/kishann911)
+
 <p align="center">
   <img src="docs/art/answer.gif" alt="An npm install fails with ERESOLVE. The names and versions fall out of the error until only its ID is left, tree:tool/npm@x/ERESOLVE/f1ee8c56. The ID finds a gold tablet on a shelf, and the tablet grows into a card: npm cannot resolve peer dependencies, with the cause, what not to try, and two fixes." width="100%">
 </p>
@@ -401,4 +403,4 @@ It is the opening of a text on a gold leaf from southern Italy, over 2,000 years
 
 ## License
 
-[Apache 2.0](LICENSE) for everything in this repository. The website is a separate project and is not open source.
+Copyright 2026 [Kishan Ojha](https://github.com/Kishann911). [Apache 2.0](LICENSE) for everything in this repository. If you pass it on, keep the [NOTICE](NOTICE) file with it. The website is a separate project and is not open source.
