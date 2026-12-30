@@ -38,8 +38,7 @@ If you are already inside Claude Code, paste this instead: `/plugin install tree
 **OpenAI Codex**
 
 ```bash
-codex plugin marketplace add Kishann911/tree-of-knowledge
-codex plugin add tree@tree-of-knowledge
+codex plugin marketplace add Kishann911/tree-of-knowledge && codex plugin add tree@tree-of-knowledge
 ```
 
 Then start `codex` and open `/hooks` to trust the hooks of Tree of Knowledge. Codex does not run a plugin's hooks until you trust them.
@@ -103,6 +102,8 @@ Update your agent first, because older versions lack some of these commands. Ver
 claude plugin marketplace add Kishann911/tree-of-knowledge
 claude plugin install tree@tree-of-knowledge
 ```
+
+Older versions of Windows PowerShell do not know `&&`. There, run the two halves of the Codex command one after the other.
 
 Every week, a [workflow](.github/workflows/install.yml) runs the install commands on macOS, Linux and Windows. If one still fails for you, please [open an issue](https://github.com/Kishann911/tree-of-knowledge/issues/new/choose).
 
