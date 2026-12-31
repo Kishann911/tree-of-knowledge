@@ -296,20 +296,25 @@ describe("saving at the same time", () => {
 					arguments: { card: card({ title: `Parallel ${i}` }), error_output: FROB(String(i)) },
 				},
 			})}\n`;
-		await Promise.all(
+		const replies = await Promise.all(
 			Array.from(
 				{ length: 12 },
 				(_, i) =>
-					new Promise<void>((done) => {
+					new Promise<string>((done) => {
 						const child = spawn("node", [BIN, "mcp", "serve"], {
 							cwd,
 							env: { ...process.env, TREE_OF_KNOWLEDGE_HOME: home },
 						});
-						child.on("close", () => done());
+						let reply = "";
+						child.stdout.on("data", (text) => {
+							reply += text;
+						});
+						child.on("close", () => done(reply));
 						child.stdin.end(request(i));
 					}),
 			),
 		);
+		expect(replies.filter((reply) => !reply.includes('\\"accepted\\": true'))).toEqual([]);
 		const cards = JSON.parse(readFileSync(join(home, "packs/local.json"), "utf-8")).cards;
 		expect(cards).toHaveLength(12);
 	}, 30_000);
