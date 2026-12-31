@@ -8,6 +8,7 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 - One line now installs the plugin in Codex too.
 - Gemini CLI can now install the plugin when GitHub does not give it the release.
 - The six tools now say whether they only read or also save something, so your agent can ask you at the right time.
+- Saving a card no longer replaces your earlier cards when their file cannot be read for a moment.
 
 ## 0.2.0
 

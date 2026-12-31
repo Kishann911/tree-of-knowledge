@@ -1,6 +1,13 @@
 // The fixes from the end-to-end audit, and sharing a saved card, checked through the shipped plugin.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -281,6 +288,25 @@ describe("project cards", () => {
 		projectPack([handWritten("ZZTEAM-9 broke badly", notHere), handWritten("ZZTEAM-9 broke")]);
 		expect(prompt("ZZTEAM-9 broke badly").text).toContain("Team card for ZZTEAM-9 broke\n");
 		expect(failure("make", "ZZTEAM-9 broke badly").text).not.toContain("broke badly");
+	});
+});
+
+describe("a card file that cannot be read", () => {
+	// Windows and the root user can read a file without permissions.
+	const cannotBlock = process.platform === "win32" || process.getuid?.() === 0;
+
+	it.skipIf(cannotBlock)("keeps the cards in it, and says that saving failed", () => {
+		const file = join(home, "packs/local.json");
+		save({ title: "First" });
+		const before = readFileSync(file, "utf-8");
+		chmodSync(file, 0o000);
+		const arguments_ = { card: card({ title: "Second" }), error_output: FROB("2") };
+		const params = { name: "kb_contribute", arguments: arguments_ };
+		const request = { jsonrpc: "2.0", id: 1, method: "tools/call", params };
+		const reply = JSON.parse(run(["mcp", "serve"], `${JSON.stringify(request)}\n`).stdout);
+		chmodSync(file, 0o644);
+		expect(reply.result.isError).toBe(true);
+		expect(readFileSync(file, "utf-8")).toBe(before);
 	});
 });
 

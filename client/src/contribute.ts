@@ -17,7 +17,7 @@ import { loadCards, matchError, originOf } from "./lookup.js";
 import { userPacksDir } from "./paths.js";
 import { findProject, scrubProject } from "./privacy.js";
 import { type Category, suggestCategory } from "./share.js";
-import { writeJson } from "./store/index.js";
+import { retryBusy, writeJson } from "./store/index.js";
 import { withLock } from "./store/lock.js";
 
 export interface ContributeInput {
@@ -220,10 +220,11 @@ export async function contribute(input: ContributeInput, cwd: string): Promise<C
 async function readLocal(path: string): Promise<Card[]> {
 	let raw: string;
 	try {
-		raw = await readFile(path, "utf-8");
-	} catch {
-		return [];
+		raw = await retryBusy(() => readFile(path, "utf-8"));
+	} catch (err) {
+		if ((err as NodeJS.ErrnoException).code === "ENOENT") return [];
+		throw err;
 	}
-	// A corrupt pack throws here, so saving never overwrites the user's cards.
+	// An unreadable or corrupt pack throws, so saving never overwrites the user's cards.
 	return (JSON.parse(raw) as { cards: Card[] }).cards;
 }

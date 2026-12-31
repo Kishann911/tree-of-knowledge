@@ -89,13 +89,26 @@ export async function deleteSession(sessionId: string): Promise<void> {
 	await rm(sessionPath(sessionId), { force: true });
 }
 
+/** Tries again for about a second when Windows says that another program has the file open. */
+export async function retryBusy<T>(fn: () => Promise<T>): Promise<T> {
+	for (let delay = 10; ; delay *= 2) {
+		try {
+			return await fn();
+		} catch (err) {
+			const busy = ["EPERM", "EACCES", "EBUSY"].includes((err as NodeJS.ErrnoException).code ?? "");
+			if (process.platform !== "win32" || !busy || delay > 640) throw err;
+			await new Promise((resolve) => setTimeout(resolve, delay));
+		}
+	}
+}
+
 /** Writes JSON through a temporary file, so a crash never leaves half a file behind. */
 export async function writeJson(path: string, data: unknown): Promise<void> {
 	await mkdir(dirname(path), { recursive: true });
 	// Unique per write: two writes from the same process must not share a temporary file.
 	const tmp = `${path}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
 	await writeFile(tmp, JSON.stringify(data, null, 2), "utf-8");
-	await rename(tmp, path);
+	await retryBusy(() => rename(tmp, path));
 }
 
 function eventsPath(): string {

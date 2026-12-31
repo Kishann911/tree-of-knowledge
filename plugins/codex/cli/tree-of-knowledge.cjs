@@ -7766,11 +7766,23 @@ async function updateSession(sessionId, fn) {
 async function deleteSession(sessionId) {
   await (0, import_promises3.rm)(sessionPath(sessionId), { force: true });
 }
+async function retryBusy(fn) {
+  for (let delay = 10; ; delay *= 2) {
+    try {
+      return await fn();
+    } catch (err) {
+      const busy = ["EPERM", "EACCES", "EBUSY"].includes(err.code ?? "");
+      if (process.platform !== "win32" || !busy || delay > 640)
+        throw err;
+      await new Promise((resolve4) => setTimeout(resolve4, delay));
+    }
+  }
+}
 async function writeJson(path, data) {
   await (0, import_promises3.mkdir)((0, import_node_path4.dirname)(path), { recursive: true });
   const tmp = `${path}.${process.pid}.${(0, import_node_crypto2.randomBytes)(4).toString("hex")}.tmp`;
   await (0, import_promises3.writeFile)(tmp, JSON.stringify(data, null, 2), "utf-8");
-  await (0, import_promises3.rename)(tmp, path);
+  await retryBusy(() => (0, import_promises3.rename)(tmp, path));
 }
 function eventsPath() {
   return (0, import_node_path4.join)(treeHome(), "events.jsonl");
@@ -10336,9 +10348,11 @@ async function contribute(input, cwd) {
 async function readLocal(path) {
   let raw;
   try {
-    raw = await (0, import_promises8.readFile)(path, "utf-8");
-  } catch {
-    return [];
+    raw = await retryBusy(() => (0, import_promises8.readFile)(path, "utf-8"));
+  } catch (err) {
+    if (err.code === "ENOENT")
+      return [];
+    throw err;
   }
   return JSON.parse(raw).cards;
 }
