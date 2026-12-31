@@ -1,6 +1,13 @@
 // The fixes from the end-to-end audit, and sharing a saved card, checked through the shipped plugin.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -284,6 +291,25 @@ describe("project cards", () => {
 	});
 });
 
+describe("a card file that cannot be read", () => {
+	// Windows and the root user can read a file without permissions.
+	const cannotBlock = process.platform === "win32" || process.getuid?.() === 0;
+
+	it.skipIf(cannotBlock)("keeps the cards in it, and says that saving failed", () => {
+		const file = join(home, "packs/local.json");
+		save({ title: "First" });
+		const before = readFileSync(file, "utf-8");
+		chmodSync(file, 0o000);
+		const arguments_ = { card: card({ title: "Second" }), error_output: FROB("2") };
+		const params = { name: "kb_contribute", arguments: arguments_ };
+		const request = { jsonrpc: "2.0", id: 1, method: "tools/call", params };
+		const reply = JSON.parse(run(["mcp", "serve"], `${JSON.stringify(request)}\n`).stdout);
+		chmodSync(file, 0o644);
+		expect(reply.result.isError).toBe(true);
+		expect(readFileSync(file, "utf-8")).toBe(before);
+	});
+});
+
 describe("saving at the same time", () => {
 	it("keeps every card when sessions save in parallel", async () => {
 		const request = (i: number) =>
@@ -296,20 +322,25 @@ describe("saving at the same time", () => {
 					arguments: { card: card({ title: `Parallel ${i}` }), error_output: FROB(String(i)) },
 				},
 			})}\n`;
-		await Promise.all(
+		const replies = await Promise.all(
 			Array.from(
 				{ length: 12 },
 				(_, i) =>
-					new Promise<void>((done) => {
+					new Promise<string>((done) => {
 						const child = spawn("node", [BIN, "mcp", "serve"], {
 							cwd,
 							env: { ...process.env, TREE_OF_KNOWLEDGE_HOME: home },
 						});
-						child.on("close", () => done());
+						let reply = "";
+						child.stdout.on("data", (text) => {
+							reply += text;
+						});
+						child.on("close", () => done(reply));
 						child.stdin.end(request(i));
 					}),
 			),
 		);
+		expect(replies.filter((reply) => !reply.includes('\\"accepted\\": true'))).toEqual([]);
 		const cards = JSON.parse(readFileSync(join(home, "packs/local.json"), "utf-8")).cards;
 		expect(cards).toHaveLength(12);
 	}, 30_000);

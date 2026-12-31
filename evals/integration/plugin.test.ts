@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -572,6 +572,37 @@ describe("MCP server", () => {
 		expect(lines).toHaveLength(2);
 		expect(JSON.parse(lines[0]).result.protocolVersion).toBe("2025-06-18");
 		expect(JSON.parse(lines[1]).result.tools).toHaveLength(6);
+	});
+
+	it("says what each tool may do", () => {
+		const list = { jsonrpc: "2.0", id: 1, method: "tools/list" };
+		const { tools } = JSON.parse(tree(["mcp", "serve"], `${JSON.stringify(list)}\n`).stdout).result;
+		const hints = Object.fromEntries(
+			tools.map((tool: { name: string; annotations: Record<string, boolean> }) => {
+				const { readOnlyHint, destructiveHint, idempotentHint, openWorldHint } = tool.annotations;
+				return [tool.name, [readOnlyHint, destructiveHint, idempotentHint, openWorldHint]];
+			}),
+		);
+		const reads = [true, false, true, false];
+		const adds = [false, false, false, false];
+		expect(hints).toEqual({
+			kb_search: reads,
+			kb_lookup: reads,
+			kb_stats: reads,
+			kb_feedback: adds,
+			kb_contribute: adds,
+			kb_share: [false, false, false, true],
+		});
+	});
+
+	it("changes nothing on the machine with the tools that only read", () => {
+		mcp(
+			{ name: "kb_search", arguments: { query: "upsert conflict" } },
+			{ name: "kb_lookup", arguments: { card_id: "none" } },
+			{ name: "kb_stats", arguments: {} },
+		);
+		expect(readdirSync(home)).toEqual([]);
+		expect(readdirSync(cwd)).toEqual([]);
 	});
 
 	it("searches by keyword and by PID", () => {
